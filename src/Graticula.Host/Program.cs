@@ -466,6 +466,7 @@ public static class Program
         // IMapCanvasFactory and receives whatever is registered here, so replacing
         // the implementation is this line and nothing else. A singleton because the
         // factory holds nothing; the canvases it makes are per request and disposed.
+        builder.Services.AddSingleton<Graticula.Coverages.IPictureShrinker, Graticula.Render.Skia.SkiaPictureShrinker>();
         builder.Services.AddSingleton<IMapCanvasFactory>(
             _ => new Graticula.Render.Skia.SkiaMapCanvasFactory());
 
@@ -607,12 +608,60 @@ public static class Program
         // ADR-322: network analysis services, and the graphs built from their layers, kept in memory.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.INetworkServiceStore>(services =>
             new PostgresNetworkServiceStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-369: the versions of branch-versioned services, and their locks.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IBranchVersionStore>(services =>
+            new PostgresBranchVersionStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-370: utility and trace networks of hosted services, and their graphs, kept in memory.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IUtilityNetworkStore>(services =>
+            new PostgresUtilityNetworkStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.UtilityNetworks>();
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IParcelFabricStore>(services =>
+            new PostgresParcelFabricStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.SheetWriter>();
+        builder.Services.AddSingleton<Graticula.Host.Network.ParcelFabrics>();
+        // ADR-378: linear referencing systems of hosted services.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.ILrsStore>(services =>
+            new PostgresLrsStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.LinearReferencing>();
         builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<ToolRunner>(
                 services,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
+
+        // ADR-395: the raster functions registered here, and the processes they run in.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IRasterFunctionStore>(services =>
+            new PostgresRasterFunctionStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<RasterFunctions.RasterFunctionProcesses>();
+        builder.Services.AddSingleton<RasterFunctions.CustomRasterRegistry>();
+
+        // ADR-385: notebooks, each one's process held by a job; its cells and what they answered are in the store.
+        builder.Services.AddSingleton(services => Notebooks.NotebookSettings.From(services.GetRequiredService<IConfiguration>()));
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.INotebookStore>(services =>
+            new PostgresNotebookStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddHostedService(services =>
+            ActivatorUtilities.CreateInstance<Notebooks.NotebookRunner>(
+                services,
+                services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
+
+        // ADR-388: the entities and relationships of knowledge graphs.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.Knowledge.IKnowledgeStore>(services =>
+            new PostgresKnowledgeStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-387: the jobs of workflows, and what they ask of the server.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.IWorkflowStore>(services =>
+            new PostgresWorkflowStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Workflows.WorkflowRunner>(
+            services, new PostgresWorkflowStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+        builder.Services.AddHostedService(services => services.GetRequiredService<Workflows.WorkflowRunner>());
+
+        // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
+            services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
+        builder.Services.AddHostedService(services => services.GetRequiredService<GroupPackages>());
 
         // <b>Q-141's datum caution, aimed at the operator.</b> A singleton because
         // *said once* is a property of the server rather than of a request, and it is
@@ -889,6 +938,8 @@ public static class Program
         // the only place the host names a raster format, which is what makes the
         // adapter's project boundary a boundary rather than a suggestion.
         builder.Services.AddSingleton<ICoverageReaderFactory, TiffCoverageReaderFactory>();
+        builder.Services.AddSingleton<IPhotoReader, TiffPhotoReader>();
+        builder.Services.AddSingleton<OrientedImagery.ImageStores>();
         // D-295: built in the import reader's process, which decodes the whole file, not in this one.
         builder.Services.AddSingleton<ICoveragePyramidBuilder, ReaderPyramidBuilder>();
 
@@ -922,6 +973,7 @@ public static class Program
 
         // ADR-094: the external origins a style may fetch from, in the same store.
         builder.Services.AddSingleton<StyleOriginList>();
+        builder.Services.AddSingleton<ContentOriginList>(); // ADR-384 §5.4
         // ADR-269: each node's copy of the scene layer packages it serves.
         // ADR-274: scene layer packages above the document limit, as files in the server directories; an upload that
         // died is swept at start.
@@ -1054,6 +1106,10 @@ public static class Program
         // GRATICULA_TELEMETRY=off or CI is set. The one outbound request a server makes by itself; its log says so.
         builder.Services.AddHostedService<InstallationReport>();
 
+        // ADR-382: once a day the project's public file of announcements, under the same switch; it sends nothing.
+        builder.Services.AddSingleton<ProjectAnnouncements>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<ProjectAnnouncements>());
+
         // ADR-078 condition 3: a layer's history kept for so many days is pruned to them, on the datastore's pool —
         // the keyed one, whose search path reaches PostGIS and the hosted schema.
         builder.Services.AddHostedService(services => new HistoryRetention(
@@ -1081,6 +1137,16 @@ public static class Program
 
         // D-405: map areas refreshed on the schedule they name, once per site.
         builder.Services.AddHostedService<MapAreaRefreshScheduler>();
+
+        // ADR-372: collaborations between deployments — both sides' work, the guest's client and its schedule.
+        builder.Services.AddSingleton(services => new Collaboration.CollaborationStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Collaboration.CollaborationSignatures>();
+        builder.Services.AddSingleton<Collaboration.CollaborationClient>();
+        builder.Services.AddSingleton<Collaboration.CollaborationWork>();
+        builder.Services.AddSingleton<Collaboration.CollaborationInvitations>();
+        builder.Services.AddSingleton<Collaboration.CollaborationSync>();
+        builder.Services.AddSingleton<Collaboration.CollaborationScheduler>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<Collaboration.CollaborationScheduler>());
 
         builder.Services.AddSingleton<ISetupStore>(services =>
             new PostgresSetupStore(services.GetRequiredService<NpgsqlDataSource>()));
@@ -1110,6 +1176,16 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Host.Streams.StreamHub>();
         builder.Services.AddHostedService(services => services.GetRequiredService<Graticula.Host.Streams.StreamHub>());
         builder.Services.AddSingleton<Graticula.Host.Streams.StreamLatestWriter>();
+
+        // ADR-381: what a stream does with what it receives. The runner is a poller, so it asks on the pollers' pool and writes on
+        // the platform's, which carries the stream's organisation.
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamRulesStore>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamLayers>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamPipeline>();
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamFeedReader>();
+        builder.Services.AddHostedService(services => ActivatorUtilities.CreateInstance<Graticula.Host.Streams.StreamRunner>(
+            services, new Graticula.Host.Streams.StreamRulesStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)),
+            services.GetRequiredService<Graticula.Host.Streams.StreamRulesStore>()));
 
         // ADR-012 phase 2: what one request leaves for the next is kept where every node of a site reads it; nowhere on a
         // node of its own.
@@ -1700,6 +1776,7 @@ public static class Program
                 RewritePortalAddresses(context);
             }
 
+            ArcGisAddresses.Keep(context);
             ArcGisAddresses.Mapping mapped = ArcGisAddresses.Map(context.Request.Path, publishing);
             switch (mapped.Outcome)
             {
@@ -1716,6 +1793,9 @@ public static class Program
                     context.Request.Path = mapped.Path;
                     break;
             }
+
+            // A hosted service with versions, at the address ArcGIS Pro looks for versions on (ADR-369 §5.11).
+            context.Request.Path = new PathString(ArcGisAddresses.Root(ArcGisAddresses.Extension(ArcGisAddresses.Hosted(context.Request.Path.Value ?? string.Empty))));
 
             await next(context).ConfigureAwait(false);
         });
@@ -1899,6 +1979,23 @@ public static class Program
         // ADR-204: the request's tenant, from its host name — before the request log below, which records the request
         // under it, and before anything reads the catalogue. A value set by an inner middleware never reaches an outer one.
         app.Use((context, next) => TenantRouting.ResolveAsync(context, () => next(context)));
+
+        // ADR-395: the parsers of a renderingRule and of a chain find the organization's own raster functions here. Nothing is read
+        // until one of them meets a name this server does not have.
+        app.Use(async (context, next) =>
+        {
+            using IDisposable scope = Graticula.Coverages.CustomRasterFunctions.Use(
+                context.RequestServices.GetRequiredService<RasterFunctions.CustomRasterRegistry>());
+            await next(context).ConfigureAwait(false);
+        });
+
+        // ADR-372 §5.8: a service another organisation reads by the address it was given. Before the request log, which would
+        // otherwise write the address's key, and before authentication, whose answer it is.
+        app.Use((context, next) => Collaboration.CollaborationReferences.InvokeAsync(context, () => next(context)));
+
+        // The organization has to be known before a key is looked up, and routing ran before that: such a request is routed
+        // again, to the service its key names. A request that has its endpoint already passes through.
+        app.UseRouting();
 
         // D-261: a read under /rest/services resolves its service once, however many places ask (CatalogReadScope).
         app.Use(async (context, next) =>
@@ -2485,6 +2582,26 @@ public static class Program
         app.MapGet("/apps/experiencebuilder/experience", (string? id, string? draft) => id is not null && System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
             ? Results.Redirect($"/studio/experience.html?id={Uri.EscapeDataString(id)}{(string.Equals(draft, "true", StringComparison.OrdinalIgnoreCase) ? "&draft=true" : "")}")
             : Results.NotFound());
+
+        // <b>A story's, a briefing's, a collection's and an Instant App's ArcGIS addresses — ADR-384 §5.8.</b> ArcGIS opens
+        // them at `/apps/storymaps/stories/{id}` in Enterprise and `/stories/{id}` on storymaps.arcgis.com, and an Instant
+        // App at `/apps/instant/{template}/index.html?appid={id}`. The item is the same, so the link still opens it.
+        foreach (string kind in (string[])["stories", "briefings", "collections"])
+        {
+            app.MapGet($"/apps/storymaps/{kind}/{{id}}", OpenStory);
+            app.MapGet($"/{kind}/{{id}}", OpenStory);
+        }
+
+        app.MapGet("/apps/instant/{template}/index.html", OpenInstantApp);
+        app.MapGet("/apps/instant/{template}", OpenInstantApp);
+
+        static IResult OpenStory(string id) => System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/story.html?id={Uri.EscapeDataString(id)}")
+            : Results.NotFound();
+
+        static IResult OpenInstantApp(string? appid) => appid is not null && System.Text.RegularExpressions.Regex.IsMatch(appid, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/experience.html?id={Uri.EscapeDataString(appid)}")
+            : Results.NotFound();
 
         MapEndpoints(app);
 
@@ -3530,6 +3647,16 @@ public static class Program
             // which is the half of symbology this server could read and not author.
             GenerateRendererEndpoints.Map(app, prefix);
 
+            // ADR-369: VersionManagementServer, on a service its owner has versions turned on for.
+            VersionManagementEndpoints.Map(app, prefix);
+
+            // ADR-370: the utility or trace network of a hosted service that has one.
+            Graticula.Host.Network.UtilityNetworkEndpoints.Map(app, prefix);
+            Graticula.Host.Network.ParcelFabricEndpoints.Map(app, prefix);
+
+            // ADR-378: the linear referencing system of one that has it.
+            Graticula.Host.Network.LinearReferencingEndpoints.Map(app, prefix);
+
             app.MapPost(
                 $"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/applyEdits",
                 ApplyEditsAsync)
@@ -3569,9 +3696,18 @@ public static class Program
                 .Governed(SharingGovernedExtensions.ByService);
             app.MapMethods($"{prefix}/{{serviceName}}/FeatureServer/queryDomains", ["GET", "POST"], QueryDomainsAsync)
                 .Governed(SharingGovernedExtensions.ByService);
+            app.MapMethods($"{prefix}/{{serviceName}}/FeatureServer/queryDataElements", ["GET", "POST"], QueryDataElementsAsync)
+                .Governed(SharingGovernedExtensions.ByService);
 
             // ADR-312: a layer's contingent values, and every layer's at once — ContingentValueEndpoints.cs.
             ContingentValueEndpoints.Map(app, prefix);
+
+            // ADR-374: an image, a video or a depth picture of an oriented imagery layer's feature.
+            OrientedImagery.OrientedImageryEndpoints.Map(app, prefix, (inner, service, id, stop) => QueryAsync(
+                inner, service, id, inner.RequestServices.GetRequiredService<CatalogFallback>(),
+                inner.RequestServices.GetRequiredService<ServiceContexts>(), inner.RequestServices.GetRequiredService<ILoggerFactory>(),
+                inner.RequestServices.GetRequiredService<HostSettings>(), inner.RequestServices.GetRequiredService<IProjector>(),
+                inner.RequestServices.GetRequiredService<DatumShiftNotices>(), stop));
             app.MapPost($"{prefix}/{{serviceName}}/FeatureServer/{{layerId:int}}/calculate", CalculateAsync)
                 .Governed(SharingGovernedExtensions.ByService);
 
@@ -3616,6 +3752,9 @@ public static class Program
         AttachmentEndpoints.Map(app);
         RelationshipEndpoints.Map(app);
         Graticula.Host.Forms.FormEndpoints.Map(app);  // ADR-287: forms as items, published to hosted layers
+        Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
+        Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
+        Knowledge.KnowledgeEndpoints.Map(app);  // ADR-388: what is in knowledge graphs
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured
@@ -3635,6 +3774,10 @@ public static class Program
         // ADR-105: ArcGIS's uploads/upload and append on a hosted layer, over Update data's engine (ADR-103).
         ArcGisAppendEndpoints.Map(app);
         OfflineReplicaEndpoints.MapAdmin(app);
+        VersionManagementEndpoints.MapAdmin(app);
+        Graticula.Host.Network.UtilityNetworkEndpoints.MapAdmin(app);
+        Graticula.Host.Network.ParcelFabricEndpoints.MapAdmin(app);
+        Graticula.Host.Network.LinearReferencingEndpoints.MapAdmin(app);
 
         // ADR-107: a layer taken away as a GeoPackage, a zipped shapefile or an Excel workbook.
         LayerExportEndpoints.Map(app);
@@ -3645,12 +3788,14 @@ public static class Program
         // ADR-222: the analysis tools, where a portal's helperServices.analysis says they are.
         AnalysisEndpoints.Map(app);
         ToolboxEndpoints.Map(app);
+        RasterFunctions.RasterFunctionEndpoints.Map(app);
 
         // ADR-322: network analysis services, published from a line layer and served as NAServers.
         Graticula.Host.Network.NetworkServiceEndpoints.Map(app);
         Graticula.Host.Network.NaServerEndpoints.Map(app);
         // ADR-325: the raster analysis service, where a portal's helperServices.rasterAnalytics says it is.
         RasterAnalysisEndpoints.Map(app);
+        ServiceSourcesEndpoints.Map(app);
 
         // ADR-265: the print service, where a portal's helperServices.printTask says it is.
         PrintEndpoints.Map(app);
@@ -3666,6 +3811,7 @@ public static class Program
         // ADR-269: a scene layer package served as a SceneServer.
         SceneServerEndpoints.Map(app);
         Graticula.Host.Streams.StreamServerEndpoints.Map(app);  // ADR-324: stream services, fed over HTTP
+        Graticula.Host.Streams.StreamRulesEndpoints.Map(app);  // ADR-381: what a stream does with what it receives
         WmsEndpoints.Map(app);
         MapServerEndpoints.Map(app);
         ExportOutputs.Map(app);
@@ -3707,6 +3853,7 @@ public static class Program
         // its portal connection wants the ArcGIS REST API, which is what everything
         // else here already is. ADR-040.
         app.MapPortal();
+        app.MapPortalAdmin(); // ADR-382: announcements — PortalAdminEndpoints.cs
 
         app.MapAuth();
         app.MapAdmin();
@@ -4131,91 +4278,16 @@ public static class Program
         // platform-store outage (ADR-026): if the register cannot be read, the
         // folders the visible services name are still the truth about where
         // those services are.
+        IReadOnlyList<Graticula.Platform.Catalog.Document> serviceDocuments =
+            await DirectoryServices.DocumentsAsync(context, folder, blind, cancellation).ConfigureAwait(false);
+
         string[] folders = folder is null
-            ? await FoldersAsync(catalog.Catalog!, system, services, blind, cancellation)
+            ? await DirectoryServices.FoldersAsync(context, catalog.Catalog!, system, services, serviceDocuments, current, blind, cancellation)
                 .ConfigureAwait(false)
             : [];
 
-        // ADR-322: the Network folder, when this caller may read a network service in it.
-        if (folder is null && !blind
-            && !folders.Contains(Graticula.Host.Network.NaServerEndpoints.Folder, StringComparer.OrdinalIgnoreCase)
-            && (await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false)).Count > 0)
-        {
-            folders = [.. folders, Graticula.Host.Network.NaServerEndpoints.Folder];
-        }
-
-        // D-516 and D-529: stream services and locators are documents, listed in the folders their addresses are under —
-        // `hosted` and `locators` — to whoever may read each, as the Network folder above is. Read only where one is listed.
-        IReadOnlyList<Graticula.Platform.Catalog.Document> serviceDocuments = !blind
-            && (folder is null
-                || string.Equals(folder, DirectoryDocuments.StreamFolder, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(folder, DirectoryDocuments.LocatorFolder, StringComparison.OrdinalIgnoreCase))
-            ? await DirectoryDocuments.ListAsync(context, cancellation).ConfigureAwait(false)
-            : [];
-
-        if (folder is null
-            && !folders.Contains(DirectoryDocuments.LocatorFolder, StringComparer.OrdinalIgnoreCase)
-            && DirectoryDocuments.Locators(serviceDocuments, current) > 0)
-        {
-            folders = [.. folders, DirectoryDocuments.LocatorFolder];
-        }
-
-        // <b>System services are services.</b> Owner correction 2026-08-15: the
-        // geometry service belongs in the directory beside the layers, governed
-        // by the same sharing, or an administrator browsing the server cannot
-        // see half of what it offers.
-        // <b>Empty while blind, and it is the same argument the folder register makes.</b> The
-        // system services live in their own table with no memory in front of it, so asking for
-        // them during an outage buys a four-second wait and an exception. A directory missing
-        // Utilities is smaller than the truth; one that takes four seconds to say so is worse
-        // for every client that browses it. [D-127](../../docs/architecture-debt.md).
-        List<(string Name, string Type)> systemServices = blind
-        ?
-        []
-        :
-        [
-            .. (await system.ListAsync(cancellation).ConfigureAwait(false))
-                .Where(s => DirectoryLists(s, folder, current))
-                .Select(s => (
-                    Name: folder is null ? s.Name : $"{folder}/{s.Name}",
-                    Type: s.Kind)),
-        ];
-
-        // <b>The geocode service, ADR-258</b> — from configuration rather than the store, so it is listed while
-        // blind too: nothing has to be read to know it is there.
-        if (Graticula.Host.Geocoding.GeocodeServerEndpoints.DirectoryLists(
-                context.RequestServices.GetService<Graticula.Host.Geocoding.GeocoderSettings>(), folder, current))
-        {
-            systemServices.Add(($"{folder}/{Graticula.Host.Geocoding.GeocoderSettings.Name}", "GeocodeServer"));
-        }
-
-        // ADR-323: the routing service, from configuration, listed by the geocoder's rule.
-        if (Graticula.Host.Routing.RoutingNaServerEndpoints.DirectoryLists(
-                context.RequestServices.GetService<Graticula.Host.Routing.RoutingSettings>(), folder, current))
-        {
-            systemServices.Add(($"{folder}/{Graticula.Host.Routing.RoutingSettings.Name}", "NAServer"));
-        }
-
-        // <b>The print service, ADR-265</b> — always there and open to every caller, so listed while blind too.
-        if (string.Equals(folder, "Utilities", StringComparison.OrdinalIgnoreCase))
-        {
-            systemServices.Add(("Utilities/PrintingTools", "GPServer"));
-            systemServices.Add(("Utilities/OfflinePackaging", "GPServer"));
-        }
-
-        // <b>Network analysis services, ADR-322</b> — items in the platform store, listed in the Network folder to whoever
-        // may read each; not while blind, as nothing about them is remembered.
-        if (!blind && string.Equals(folder, Graticula.Host.Network.NaServerEndpoints.Folder, StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (Graticula.Platform.Catalog.NetworkService network in
-                await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false))
-            {
-                systemServices.Add(($"{Graticula.Host.Network.NaServerEndpoints.Folder}/{network.Name}", "NAServer"));
-            }
-        }
-
-        // D-516 and D-529: the stream services in hosted and the locators in locators, each by its item's sharing.
-        systemServices.AddRange(DirectoryDocuments.Entries(serviceDocuments, folder, current));
+        List<(string Name, string Type)> systemServices =
+            await DirectoryServices.BesideAsync(context, system, serviceDocuments, folder, current, blind, cancellation).ConfigureAwait(false);
 
         // <b>Which services have tile services is `ServiceFaces.Tileable`, below</b> —
         // hosted, registered PostGIS and DuckDB-read layers since ADR-095 (Q-67 said
@@ -4981,6 +5053,7 @@ public static class Program
                 ParentId = layer.ParentIndex,
                 CatalogName = layer.Definition.Name,
                 MinScale = layer.VisibleRange.MinScale,
+                OrientedImagery = layer.OrientedImagery is not null,
                 MaxScale = layer.VisibleRange.MaxScale,
 
                 // Where a map of it opens, when its whole extent is outside its range — InitialExtents.
@@ -5035,7 +5108,7 @@ public static class Program
             tables);
 
         // ADR-113: a view says so, and so does a source with views.
-        document = ViewFlags.Apply(context, document, service.ViewOf is not null, service.HasViews, serviceCapabilities);
+        document = ViewFlags.Apply(context, document, service.ViewOf is not null, service.HasViews, serviceCapabilities, service.Joins is not null);
 
         // ADR-288: a sync-enabled hosted service says so, and offers Sync to a caller who may edit it.
         document = SyncFlags.ApplyToService(context, document, service);
@@ -5053,6 +5126,15 @@ public static class Program
                     context.RequestServices.GetRequiredService<LayerConnections>(), [.. service.Layers, .. service.Tables],
                     context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow(), context.RequestAborted).ConfigureAwait(false)
                 : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow());
+
+        // ADR-369: a branch-versioned service says so.
+        document = BranchVersioning.ApplyToService(context, document, service);
+
+        // ADR-370: a service with a network names it.
+        document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
+        // ADR-371: and one with a parcel fabric names that.
+        document = await Graticula.Host.Network.ParcelFabricFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
 
         // ADR-312: a service with a layer that serves contingent values says the one format they are answered in, so
         // Field Maps does not ask for protobuf (D-474).
@@ -5310,6 +5392,18 @@ public static class Program
                 group, serviceCapabilities));
         }
 
+        if (await Graticula.Host.Network.UtilityNetworkFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } network)
+        {
+            layers.Add(network);
+        }
+
+        if (await Graticula.Host.Network.ParcelFabricFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } fabric)
+        {
+            layers.Add(fabric);
+        }
+
         object document = new
         {
             layers = layers.OrderBy(Index).ToArray(),
@@ -5481,15 +5575,19 @@ public static class Program
             attachments: layer.KeepsAttachments);
 
         // ADR-113: a view layer says so, and so does a source's.
-        document = ViewFlags.Apply(context, document, layer.ViewOf is not null, layer.HasViews, layerCapabilities);
+        document = ViewFlags.Apply(context, document, layer.ViewOf is not null, layer.HasViews, layerCapabilities, layer.Join is not null);
 
         // ADR-288: a layer of a sync-enabled hosted service says Sync, and that it can return its changes.
         document = SyncFlags.ApplyToLayer(context, document, layer);
 
         // ADR-311: a layer of a hosted service that tracks its changes says ChangeTracking.
         document = ChangeTrackingFlags.ApplyToLayer(context, document, layer, description);
+        // ADR-369: a layer of a branch-versioned service says so.
+        document = BranchVersioning.ApplyToLayer(context, document, layer);
         // ADR-312: a layer that keeps contingent values says so.
         document = ContingentValueEndpoints.ApplyToLayer(context, document, layer, description);
+        // ADR-374: a layer whose points are cameras says so, and what its images are.
+        document = OrientedImagery.OrientedImageryEndpoints.ApplyToLayer(context, document, layer);
 
         // The service's item and when the layer last changed, as ArcGIS's layer document says them (2026-11-03).
         if (owning is not null)
@@ -5527,6 +5625,28 @@ public static class Program
 
         if (owning is null)
         {
+            return;
+        }
+
+        if (layerId == Graticula.Host.Network.UtilityNetworks.NetworkLayerId
+            && await Graticula.Host.Network.UtilityNetworkFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } network)
+        {
+            await (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept)
+                    ? Results.Content(RestDirectory.Document(context.Request.Path, $"{owning.Name} - {network["name"]}", network), "text/html; charset=utf-8")
+                    : Results.Json(network))
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
+        if (layerId == Graticula.Host.Network.ParcelFabrics.FabricLayerId
+            && await Graticula.Host.Network.ParcelFabricFace.LayerAsync(
+                context, owning, () => ServiceDocumentAsync(context, owning, contexts, settings, projector, cancellation)).ConfigureAwait(false) is { } fabric)
+        {
+            await (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept)
+                    ? Results.Content(RestDirectory.Document(context.Request.Path, $"{owning.Name} - {fabric["name"]}", fabric), "text/html; charset=utf-8")
+                    : Results.Json(fabric))
+                .ExecuteAsync(context).ConfigureAwait(false);
             return;
         }
 
@@ -5851,7 +5971,7 @@ public static class Program
         // the one it sent. `query` has refused a parameter it could not honour since 2026-08-15
         // and this route had never been held to the same rule.
         if (EditParameterRefusal(form, context, globalIdsHonoured: operation == EditOperation.Apply,
-                expectedDatesHonoured: operation == EditOperation.Apply) is { } refusedParameter)
+                expectedDatesHonoured: operation == EditOperation.Apply, versioned: layer.ServiceBranchVersioned) is { } refusedParameter)
         {
             await Results.Json(
                 new { error = new { code = 400, message = refusedParameter, details = Array.Empty<string>() } },
@@ -5927,6 +6047,11 @@ public static class Program
 
         (LayerDescription description, ApplyEditsRequest.Parsed parsed, EditBatch batch) = prepared;
 
+        if (!await RoutesFollowAsync(context, layer, batch, cancellation).ConfigureAwait(false))
+        {
+            return;
+        }
+
         EditOutcome outcome = await connections
             .WriterFor(layer, description.Fields, description.Tracking, description.Subtypes)
             .ApplyAsync(batch, cancellation)
@@ -5943,7 +6068,7 @@ public static class Program
 
         DateTimeOffset? editMoment = string.Equals(
                 Field(form, context, "returnEditMoment"), "true", StringComparison.OrdinalIgnoreCase)
-            ? context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
+            ? layer.ServiceBranchVersioned ? await connections.DatabaseNowAsync(layer, cancellation).ConfigureAwait(false) : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
             : null;
 
         await AuditEditsAsync(
@@ -5978,7 +6103,7 @@ public static class Program
     /// argument, and an edit a client directed at another version would have been written to the default one.
     /// </remarks>
     internal static string? EditParameterRefusal(
-        IFormCollection form, HttpContext context, bool globalIdsHonoured = false, bool expectedDatesHonoured = false)
+        IFormCollection form, HttpContext context, bool globalIdsHonoured = false, bool expectedDatesHonoured = false, bool versioned = false)
     {
         // <b>Honoured by applyEdits since 2026-09-15</b> (<see cref="GlobalIdEdits"/>); the single
         // operations take object ids by definition — deleteFeatures names its parameter objectIds.
@@ -5997,7 +6122,7 @@ public static class Program
                 + "the layer's applyEdits.";
         }
 
-        if (FeatureServerQueryParameters.GdbVersionRefusal(Field(form, context, "gdbVersion")) is { } versionRefusal)
+        if (!versioned && FeatureServerQueryParameters.GdbVersionRefusal(Field(form, context, "gdbVersion")) is { } versionRefusal)
         {
             return versionRefusal + " Nothing was applied.";
         }
@@ -6111,6 +6236,18 @@ public static class Program
     /// <summary>
     /// <c>queryDomains</c>: the domains of the named layers — or of every layer — once each by name.
     /// </summary>
+    /// <summary>What a network and its layers are, as ArcGIS Pro and field apps read it before they open one — ADR-370 §5.6.</summary>
+    private static async Task QueryDataElementsAsync(
+        HttpContext context, string serviceName, CatalogFallback catalog, ServiceContexts contexts, HostSettings settings, IProjector projector,
+        CancellationToken cancellation)
+    {
+        if (await ServiceLookup.FeatureServiceAsync(context, catalog, serviceName, cancellation).ConfigureAwait(false) is { } service)
+        {
+            await Graticula.Host.Network.UtilityNetworkFace.DataElementsAsync(
+                context, service, () => ServiceDocumentAsync(context, service, contexts, settings, projector, cancellation), cancellation).ConfigureAwait(false);
+        }
+    }
+
     private static async Task QueryDomainsAsync(
         HttpContext context,
         string serviceName,
@@ -6336,6 +6473,11 @@ public static class Program
             return;
         }
 
+        if (!await RoutesFollowAsync(context, layer, prepared.Batch, cancellation).ConfigureAwait(false))
+        {
+            return;
+        }
+
         EditOutcome outcome = ids.Count == 0
             ? new EditOutcome([], [], [], RolledBack: false)
             : await connections
@@ -6394,7 +6536,8 @@ public static class Program
             ? await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)
             : FormCollection.Empty;
 
-        if (EditParameterRefusal(form, context, globalIdsHonoured: true) is { } refusedParameter)
+        // ADR-369: what gdbVersion means is asked again of each layer, where the service is known (PrepareEditAsync).
+        if (EditParameterRefusal(form, context, globalIdsHonoured: true, versioned: true) is { } refusedParameter)
         {
             await Results.Json(
                 new { error = new { code = 400, message = refusedParameter, details = Array.Empty<string>() } },
@@ -6426,10 +6569,10 @@ public static class Program
                         ? part.GetRawText()
                         : null;
 
-                entries.Add((layerId, Part("adds"), Part("updates"), Part("deletes")));
+                entries.Add((layerId, Part("adds"), Part("updates"), Graticula.Host.Network.UtilityNetworkFace.Deletes(entry)));
             }
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
         {
             await Results.Json(
                 new
@@ -6516,7 +6659,18 @@ public static class Program
                     .ExecuteAsync(context).ConfigureAwait(false);
                 return;
             }
+        }
 
+        foreach (LayerConnections.LayerEdit edit in edits)
+        {
+            if (!await RoutesFollowAsync(context, edit.Layer, edit.Batch, cancellation).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
+        if (rollbackOnFailure && edits.Count > 1)
+        {
             outcomes = await connections.ApplyTogetherAsync(edits, cancellation).ConfigureAwait(false);
         }
         else
@@ -6536,7 +6690,9 @@ public static class Program
 
         DateTimeOffset? editMoment = string.Equals(
                 Field(form, context, "returnEditMoment"), "true", StringComparison.OrdinalIgnoreCase)
-            ? context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
+            ? prepared.Count > 0 && prepared[0].Layer.ServiceBranchVersioned
+                ? await connections.DatabaseNowAsync(prepared[0].Layer, cancellation).ConfigureAwait(false)
+                : context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()
             : null;
 
         List<object> response = [];
@@ -6592,6 +6748,21 @@ public static class Program
             Results.Json(new { error = new { code = 400, message, details = Array.Empty<string>() } }, statusCode: StatusCodes.Status400BadRequest)
                 .ExecuteAsync(context);
 
+        // ADR-370 §5.6: a network's own layers are the server's to write, and an association's type may come in words.
+        (string? notTheirs, adds, updates) = await Graticula.Host.Network.UtilityNetworkFace.EditsAsync(context, layer, adds, updates).ConfigureAwait(false);
+
+        if (notTheirs is null)
+        {
+            // ADR-371 §5.6: and so are those of a parcel fabric.
+            (notTheirs, adds, updates) = await Graticula.Host.Network.ParcelFabricFace.EditsAsync(context, layer, adds, updates, deletes).ConfigureAwait(false);
+        }
+
+        if (notTheirs is not null)
+        {
+            await RefuseRequest(notTheirs).ConfigureAwait(false);
+            return null;
+        }
+
         // ADR-300 §5.5: read before anything is resolved, so a malformed one refuses the request and nothing else is asked.
         Dictionary<string, long?>? expectedDates = null;
 
@@ -6618,6 +6789,16 @@ public static class Program
                     updatesThroughView: updates is not null && deletes is null && (adds is null || Authorize.AddsThroughView(layer)))
                 .ConfigureAwait(false))
         {
+            return null;
+        }
+
+        // ADR-369 §5.5: the version is one the caller may edit, and no other session is editing it.
+        if (await BranchVersioning.EditRefusalAsync(context, layer, cancellation).ConfigureAwait(false) is { } notInVersion)
+        {
+            await Results.Json(
+                    new { error = new { code = notInVersion.Status, message = notInVersion.Message, details = Array.Empty<string>() } },
+                    statusCode: notInVersion.Status)
+                .ExecuteAsync(context).ConfigureAwait(false);
             return null;
         }
 
@@ -6730,6 +6911,15 @@ public static class Program
             return null;
         }
 
+        // ADR-378 §5.8: where routes and events are is edited by the linear referencing system, which has the rest follow.
+        (string? kept, EditBatch coming) = await Graticula.Host.Network.LinearReferencingEndpoints.ComingAsync(context, layer, parsed.Batch, cancellation).ConfigureAwait(false);
+
+        if (kept is not null)
+        {
+            await RefuseRequest(kept).ConfigureAwait(false);
+            return null;
+        }
+
         Dictionary<long, long?>? expectsEdited = null;
 
         if (expectedDates is not null)
@@ -6748,13 +6938,26 @@ public static class Program
         // <b>The account signs what it writes, and own-only rides on the batch — ADR-064.</b> The
         // writer fills a tracked layer's creator and editor columns with this name and, for a
         // features:edit caller, changes only rows whose creator it is.
-        return (description, parsed, parsed.Batch with
+        return (description, parsed, coming with
         {
             Editor = context.Features.Get<RequestPrincipal>()!.QualifiedName,
             OwnOnly = OwnOnlyFor(context, layer, description),
             KeepsGlobalIds = byGlobalId is not null,
             ExpectsEdited = expectsEdited,
         });
+    }
+
+    /// <summary>Lets routes follow a centerline that is about to be drawn again (ADR-378 §5.8); false when the refusal is written.</summary>
+    internal static async Task<bool> RoutesFollowAsync(HttpContext context, PublishedLayer layer, EditBatch batch, CancellationToken cancellation)
+    {
+        if (await Graticula.Host.Network.LinearReferencingEndpoints.FollowAsync(context, layer, batch, cancellation).ConfigureAwait(false) is not { } refused)
+        {
+            return true;
+        }
+
+        await Results.Json(new { error = new { code = refused.Status, message = refused.Message, details = Array.Empty<string>() } }, statusCode: refused.Status)
+            .ExecuteAsync(context).ConfigureAwait(false);
+        return false;
     }
 
     /// <summary>
@@ -7190,7 +7393,8 @@ public static class Program
         IReadOnlyList<string> needed,
         IReadOnlyList<string>? ceiling)
     {
-        if (ceiling is null)
+        // A one-way copy offers only reading, and the synchronisation that keeps it writes it all the same (ADR-372 §5.6).
+        if (ceiling is null || context.Items.ContainsKey(Authentication.SynchronisingKey))
         {
             return false;
         }
@@ -7573,6 +7777,10 @@ public static class Program
         {
             return;
         }
+
+        // ADR-370 §5.3: a network's dirty areas are what is dirty now, not what was when somebody last looked.
+        await Graticula.Host.Network.UtilityNetworkFace.ShowAsync(context, layer, cancellation).ConfigureAwait(false);
+        await Graticula.Host.Network.ParcelFabricFace.ShowAsync(context, layer, cancellation).ConfigureAwait(false);
 
         // <b>The override record used to be written here, and only here.</b> ADR-018
         // condition 3 asks that reading under <c>admin:viewAllContent</c> leaves a record. This

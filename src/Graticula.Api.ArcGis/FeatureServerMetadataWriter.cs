@@ -443,6 +443,9 @@ public static class FeatureServerMetadataWriter
         /// <summary>The smallest scale it draws at, or 0 for no limit — ADR-070.</summary>
         public double MaxScale { get; init; }
 
+        /// <summary>Whether its points are cameras with images — ADR-374.</summary>
+        public bool OrientedImagery { get; init; }
+
         /// <summary>
         /// Where a map of it should open, when that is not its whole extent — or null. Set where the whole extent is
         /// outside the visible range, so a client that opens on `initialExtent` lands where the layer is drawn.
@@ -456,6 +459,9 @@ public static class FeatureServerMetadataWriter
         /// </summary>
         public string? CatalogName { get; init; }
     }
+
+    /// <summary>The <c>type</c> of a layer whose points are cameras with images — ADR-374.</summary>
+    public const string OrientedImageryLayerType = "Oriented Imagery Layer";
 
     /// <summary>The union of the layers' <see cref="ServiceLayer.Initial"/> extents, or null when none has one.</summary>
     /// <param name="layers">The layers.</param>
@@ -673,7 +679,7 @@ public static class FeatureServerMetadataWriter
                 subLayerIds = (int[]?)null,
                 minScale = layer.MinScale,
                 maxScale = layer.MaxScale,
-                type = "Feature Layer",
+                type = layer.OrientedImagery ? OrientedImageryLayerType : "Feature Layer",
                 geometryType = (string?)ArcGisGeometryWriter.TypeName(layer.GeometryType),
             }));
         }

@@ -209,6 +209,105 @@ public sealed class CimEsriTests
         Assert.Equal(2, ((JsonArray)style.Style["layers"]!).Count);
     }
 
+    /// <summary>ADR-373: what a flat symbol leaves out goes beside it, whole, and comes back in as it went out.</summary>
+    [Fact]
+    public void A_symbol_of_several_layers_is_published_whole_beside_the_flat_one_and_stored_as_it_came()
+    {
+        JsonObject info = (JsonObject)JsonNode.Parse(
+            """
+            {"renderer":{"type":"simple","symbolLayerDrawing":{"type":"CIMSymbolLayerDrawing","useSymbolLayerDrawing":true},
+              "symbol":{"type":"CIMSymbolReference","primitiveName":"x","symbol":{"type":"CIMLineSymbol","symbolLayers":[
+                {"type":"CIMVectorMarker","enable":true,"size":8,"colorLocked":true,
+                 "markerPlacement":{"type":"CIMMarkerPlacementAlongLineSameSize","placementTemplate":[40],"angleToLine":true},
+                 "animations":[{"type":"CIMSymbolAnimationMoveAlongLine"}],
+                 "frame":{"xmin":-5,"ymin":-5,"xmax":5,"ymax":5},
+                 "markerGraphics":[{"type":"CIMMarkerGraphic","geometry":{"rings":[[[-5,-5],[5,0],[-5,5],[-5,-5]]]},
+                   "symbol":{"type":"CIMPolygonSymbol","symbolLayers":[{"type":"CIMSolidFill","enable":true,"color":[20,30,40,128]}]}}]},
+                {"type":"CIMSolidStroke","enable":true,"width":3,"color":[10,20,30,255]}]}}}}
+            """)!;
+
+        CimWrite stored = CimEsri.FromDrawingInfo(info, GeometryKind.LineString);
+        JsonObject renderer = (JsonObject)CimEsri.ToDrawingInfo(stored.Renderer, "roads").DrawingInfo["renderer"]!;
+
+        Assert.Equal("esriSLS", (string?)renderer["symbol"]!["type"]);
+        Assert.Equal(10, (int)((JsonArray)renderer["symbol"]!["color"]!)[0]!);
+        Assert.True(JsonNode.DeepEquals(info["renderer"]!["symbol"]!["symbol"], renderer["cimSymbol"]!["symbol"]));
+        Assert.True((bool)renderer["symbolLayerDrawing"]!["useSymbolLayerDrawing"]!);
+    }
+
+    [Fact]
+    public void A_symbol_an_Esri_symbol_carries_whole_is_published_once()
+    {
+        CimWrite stored = CimEsri.FromDrawingInfo(
+            Simple(
+                """
+                {"type":"esriSFS","style":"esriSFSSolid","color":[1,2,3,255],
+                 "outline":{"type":"esriSLS","style":"esriSLSSolid","color":[4,5,6,255],"width":2}}
+                """),
+            GeometryKind.Polygon);
+
+        Assert.Null(CimEsri.ToDrawingInfo(stored.Renderer, "parcels").DrawingInfo["renderer"]!["cimSymbol"]);
+    }
+
+    [Fact]
+    public void Each_class_and_the_default_carry_their_own_whole_symbol()
+    {
+        const string Line =
+            """
+            {"type":"CIMSymbolReference","symbol":{"type":"CIMLineSymbol","symbolLayers":[
+              {"type":"CIMSolidStroke","enable":true,"width":2,"color":[255,255,255,255]},
+              {"type":"CIMSolidStroke","enable":true,"width":5,"color":[0,0,0,255]}]}}
+            """;
+        JsonObject info = (JsonObject)JsonNode.Parse(
+            $$"""
+            {"renderer":{"type":"uniqueValue","field1":"kind","defaultLabel":"Other","defaultSymbol":{{Line}},
+              "uniqueValueInfos":[{"value":"a","label":"A","symbol":{{Line}} },
+                {"value":"b","label":"B","symbol":{"type":"esriSLS","style":"esriSLSSolid","color":[9,9,9,255],"width":1} } ] } }
+            """)!;
+
+        JsonObject renderer = (JsonObject)CimEsri.ToDrawingInfo(
+            CimEsri.FromDrawingInfo(info, GeometryKind.LineString).Renderer, "roads").DrawingInfo["renderer"]!;
+        JsonArray infos = (JsonArray)renderer["uniqueValueInfos"]!;
+
+        Assert.Equal(2, ((JsonArray)infos[0]!["cimSymbol"]!["symbol"]!["symbolLayers"]!).Count);
+        Assert.Null(infos[1]!["cimSymbol"]);
+        Assert.NotNull(renderer["defaultCimSymbol"]);
+    }
+
+    /// <summary>The tile style draws the line and not a disc at every vertex, and says what it left out.</summary>
+    [Fact]
+    public void A_mark_along_a_line_is_not_a_circle_layer()
+    {
+        JsonObject info = (JsonObject)JsonNode.Parse(
+            """
+            {"renderer":{"type":"simple","symbol":{"type":"CIMSymbolReference","symbol":{"type":"CIMLineSymbol","symbolLayers":[
+              {"type":"CIMVectorMarker","enable":true,"size":8,"markerGraphics":[{"type":"CIMMarkerGraphic","symbol":{"type":"CIMPolygonSymbol",
+                "symbolLayers":[{"type":"CIMSolidFill","enable":true,"color":[10,20,30,255]}]}}]},
+              {"type":"CIMSolidStroke","enable":true,"width":3,"color":[10,20,30,255]}]}}}}
+            """)!;
+
+        DerivedStyle style = CimStyle.ToMapLibre(CimEsri.FromDrawingInfo(info, GeometryKind.LineString).Renderer, "roads");
+
+        JsonNode only = Assert.Single((JsonArray)style.Style["layers"]!)!;
+        Assert.Equal("line", (string)only["type"]!);
+        Assert.Contains(style.Losses, loss => loss.Contains("vertex", StringComparison.Ordinal));
+    }
+
+    /// <summary>A layer's transparency reaches a colour however it is written: the array of a web map, 0 to 255, too.</summary>
+    [Fact]
+    public void Transparency_is_folded_into_a_colour_written_as_an_array()
+    {
+        JsonObject info = (JsonObject)JsonNode.Parse(
+            """
+            {"transparency":50,"renderer":{"type":"simple","symbol":{"type":"CIMSymbolReference","symbol":{"type":"CIMLineSymbol",
+              "symbolLayers":[{"type":"CIMSolidStroke","enable":true,"width":3,"color":[10,20,30,200]}]}}}}
+            """)!;
+
+        JsonNode colour = CimEsri.FromDrawingInfo(info, GeometryKind.LineString).Renderer["symbol"]!["symbol"]!["symbolLayers"]![0]!["color"]!;
+
+        Assert.Equal(100.0, (double)colour[3]!);
+    }
+
     /// <summary>
     /// A picture marker with no picture in it is refused, because nothing is fetched.
     /// </summary>

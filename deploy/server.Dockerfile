@@ -377,6 +377,7 @@ RUN apt-get update  && apt-get install --yes --no-install-recommends curl liblda
 # nothing is installed at runtime. grapy itself is copied beside the server by the build (src/grapy/grapy).
 # ADR-248: PyTorch and torchvision for grapy's deep learning tools, the CPU builds from PyTorch's own index, which holds
 # both x86-64 and aarch64 wheels (PyPI's x86-64 wheel brings CUDA's libraries). No pretrained weights are baked in.
+# ADR-385: matplotlib draws a notebook's charts.
 # ADR-229 condition 5: lazrs is laspy's LAZ backend (MIT); the build fails if laspy cannot find it.
 # D-383, owner decision 2026-11-01 ("readline'ı sil, PostGIS'i kabul et"): Ubuntu Python's readline module links GNU
 # readline (GPL-3.0) and nothing of ours imports it, so it is removed, and the build fails if it comes back.
@@ -384,9 +385,9 @@ RUN apt-get update && apt-get install --yes --no-install-recommends python3 pyth
  && rm -f /usr/lib/python3*/lib-dynload/readline.cpython-*.so \
  && ! python3 -c "import readline" 2>/dev/null \
  && python3 -m venv /opt/grapy \
- && /opt/grapy/bin/pip install --no-cache-dir numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d \
+ && /opt/grapy/bin/pip install --no-cache-dir numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d h3 matplotlib \
  && /opt/grapy/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
- && /opt/grapy/bin/python -c "import shapely, pyproj, geopandas, torch, torchvision, laspy; assert laspy.LazBackend.detect_available()"
+ && /opt/grapy/bin/python -c "import shapely, pyproj, geopandas, torch, torchvision, laspy, h3, matplotlib; assert laspy.LazBackend.detect_available()"
 
 # Non-root, and the uid is fixed rather than assigned. A volume written by uid
 # 64198 on one host and read by a differently-numbered user on the next is the

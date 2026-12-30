@@ -33,6 +33,39 @@ internal sealed class McpPipeline
     /// </summary>
     public const string InnerKey = "graticula.mcp.inner";
 
+    /// <summary>
+    /// Whether a tool's request under <c>/admin</c> is one of the edit tier's, and so is open to a connector that signed in.
+    /// </summary>
+    /// <remarks>
+    /// <b>Four requests, named one by one — ADR-342 §5.5.</b> A connector has the edit tier and never administers, and a
+    /// form's routes sit under <c>/admin</c> by history rather than because making one is administration: <c>create_form</c>
+    /// and <c>update_form</c> are edit tools, were offered to a connector and refused by the address (seen with ChatGPT's
+    /// desktop app, 2026-12-27). Everything else under <c>/admin</c> — sharing a form, its inbox and reports included — stays
+    /// closed, and the caller's own privileges are checked by the route as for anybody.
+    /// </remarks>
+    /// <param name="method">The inner request's method.</param>
+    /// <param name="path">Its path.</param>
+    /// <returns>Whether it is one of them.</returns>
+    public static bool IsAnEditToolsRequest(string method, string? path)
+    {
+        const string Forms = "/admin/forms";
+
+        if (path is null || !path.StartsWith(Forms, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (path.Length == Forms.Length)
+        {
+            return method == "POST";
+        }
+
+        string[] parts = path[Forms.Length..].Split('/');
+
+        return parts is ["", { Length: 32 } id, ..] && id.All(char.IsAsciiHexDigit)
+            && (parts, method) is ([_, _], "GET") or ([_, _, "model"], "PUT") or ([_, _, "publish"], "POST");
+    }
+
     private RequestDelegate? _pipeline;
 
     /// <summary>Holds the pipeline; called once, while the server composes it.</summary>
@@ -70,6 +103,9 @@ internal sealed class InProcessRest : IRestDispatcher
     private readonly RequestDelegate _pipeline;
     private readonly TimeSpan _timeout;
     private readonly int _ceiling;
+    private readonly RequestPrincipal? _actingAs;
+    private readonly string _agent;
+    private readonly bool _synchronising;
 
     /// <summary>Most bytes of one answer kept — ADR-341 §5.3.</summary>
     public const int AnswerCeiling = 4 * 1024 * 1024;
@@ -83,6 +119,24 @@ internal sealed class InProcessRest : IRestDispatcher
     /// <param name="timeout">How long each inner request may take, or null for <see cref="CallTimeout"/>.</param>
     /// <param name="ceiling">Most bytes kept of an answer, or null for <see cref="AnswerCeiling"/>.</param>
     public InProcessRest(HttpContext outer, RequestDelegate pipeline, TimeSpan? timeout = null, int? ceiling = null)
+        : this(outer, pipeline, timeout, ceiling, null, "Graticula-MCP")
+    {
+    }
+
+    /// <summary>
+    /// Creates a dispatcher for work this server does by itself as one of its members, a collaboration's synchronisation
+    /// (ADR-372 §5.6): the same pipeline, with the member the work was set up by in place of a token.
+    /// </summary>
+    /// <param name="outer">A context with the services and the server's address.</param>
+    /// <param name="pipeline">The server's pipeline.</param>
+    /// <param name="timeout">How long each request may take, or null for <see cref="CallTimeout"/>.</param>
+    /// <param name="ceiling">Most bytes kept of an answer, or null for <see cref="AnswerCeiling"/>.</param>
+    /// <param name="actingAs">Whose rights every request has; null for the outer request's own token.</param>
+    /// <param name="agent">What the requests call themselves in the log.</param>
+    /// <param name="synchronising">Whether the work is a collaboration's, which may write what only its synchronisation writes.</param>
+    public InProcessRest(
+        HttpContext outer, RequestDelegate pipeline, TimeSpan? timeout, int? ceiling, RequestPrincipal? actingAs, string agent,
+        bool synchronising = true)
     {
         ArgumentNullException.ThrowIfNull(outer);
         ArgumentNullException.ThrowIfNull(pipeline);
@@ -91,6 +145,9 @@ internal sealed class InProcessRest : IRestDispatcher
         _pipeline = pipeline;
         _timeout = timeout ?? CallTimeout;
         _ceiling = ceiling ?? AnswerCeiling;
+        _actingAs = actingAs;
+        _agent = agent;
+        _synchronising = synchronising;
     }
 
     /// <inheritdoc/>
@@ -104,7 +161,7 @@ internal sealed class InProcessRest : IRestDispatcher
         {
             ["Host"] = _outer.Request.Host.Value ?? "localhost",
             ["Accept"] = "application/json",
-            ["User-Agent"] = "Graticula-MCP",
+            ["User-Agent"] = _agent,
             ["Content-Length"] = body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
 
@@ -165,7 +222,20 @@ internal sealed class InProcessRest : IRestDispatcher
 
         await using AsyncServiceScope scope = _outer.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         DefaultHttpContext inner = new(features) { RequestServices = scope.ServiceProvider };
-        inner.Items[McpPipeline.InnerKey] = true;
+
+        if (_actingAs is null)
+        {
+            inner.Items[McpPipeline.InnerKey] = true;
+        }
+        else
+        {
+            inner.Items[Authentication.ActingKey] = _actingAs;
+
+            if (_synchronising)
+            {
+                inner.Items[Authentication.SynchronisingKey] = true;
+            }
+        }
 
         try
         {

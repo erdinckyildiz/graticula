@@ -114,6 +114,38 @@ public static class GeometryMeasures
         };
     }
 
+    /// <summary>The place halfway along a line, measured along it — where its name goes.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The place, or null for a line with no coordinate.</returns>
+    public static Point? Halfway(LineString line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        XySequence at = line.Coordinates;
+
+        if (at.Count == 0)
+        {
+            return null;
+        }
+
+        double left = LengthOf(at) / 2;
+
+        for (int i = 1; i < at.Count; i++)
+        {
+            double dx = at.X(i) - at.X(i - 1), dy = at.Y(i) - at.Y(i - 1);
+            double step = Math.Sqrt((dx * dx) + (dy * dy));
+
+            if (step >= left && step > 0)
+            {
+                return new Point(at.X(i - 1) + (dx * left / step), at.Y(i - 1) + (dy * left / step));
+            }
+
+            left -= step;
+        }
+
+        return new Point(at.X(at.Count - 1), at.Y(at.Count - 1));
+    }
+
     /// <summary>
     /// A point guaranteed to lie inside a polygon.
     /// </summary>

@@ -83,7 +83,11 @@ public abstract record MapSymbol
     /// <param name="HaloColour">The halo, or transparent for none.</param>
     /// <param name="HaloWidth">Halo width in pixels.</param>
     public sealed record Label(
-        Rgba Colour, double Size, Rgba HaloColour, double HaloWidth) : MapSymbol;
+        Rgba Colour, double Size, Rgba HaloColour, double HaloWidth) : MapSymbol
+    {
+        /// <summary>Whether the text is drawn heavier.</summary>
+        public bool Bold { get; init; }
+    }
 }
 
 /// <summary>
@@ -99,7 +103,44 @@ public abstract record MapSymbol
 /// <param name="Symbol">How it is drawn.</param>
 /// <param name="X">Anchor, pixel x.</param>
 /// <param name="Y">Anchor, pixel y.</param>
-public readonly record struct LabelCandidate(string Text, MapSymbol.Label Symbol, double X, double Y);
+public readonly record struct LabelCandidate(string Text, MapSymbol.Label Symbol, double X, double Y)
+{
+    /// <summary>Which side of its anchor the text stands on, or null to centre its baseline there.</summary>
+    public LabelSide? Side { get; init; }
+
+    /// <summary>How far from the anchor the text's nearest edge is, in pixels: the marker's reach.</summary>
+    public double Clearance { get; init; }
+
+    /// <summary>How far to move the text so that it stands on its side of the anchor.</summary>
+    /// <param name="measured">The box it would occupy unmoved.</param>
+    /// <returns>Pixels right and down.</returns>
+    internal (double Right, double Down) Shift(PixelBox measured)
+    {
+        if (Side is not { } side)
+        {
+            return (0, 0);
+        }
+
+        // At a corner the marker's edge is nearer on each axis than it is straight ahead.
+        double away = side.Across != 0 && side.Down != 0 ? Clearance * Math.Sqrt(0.5) : Clearance;
+
+        return (
+            Along(side.Across, X, away, measured.MinX, measured.MaxX),
+            Along(side.Down, Y, away, measured.MinY, measured.MaxY));
+
+        static double Along(int way, double anchor, double away, double from, double to) => way switch
+        {
+            < 0 => anchor - away - to,
+            > 0 => anchor + away - from,
+            _ => anchor - ((from + to) / 2),
+        };
+    }
+}
+
+/// <summary>A side of a point.</summary>
+/// <param name="Across">-1 for its left, 1 for its right, 0 for neither.</param>
+/// <param name="Down">-1 for above it, 1 for below it, 0 for neither.</param>
+public readonly record struct LabelSide(int Across, int Down);
 
 /// <summary>A rectangle in pixels, used to keep labels off each other.</summary>
 /// <param name="MinX">Left.</param>

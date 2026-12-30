@@ -275,12 +275,15 @@ internal static partial class WfsEndpoints
         foreach (TransactionPlan plan in plans)
         {
             IFeatureWriter writer = connections.WriterFor(plan.Layer, plan.Described.Fields, plan.Described.Tracking, plan.Described.Subtypes);
-            EditOutcome outcome = await writer.ApplyAsync(
-                    new EditBatch(plan.Adds, plan.Updates, plan.Deletes,
-                        Editor: current.QualifiedName,
-                        OwnOnly: Program.OwnOnlyFor(context, plan.Layer, plan.Described)),
-                    cancellation)
-                .ConfigureAwait(false);
+            (string? kept, EditBatch batch) = await Network.KeptLayers.ComingAsync(
+                context, plan.Layer,
+                new EditBatch(plan.Adds, plan.Updates, plan.Deletes,
+                    Editor: current.QualifiedName,
+                    OwnOnly: Program.OwnOnlyFor(context, plan.Layer, plan.Described)),
+                cancellation).ConfigureAwait(false);
+            EditOutcome outcome = kept is null
+                ? await writer.ApplyAsync(batch, cancellation).ConfigureAwait(false)
+                : new EditOutcome([EditResult.Failed(-1, kept)], [], [], RolledBack: true);
 
             await RecordAsync(context, plan, outcome, cancellation).ConfigureAwait(false);
 

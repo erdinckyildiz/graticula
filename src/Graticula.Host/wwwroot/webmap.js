@@ -92,7 +92,12 @@ async function wmFetch(url, options = {}) {
   const own = wmOwnOrigin(url);
   if (wmToken && own) headers.Authorization = "Bearer " + wmToken;
 
-  const response = await fetch(url, own ? { ...options, headers } : { ...options, headers, credentials: "omit" });
+  let response;
+  try { response = await fetch(url, own ? { ...options, headers } : { ...options, headers, credentials: "omit" }); } catch (e) {
+    // The browser's own words for no answer are "Failed to fetch", in English and about nothing. It stays a TypeError, which callers look for.
+    if (e instanceof TypeError) throw new TypeError("The server could not be reached. Try again.", { cause: e });
+    throw e;
+  }
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
@@ -103,6 +108,7 @@ async function wmFetch(url, options = {}) {
     const failure = new Error(
       (envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
     failure.status = (envelope && Number(envelope.code)) || response.status;
+    failure.body = body;
     throw failure;
   }
 
@@ -164,7 +170,8 @@ function wmMarkDirty() {
 function wmDrawSaved() {
   const saved = wm$("saved");
   // D-604 (UX review of 2026-12-11): an unapplied pop-up draft is a change too — the header does not say *Saved* over it.
-  const pending = typeof wmpdAnyDirty === "function" && wmpdAnyDirty();
+  const style = typeof wmsyPending === "function" && wmsyPending().length > 0;
+  const pending = (typeof wmpdAnyDirty === "function" && wmpdAnyDirty()) || style;
   saved.textContent = !wmState.id
     ? "Not saved"
     : wmState.dirty || pending ? "Unsaved changes" : "Saved";
@@ -184,7 +191,7 @@ function wmDrawSaved() {
   const copy = !!wmState.id && !wmState.meta.manages;
   head.hidden = !!wmMaySave();
   head.textContent = copy ? "Save a copy" : "Save";
-  const idle = !!wmState.id && !wmState.dirty && !copy;
+  const idle = !!wmState.id && !wmState.dirty && !style && !copy;
   head.setAttribute("aria-disabled", String(idle));
   head.title = idle ? "Nothing has changed since it was saved." : copy
     ? "Save your own copy of this map; it starts private."
@@ -198,7 +205,7 @@ function wmDrawSaved() {
 // right to create content — can switch layers off and move the view as much as they like; asking them
 // to confirm losing changes they had no way to keep would be a question with one answer.
 window.addEventListener("beforeunload", event => {
-  if (!wmState.dirty || wmMaySave()) return undefined;
+  if ((!wmState.dirty && !(typeof wmsyPending === "function" && wmsyPending().length)) || wmMaySave()) return undefined;
   event.preventDefault();
   event.returnValue = "";
   return "";
@@ -400,6 +407,9 @@ const wmMap = new ol.Map({
   ]),
 });
 
+// ADR-373: the button that stops and starts the symbols that move, there only while some do.
+GraticulaCim.playControl(ol, wmMap);
+
 /** The map's box, clamped to the world, as a query's envelope. */
 function wmQueryBox(extent) {
   return [
@@ -429,7 +439,7 @@ function wmFit(extent, frames = 0, margin = 40, done = null) {
   const degenerate = extent[2] - extent[0] < 1 && extent[3] - extent[1] < 1;
   const box = degenerate ? ol.extent.buffer(extent, 250) : extent;
 
-  wmMap.getView().fit(box, { padding: [margin, margin, margin, margin], maxZoom: 18 });
+  wmMap.getView().fit(box, { padding: Array.isArray(margin) ? margin : [margin, margin, margin, margin], maxZoom: 18 });
   if (done) done();
 }
 
@@ -450,6 +460,26 @@ function wmCentreOn(lon, lat, level, frames = 0) {
   }
   wmMap.getView().setCenter(ol.proj.fromLonLat([lon, lat]));
   wmMap.getView().setZoom(level);
+}
+
+/**
+ * Goes to one feature and marks it — `feature=layer,objectid`, where a link is about a feature and not a place: a network's
+ * error (ADR-370 §5.10). Its own extent says how near to go, which a level cannot for a long line and a small device alike.
+ */
+async function wmShowFeature(service, asked) {
+  const [id, oid] = asked.split(",").map(Number);
+  const layer = wmLayers().find(l => String(l.url || "").split("?")[0].endsWith(`${wmServiceUrl(service, "FeatureServer")}/${id}`));
+  if (!layer || !Number.isInteger(oid)) return;
+  try {
+    const got = await wmFetch(`${layer.url}/query?` + wmParams({ objectIds: String(oid), outFields: "*", returnGeometry: true, outSR: 3857, f: "json" }));
+    const [feature] = WM_ESRI.readFeatures(got, { featureProjection: WM_MERCATOR });
+    const geometry = feature && feature.getGeometry();
+    if (!geometry) { wmSay(`Object ID ${oid} is not in ${layer.title}, or it has no shape.`); return; }
+    wmHighlight.getSource().clear();
+    wmHighlight.getSource().addFeature(feature);
+    const box = geometry.getExtent();
+    requestAnimationFrame(() => wmFit(Math.max(box[2] - box[0], box[3] - box[1]) < 1 ? ol.extent.buffer(box, 60) : box, 0, 80));
+  } catch (e) { wmSay(e.message || String(e)); }
 }
 
 // ----------------------------------------------------------------------------- the document
@@ -579,7 +609,7 @@ function wmDrawBaseMapChoices() {
     && !wmGallery.some(e => wmBaseMapKey(e.baseMap) === groundKey);
 
   select.innerHTML = [
-    ...wmGallery.map(e => `<option value="gallery:${wmEscape(e.id)}">${wmEscape(e.title)}</option>`),
+    ...wmGallery.map(e => `<option translate="no" value="gallery:${wmEscape(e.id)}">${wmEscape(e.title)}</option>`),
     groundOffered || which === "ground" ? `<option value="ground">This server's map ground</option>` : "",
     `<option value="osm">OpenStreetMap</option>`,
     `<option value="none">None</option>`,
@@ -791,6 +821,8 @@ function wmNewId() {
 function wmKind(layer) {
   switch (layer.layerType) {
     case "ArcGISFeatureLayer": return layer.url ? "feature" : null;
+    // ADR-374: a layer of cameras is a layer of points; webmap-oriented.js opens what they saw.
+    case "OrientedImageryLayer": return layer.url ? "feature" : null;
     case "ArcGISMapServiceLayer": return layer.url ? "image" : null;
     // ADR-123: an image service, drawn the way a map image is and asked for its pixel values.
     case "ArcGISImageServiceLayer": return layer.url ? "imagery" : null;
@@ -914,6 +946,9 @@ function wmBuildLayer(layer, run, index) {
     run.ownStyle = renderer.own;
     // Drawn in the one colour: the swatch is that style's — a translucent fill inside its outline — not a solid square.
     run.swatchPlain = renderer.plain ? colour : null;
+    // A layer drawn with one symbol of several layers is listed by that symbol (ADR-373).
+    const one = GraticulaEsriSymbols.whole(info && info.drawingInfo && info.drawingInfo.renderer);
+    run.swatchDrawn = one && one.type === "simple" && GraticulaCim.isCim(one.symbol) ? GraticulaCim.swatch(one.symbol, 14, 14) : null;
 
     const idField = (run.info && run.info.objectIdField) || "objectid";
     const label = wmLabelOf(layer);
@@ -997,6 +1032,22 @@ function wmBuildLayer(layer, run, index) {
         : { TRANSPARENT: true },
     });
 
+    // Fetched with this tab's token when the picture is this server's: an image element sends the cookie only, and a tab
+    // signed in by token alone was refused every picture of a private layer (measured 2026-12-29, 401).
+    if (wmToken && new URL(layer.url, location.href).origin === location.origin) {
+      source.setImageLoadFunction((image, src) => {
+        const drawn = image.getImage();
+        fetch(src, { headers: { Authorization: "Bearer " + wmToken } })
+          .then(answer => (answer.ok && /^image\//.test(answer.headers.get("content-type") || "") ? answer.blob() : Promise.reject(new Error(String(answer.status)))))
+          .then(blob => {
+            const url = URL.createObjectURL(blob);
+            drawn.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+            drawn.src = url;
+          })
+          .catch(() => drawn.dispatchEvent(new Event("error")));
+      });
+    }
+
     source.on("imageloaderror", () => {
       run.error = "This layer's picture could not be drawn. Sign in again, or check that it is shared with you.";
       wmDrawLayerList();
@@ -1059,6 +1110,9 @@ function wmApplyAll() {
   wmLayers().forEach(wmApply);
 }
 
+/** Layers this page has just added and not read yet. */
+const wmAdded = new WeakSet();
+
 /**
  * Reads one layer's document and puts it on the map, or records why it cannot be.
  *
@@ -1086,6 +1140,10 @@ async function wmLoadLayer(layer) {
   }
 
   if (!layer.title) layer.title = run.info.name || run.info.mapName || "Layer";
+  if (kind === "feature") await wmAskExtent(layer, run);
+
+  // A layer that comes with labels is added showing them, as ArcGIS adds it; a saved map says for itself (ADR-379).
+  if (wmAdded.delete(layer) && kind === "feature" && wmLabelClasses(layer).length) layer.showLabels = true;
 
   const index = wmLayers().indexOf(layer);
   run.ol = wmBuildLayer(layer, run, Math.max(index, 0));
@@ -1094,6 +1152,8 @@ async function wmLoadLayer(layer) {
     wmMap.addLayer(run.ol);
     wmApply(layer, index);
     run.status = "ok";
+    if (typeof wmtrSeen === "function") wmtrSeen();
+    if (typeof wmoiSeen === "function") wmoiSeen();
     // Its service's credits in the map's own attribution, as ArcGIS's Map Viewer shows an item's — they were read only
     // when the map was printed (ux review, 2026-10-13). Escaped: OpenLayers draws an attribution as HTML.
     const credit = run.info && run.info.copyrightText;
@@ -1117,6 +1177,7 @@ async function wmLoadLayer(layer) {
 function wmExtentOf(layer) {
   const run = wmRuntime.get(layer);
   const info = run && run.info;
+  if (run && run.box) return run.box;
   const box = info && (info.extent || info.fullExtent || info.initialExtent);
 
   if (!box || !Number.isFinite(box.xmin)) return null;
@@ -1132,6 +1193,20 @@ function wmExtentOf(layer) {
   } catch {
     return null;
   }
+}
+
+/**
+ * A layer's box asked of its server in Web Mercator, when its document gives it in a reference this page cannot move —
+ * a state plane, a national grid. Without it the map opened on the whole earth and the layer could not be zoomed to.
+ */
+async function wmAskExtent(layer, run) {
+  const box = run.info && run.info.extent, reference = (box && box.spatialReference) || {};
+  const wkid = reference.latestWkid || reference.wkid;
+  if (!box || !wkid || wkid === 102100 || ol.proj.get(`EPSG:${wkid}`)) return;
+  try {
+    const { extent } = await wmFetch(`${layer.url}/query?` + wmParams({ where: "1=1", returnExtentOnly: true, outSR: 102100, f: "json" }));
+    if (extent && Number.isFinite(extent.xmin)) run.box = [extent.xmin, extent.ymin, extent.xmax, extent.ymax];
+  } catch { /* the layer is drawn without a frame of its own */ }
 }
 
 function wmRemoveFromMap(layer) {
@@ -1236,6 +1311,7 @@ function wmSwatchMarkup(run) {
       .then(blob => { if (blob) { run.thumbUrl = URL.createObjectURL(blob); wmDrawLayerList(); } })
       .catch(() => { /* the slot stays plain */ });
   }
+  if (run && run.swatchDrawn) return `<img class="swatch drawn" alt="" aria-hidden="true" src="${run.swatchDrawn}">`;
   if (run && run.swatchPlain) return `<span class="swatch" aria-hidden="true" style="${wmEscape(GraticulaEsriSymbols.plainSwatchCss(run.swatchPlain))}"></span>`;
   const colours = (run && run.swatches) || [];
   if (!colours.length) return `<span class="swatch none" aria-hidden="true"></span>`;
@@ -1311,7 +1387,7 @@ function wmDrawLayerRows() {
           data-focus="vis:${k}" aria-label="Show ${wmEscape(title)}" ${on ? "checked" : ""}>
         ${wmSwatchMarkup(run)}
         <button type="button" class="lname" data-act="select" data-layer="${k}" data-focus="sel:${k}"
-          aria-pressed="${mine ? "true" : "false"}"><span class="ltitle">${wmEscape(title)}</span>
+          aria-pressed="${mine ? "true" : "false"}"><span class="ltitle" translate="no">${wmEscape(title)}</span>
           <span class="lkind">${wmEscape(kind ? WM_KIND_LABEL[kind] : layer.layerType || "Unknown")}</span></button>
         <button type="button" class="lmore" data-act="menu" data-layer="${k}" data-focus="menu:${k}"
           aria-expanded="${menu ? "true" : "false"}" aria-controls="menu-${k}" aria-label="Actions for ${wmEscape(title)}">&hellip;</button>
@@ -1392,24 +1468,25 @@ function wmStyleMarkup(layer, run, key, title) {
   const option = (value, label, chosen) => `<option value="${wmEscape(value)}"${value === chosen ? " selected" : ""}>${wmEscape(label)}</option>`;
 
   return `<div class="lstyle" id="sty-${k}">
-    <p class="lsnote">${own
+    <p class="lsnote" data-sym-note${run.stylePending ? " hidden" : ""}>${own
       ? (wmState.dirty ? "Styled in this map — not saved yet. Save the map to keep it." : "Styled in this map.")
       : "Drawn in the layer's own style, as every map draws it."}</p>
+    <p class="lsnote" data-sym-pending${run.stylePending ? "" : " hidden"}>Not applied yet. The map still shows the earlier style.</p>
     <label class="lkind" for="styHow-${k}">Style</label>
     <select id="styHow-${k}" data-style-how="${k}" data-focus="styHow:${k}">
       ${option("default", "The layer's own style", how)}
       ${option("single", "One color", how)}
       ${texts.length ? option("unique", "A color per value", how) : ""}
       ${numbers.length ? option("breaks", "Counts and amounts (color)", how) : ""}
-      ${numbers.length && /Point/.test(geometry) ? option("size", "Counts and amounts (size)", how) : ""}
-      ${/Point/.test(geometry) ? option("heat", "Heat map", how) : ""}
+      ${numbers.length && /point/i.test(geometry) ? option("size", "Counts and amounts (size)", how) : ""}
+      ${/point/i.test(geometry) ? option("heat", "Heat map", how) : ""}
     </select>
     ${how === "single" ? `<div class="row">
       <label class="lkind" for="styColour-${k}">Color</label>
       <input type="color" id="styColour-${k}" value="${wmEscape(draft.colour || "#1f5fa8")}">
-      <label class="lkind" for="stySize-${k}">${/Point/.test(geometry) ? "Size" : "Width"}</label>
+      ${draft.symbol ? "" : `<label class="lkind" for="stySize-${k}">${/point/i.test(geometry) ? "Size (pt)" : "Width (pt)"}</label>
       <input type="number" id="stySize-${k}" min="0.5" max="40" step="0.5" style="width:5em"
-        value="${wmEscape(String(draft.size || (/Point/.test(geometry) ? 8 : 1.5)))}">
+        value="${wmEscape(String(draft.size || (/point/i.test(geometry) ? 8 : 1.5)))}">`}
     </div>` : ""}
     ${how === "unique" ? `<div class="row">
       <label class="lkind" for="styField-${k}">Field</label>
@@ -1452,14 +1529,17 @@ function wmStyleMarkup(layer, run, key, title) {
       <select id="styWeight-${k}">${option("", "Every point the same", draft.field || "")}${numbers.map(f => option(f.name, f.alias || f.name, draft.field)).join("")}</select>
     </div>
     <p class="lsnote">Hot where points are dense. A heat map shows density, so you can't click it for one point.</p>` : ""}
-    <div class="row">
-      <button class="tiny" data-act="styleApply" data-layer="${k}" data-focus="styleApply:${k}">Apply to this map</button>
+    ${wmsyMarkup(layer, k, draft, geometry)}
+    <div class="row styapply">
+      <button class="${run.stylePending ? "primary" : ""}" data-act="styleApply" data-layer="${k}" data-focus="styleApply:${k}">Apply to this map</button>
+      <button data-act="styleDiscard" data-layer="${k}" data-focus="styleDiscard:${k}" data-focus-fallback="styHow:${k}"${run.stylePending ? "" : " hidden"}>Discard</button>
     </div>
     ${own ? wmStyleLegend(layer) : ""}
     ${wmMe.privileges.has("content:publishFeatures") && own && !["size", "heat"].includes(how)
       ? `<div class="lsdefault">
           <button class="tiny" data-act="styleDefault" data-layer="${k}" data-focus="styleDefault:${k}">Make default everywhere…</button>
-          <p class="lkind">Changes ${wmEscape(title)} in every map that has not styled it itself.</p>
+          <p class="lkind"><span>Changes ${wmEscape(title)} in every map that has not styled it itself.</span>${
+            wmsyFits(how) && draft.symbol ? " <span>Apps that draw only simple symbols show the top line, fill or mark of it.</span>" : ""}</p>
         </div>` : ""}
     ${run.styleError ? `<p class="lerr" role="alert">${wmEscape(run.styleError)}</p>` : ""}
   </div>`;
@@ -1486,13 +1566,15 @@ function wmDraftFromRenderer(layer) {
     return { how: "size", field: sizeInfo.field, minSize: sizeInfo.minSize, maxSize: sizeInfo.maxSize,
       colour: hex((renderer.symbol || {}).color) };
   }
+  const layered = wmsyDraftOf(renderer);
+  if (renderer.type === "simple" && layered.symbol) return { how: "single", ...layered };
   if (renderer.type === "simple") {
     const symbol = renderer.symbol || {};
     return { how: "single", colour: hex(symbol.color), size: symbol.size || symbol.width || (symbol.outline || {}).width };
   }
-  if (renderer.type === "uniqueValue") return { how: "unique", field: renderer.field1 };
+  if (renderer.type === "uniqueValue") return { how: "unique", field: renderer.field1, ...layered };
   if (renderer.type === "classBreaks") {
-    return { how: "breaks", field: renderer.field, classes: (renderer.classBreakInfos || []).length || 5 };
+    return { how: "breaks", field: renderer.field, classes: (renderer.classBreakInfos || []).length || 5, ...layered };
   }
   return { how: "default" };
 }
@@ -1524,8 +1606,9 @@ function wmStyleLegend(layer) {
     : renderer.type === "classBreaks" ? (renderer.classBreakInfos || []) : [];
   if (!rows.length) return "";
   const shown = rows.slice(0, 8);
-  return `<ul class="lslegend">${shown.map(row => `<li><span class="swatch" aria-hidden="true"
-      style="background:${wmEscape(wmSymbolColour(row.symbol) || "transparent")}"></span>${wmEscape(String(row.label ?? row.value ?? ""))}</li>`).join("")}
+  const swatch = symbol => (GraticulaCim.isCim(symbol) ? `<img class="swatch drawn" alt="" src="${GraticulaCim.swatch(symbol)}">`
+    : `<span class="swatch" aria-hidden="true" style="background:${wmEscape(wmSymbolColour(symbol) || "transparent")}"></span>`);
+  return `<ul class="lslegend">${shown.map(row => `<li>${swatch(row.symbol)}${wmEscape(String(row.label ?? row.value ?? ""))}</li>`).join("")}
     ${rows.length > shown.length ? `<li class="lkind">and ${rows.length - shown.length} more</li>` : ""}</ul>`;
 }
 
@@ -1600,7 +1683,7 @@ function wmPopupPanel(layer, run, key, title) {
         const at = shown.get(e.name);
         const visible = !!(at && at.visible !== false);
         return `<tr><td><input type="checkbox" data-pop-field="${wmEscape(e.name)}"${visible ? " checked" : ""}
-            aria-label="Show the expression ${wmEscape(e.title)}"></td><td>${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
+            aria-label="Show the expression ${wmEscape(e.title)}"></td><td translate="no">${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
           <td><input type="text" data-pop-label="${wmEscape(e.name)}" value="${wmEscape((at && at.label) || e.title)}"
             aria-label="Label of the expression ${wmEscape(e.title)}">${(() => {
               const control = wmFormatControl(e, at && at.format);
@@ -1628,7 +1711,7 @@ function wmPopupPanel(layer, run, key, title) {
  */
 function wmDefaultPopups() {
   for (const layer of wmState.doc.operationalLayers || []) {
-    if (layer.layerType !== "ArcGISFeatureLayer" || layer.popupInfo || layer.popupEnabled === false) continue;
+    if (!["ArcGISFeatureLayer", "OrientedImageryLayer"].includes(layer.layerType) || layer.popupInfo || layer.popupEnabled === false) continue;
     const run = wmRuntime.get(layer);
     const info = run && run.info;
     const fields = wmUserFields(info);
@@ -1748,7 +1831,7 @@ const WM_RAMPS = {
 /** One symbol of a colour, in the shape the layer's geometry takes. */
 function wmSimpleSymbol(geometry, hex, size) {
   const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  if (/Point/.test(geometry)) {
+  if (/point/i.test(geometry)) {
     return { type: "esriSMS", style: "esriSMSCircle", color: [...rgb, 255], size,
       outline: { type: "esriSLS", style: "esriSLSSolid", color: [255, 255, 255, 255], width: 0.75 } };
   }
@@ -1777,24 +1860,33 @@ function wmRestyle(layer) {
 async function wmApplyStyle(layer) {
   const run = wmRuntime.get(layer);
   const k = layer.id;
-  const how = (wm$(`styHow-${k}`) || {}).value || "default";
   const geometry = (run.info && run.info.geometryType) || "";
+  // A draft of a layer whose panel is not open is applied from the panel it would have (Save applies every draft).
+  let panel = wm$(`sty-${k}`);
+  if (!panel) {
+    const made = document.createElement("div");
+    made.innerHTML = wmStyleMarkup(layer, run, k, layer.title || "");
+    panel = made.firstElementChild;
+  }
+  const box = id => panel.querySelector(`#${CSS.escape(`${id}-${k}`)}`);
+  const how = (box("styHow") || {}).value || "default";
   run.styleError = null;
 
   if (!layer.layerDefinition || typeof layer.layerDefinition !== "object") layer.layerDefinition = {};
+  const layered = wmsyDraft(layer);
 
   try {
     if (how === "default") {
       delete layer.layerDefinition.drawingInfo;
     } else if (how === "single") {
-      const colour = wm$(`styColour-${k}`).value;
-      const size = Number(wm$(`stySize-${k}`).value) || 1;
+      const colour = box("styColour").value;
+      const size = Number((box("stySize") || {}).value) || layered.size || 1;
       run.styleDraft = { ...(run.styleDraft || {}), how, colour, size };
-      layer.layerDefinition.drawingInfo = { renderer: { type: "simple", symbol: wmSimpleSymbol(geometry, colour, size) } };
+      layer.layerDefinition.drawingInfo = { renderer: wmsyPut({ type: "simple", symbol: wmSimpleSymbol(geometry, colour, size) }, layered) };
     } else if (how === "heat") {
       // ADR-121: ArcGIS's heatmap renderer, as Map Viewer writes one.
-      const radius = Math.max(2, Math.min(60, Number(wm$(`styRadius-${k}`).value) || 24));
-      const field = wm$(`styWeight-${k}`).value;
+      const radius = Math.max(2, Math.min(60, Number(box("styRadius").value) || 24));
+      const field = box("styWeight").value;
       run.styleDraft = { ...(run.styleDraft || {}), how, radius, field };
       layer.layerDefinition.drawingInfo = { renderer: {
         type: "heatmap", blurRadius: radius, ...(field ? { field } : {}), maxPixelIntensity: 100, minPixelIntensity: 0,
@@ -1802,10 +1894,10 @@ async function wmApplyStyle(layer) {
       } };
     } else if (how === "size") {
       // ADR-121: one symbol whose size follows a number, the range read from the layer's own statistics.
-      const field = wm$(`styField-${k}`).value;
-      const colour = wm$(`styColour-${k}`).value;
-      const minSize = Math.max(1, Number(wm$(`styMin-${k}`).value) || 6);
-      const maxSize = Math.max(minSize + 1, Number(wm$(`styMax-${k}`).value) || 30);
+      const field = box("styField").value;
+      const colour = box("styColour").value;
+      const minSize = Math.max(1, Number(box("styMin").value) || 6);
+      const maxSize = Math.max(minSize + 1, Number(box("styMax").value) || 30);
       const stats = await wmFetch(`${layer.url}/query?` + wmParams({
         where: "1=1", returnGeometry: false, f: "json",
         outStatistics: JSON.stringify([
@@ -1822,17 +1914,17 @@ async function wmApplyStyle(layer) {
         visualVariables: [{ type: "sizeInfo", field, minDataValue: lo, maxDataValue: hi, minSize, maxSize }],
       } };
     } else {
-      const field = wm$(`styField-${k}`).value;
-      const base = wmSimpleSymbol(geometry, "#888888", /Point/.test(geometry) ? 8 : 1);
+      const field = box("styField").value;
+      const base = wmSimpleSymbol(geometry, "#888888", /point/i.test(geometry) ? 8 : 1);
       let definition;
 
       if (how === "unique") {
         run.styleDraft = { ...(run.styleDraft || {}), how, field };
         definition = { type: "uniqueValueDef", uniqueValueFields: [field], baseSymbol: base };
       } else {
-        const classes = Math.min(9, Math.max(2, Number(wm$(`styClasses-${k}`).value) || 5));
-        const method = wm$(`styMethod-${k}`).value;
-        const rampName = wm$(`styRamp-${k}`).value;
+        const classes = Math.min(9, Math.max(2, Number(box("styClasses").value) || 5));
+        const method = box("styMethod").value;
+        const rampName = box("styRamp").value;
         const ramp = WM_RAMPS[rampName] || WM_RAMPS.reds;
         run.styleDraft = { ...(run.styleDraft || {}), how, field, classes, method, ramp: rampName };
         definition = {
@@ -1844,7 +1936,7 @@ async function wmApplyStyle(layer) {
 
       const renderer = await wmFetch(`${layer.url}/generateRenderer?` + wmParams({
         classificationDef: JSON.stringify(definition), f: "json" }));
-      layer.layerDefinition.drawingInfo = { renderer };
+      layer.layerDefinition.drawingInfo = { renderer: wmsyPut(renderer, layered) };
     }
   } catch (e) {
     run.styleError = `Not applied: ${e.message || e}`;
@@ -1853,6 +1945,7 @@ async function wmApplyStyle(layer) {
     return;
   }
 
+  run.stylePending = false;
   wmRestyle(layer);
   wmMarkDirty();
   wmDrawLayerList();
@@ -1889,6 +1982,7 @@ async function wmSaveStyleAsDefault(layer) {
   run.info = await wmFetch(`${wmProbeUrl(layer)}?f=json`).catch(() => run.info);
   run.styleError = null;
   run.styleDraft = { how: "default" };
+  run.stylePending = false;
   wmRestyle(layer);
   wmMarkDirty();
   wmDrawLayerList();
@@ -1948,6 +2042,7 @@ async function wmSetFilter(layer, expression) {
     run.ol.getSource().refresh();
   }
 
+  if (typeof wmchRefresh === "function") wmchRefresh(layer);
   // The table shows the filtered layer too, from its first page (design review 2026-10-01).
   if (wmTable.layer === layer && !wmTableChanges().length) {
     wmTable.page = 0;
@@ -1959,7 +2054,8 @@ async function wmSetFilter(layer, expression) {
   wmSayIn("layersStatus", clause ? `${layer.title} is filtered.` : `${layer.title} shows every feature.`);
 }
 
-function wmLayerOnChange(event) {
+async function wmLayerOnChange(event) {
+  if (wmsyOnChange(event)) return;
   const t = event.target;
 
   // ADR-136: an imagery layer shown through a raster function — the Web Map's own `renderingRule`.
@@ -1980,6 +2076,7 @@ function wmLayerOnChange(event) {
     if (args.VisibleBandID != null && args.VisibleBandID === args.InfraredBandID) {
       // The select put back to the band still drawn, so what is shown is what the map uses.
       t.value = String(layer.renderingRule.rasterFunctionArguments[t.dataset.arg]);
+      wmRuleSays(layer, "Not applied: choose two different bands for red and infrared.", true);
       wmSayIn("layersStatus", "Not applied: choose two different bands for red and infrared.", true);
       return;
     }
@@ -1991,17 +2088,40 @@ function wmLayerOnChange(event) {
     const layer = wmLayerById(t.dataset.layer);
     const run = layer && wmRuntime.get(layer);
     if (!layer) return;
+    const wanted = t.value;
+    // A later choice, whatever it is of, ends the trying of an earlier one: its answer is about something nobody asks for any more.
+    const ask = wmRuleAsk.set(layer, (wmRuleAsk.get(layer) || 0) + 1).get(layer);
     // ADR-158: a band function starts with its arguments — false colour, NDVI's red and near infrared, an expression.
-    const defaults = wmRuleDefaults(t.value, ((run && run.info) || {}).bandCount || 1);
-    if (t.value) layer.renderingRule = defaults ? { rasterFunction: t.value, rasterFunctionArguments: defaults } : { rasterFunction: t.value };
+    const defaults = wmRuleDefaults(wanted, ((run && run.info) || {}).bandCount || 1);
+    // ADR-395: a registered function is tried on the image before it is shown: one for four bands does not run on one.
+    const own = wanted && !WM_FUNCTIONS_HERE.has(wanted);
+    if (own) {
+      wmRuleSays(layer, `Trying ${wanted} on the image…`);
+      try {
+        await wmFetch(`${layer.url}/exportImage?` + wmParams({ f: "json", size: "1,1", renderingRule: JSON.stringify({ rasterFunction: wanted }) }));
+        if (wmRuleAsk.get(layer) !== ask) return;
+      } catch (e) {
+        if (wmRuleAsk.get(layer) !== ask) return;
+        // The list put back to what the map shows. It may have been drawn again since.
+        const list = document.querySelector(`[data-act="renderingRule"][data-layer="${CSS.escape(t.dataset.layer)}"]`) || t;
+        list.value = (layer.renderingRule || {}).rasterFunction || "";
+        wmRuleSays(layer, `Not applied: ${e.message}`, true);
+        wmSayIn("layersStatus", `Not applied: ${e.message}`, true);
+        return;
+      }
+    }
+    if (run) run.ruleSaid = null;
+    if (wanted) layer.renderingRule = defaults ? { rasterFunction: wanted, rasterFunctionArguments: defaults } : { rasterFunction: wanted };
     else delete layer.renderingRule;
     const source = run && run.ol && run.ol.getSource && run.ol.getSource();
     if (source && source.updateParams) source.updateParams({ RENDERINGRULE: layer.renderingRule ? JSON.stringify(layer.renderingRule) : undefined });
     wmMarkDirty();
     wmDrawLayerList();
     if (run) { run.ruleError = null; run.ruleDraft = undefined; }
-    wmSayIn("layersStatus", t.value === "None" ? `${layer.title} is shown as its raw values.`
-      : t.value ? `${layer.title} is shown as ${t.value === "NDVI" ? "NDVI" : wmFunctionLabel(t.value).toLowerCase()}.`
+    wmRuleSays(layer, "");
+    wmSayIn("layersStatus", wanted === "None" ? `${layer.title} is shown as its raw values.`
+      : own ? `${layer.title} is shown as ${wanted}.`
+      : wanted ? `${layer.title} is shown as ${wanted === "NDVI" ? "NDVI" : wmFunctionLabel(wanted).toLowerCase()}.`
       : `${layer.title} is back to the service default.`);
     return;
   }
@@ -2011,7 +2131,9 @@ function wmLayerOnChange(event) {
     const run = layer && wmRuntime.get(layer);
     if (run) {
       run.styleDraft = { ...(run.styleDraft || {}), how: t.value };
+      run.stylePending = true;
       wmDrawLayerList();
+      wmDrawSaved();
     }
     return;
   }
@@ -2104,6 +2226,8 @@ function wmLayerOnClick(event) {
   // A menu's action other than moving closes the menu (ADR-259).
   if (["zoom", "table", "addFeature", "remove"].includes(t.dataset.act)) wmMenuOpen = null;
 
+  if (wmsyOnClick(t, layer)) return;
+
   switch (t.dataset.act) {
     case "select": wmSelectLayer(layer, `sel:${layer.id}`); break;
     case "menu": {
@@ -2127,6 +2251,7 @@ function wmLayerOnClick(event) {
       if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("style", layer.id)) break;
       wmSide.layer = layer.id; wmOpenTool("style"); break;
     case "styleApply": wmApplyStyle(layer); break;
+    case "styleDiscard": wmsyDiscard(layer); break;
     case "table":
       if (!wmMayLeaveTable()) break;
       wmTable.layer === layer ? wmCloseTable() : wmOpenTable(layer);
@@ -2170,6 +2295,9 @@ function wmLayerOnClick(event) {
       wmApplyAll();
       wmMarkDirty();
       if (wmTable.layer === layer) wmCloseTable();
+      if (typeof wmchLayerGone === "function") wmchLayerGone(layer);
+      if (typeof wmtrSeen === "function") wmtrSeen();
+    if (typeof wmoiSeen === "function") wmoiSeen();
       wmDrawTime();
       wmDrawLayerList();
       // Said in the header, with what is left: it went on counting the removed layers (ADR-079's review, 2026-10-14),
@@ -2576,7 +2704,7 @@ async function wmAddService(name, type, onlyLayer = null) {
 
   if (type === "FeatureServer") {
     const document_ = await wmFetch(`${url}?f=json`);
-    const layers = (document_.layers || []).filter(l => l.type !== "Group Layer" && (l.subLayerIds || []).length === 0);
+    const layers = (document_.layers || []).filter(l => !/(Group|Network|Parcel) Layer$/.test(l.type || "") && (l.subLayerIds || []).length === 0);
 
     // <b>A table is never drawn (ADR-213)</b>: a service of tables alone, or a link naming one of its tables, has
     // nothing for a map. Said, rather than falling through to the next face, which drew an empty map image.
@@ -2596,10 +2724,11 @@ async function wmAddService(name, type, onlyLayer = null) {
       if (onlyLayer !== null && String(one.id) !== String(onlyLayer)) continue;
       entries.push({
         id: wmNewId(),
-        layerType: "ArcGISFeatureLayer",
+        ...(one.type === "Oriented Imagery Layer" ? { layerType: "OrientedImageryLayer" } : { layerType: "ArcGISFeatureLayer" }),
         url: `${url}/${one.id}`,
         title: layers.length === 1 ? name.split("/").pop() : `${one.name}`,
-        visibility: true,
+        // A network's dirty areas and subnetwork lines say so: they are drawn when they are asked for (ADR-370 §5.10).
+        visibility: one.defaultVisibility !== false,
         opacity: 1,
       });
     }
@@ -2625,6 +2754,7 @@ async function wmAddService(name, type, onlyLayer = null) {
 
   for (const entry of entries) {
     wmLayers().push(entry);
+    wmAdded.add(entry);
   }
 
   wmDrawLayerList();
@@ -2715,6 +2845,7 @@ let wmMeasuring = null;
  * a card appears for features, or for a layer that could not be asked.
  */
 async function wmIdentify(coordinate) {
+  if (typeof wmchUnmark === "function") wmchUnmark();
   wmLastClick = coordinate;
   wmIdentified.clear();
   const card = wm$("identify");
@@ -2794,17 +2925,17 @@ async function wmIdentify(coordinate) {
   const pixelSections = pixelFound.map(({ layer, value, error, fn, className }) => {
     if (error) {
       failed++;
-      return { layer, html: `<h3>${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>` };
+      return { layer, html: `<h3 translate="no">${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>` };
     }
     if (value === null || value === undefined || value === "" || value === "NoData") return { layer, html: "" };
     valued++;
-    return { layer, html: `<h3>${wmEscape(layer.title)}</h3>${wmPixelMarkup(layer, value, fn, className)}` };
+    return { layer, html: `<h3 translate="no">${wmEscape(layer.title)}</h3>${wmPixelMarkup(layer, value, fn, className)}` };
   });
   const featureSections = answers.map(({ layer, payload, error }) => {
     const info = (wmRuntime.get(layer) || {}).info;
     if (error) {
       failed++;
-      return `<h3>${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>`;
+      return `<h3 translate="no">${wmEscape(layer.title)}</h3><p>Could not be asked: ${wmEscape(error)}</p>`;
     }
 
     const features = (payload && payload.features) || [];
@@ -2813,15 +2944,15 @@ async function wmIdentify(coordinate) {
     count += features.length;
     wmHighlight.getSource().addFeatures(WM_ESRI.readFeatures(payload, { featureProjection: WM_MERCATOR }));
 
-    return `<h3>${wmEscape(layer.title)} <span class="lkind">${features.length}${payload.exceededTransferLimit ? "+" : ""}</span></h3>`
+    return `<h3><span translate="no">${wmEscape(layer.title)}</span> <span class="lkind">${features.length}${payload.exceededTransferLimit ? "+" : ""}</span></h3>`
       + features.map(f => {
         const key = wmRemember(layer, f);
         // Each record is headed by its name when the map's pop-up gives it no title of its own (UX sweep round 2, m3).
         const named = count > 1 && !(layer.popupInfo && layer.popupInfo.title)
-          ? `<h4 class="ptitle">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
+          ? `<h4 class="ptitle" translate="no">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
         const body = wmPopupMarkup(layer, f.attributes, info, f, key);
         const waits = typeof wmpaWaiting !== "undefined" && wmpaWaiting.has(key);
-        return `<div class="feat" data-feat="${wmEscape(key)}">${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
+        return `<div class="feat" data-feat="${wmEscape(key)}">${typeof wmoiIs === "function" && wmoiIs(layer) ? `<div class="row featacts"><button type="button" class="tiny primary" data-oi-show="${wmEscape(key)}">Open the picture</button></div>` : ""}${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
           ? `<div class="row featacts"><button type="button" class="tiny" data-edit="${wmEscape(key)}"
               aria-label="Edit ${wmEscape(wmFeatureName(wmIdentified.get(key)))}">Edit</button>${wmEditable(layer, "Delete")
               ? `<button type="button" class="tiny danger" data-delete="${wmEscape(key)}"
@@ -2972,6 +3103,10 @@ document.addEventListener("keydown", event => {
 /** Asks what is at a point, as a click does — unless the map is measuring, drawing or holding an unsaved edit. */
 function wmIdentifyAt(coordinate) {
   if (wmMeasuring || wmAdding.draw) return;
+  // ADR-374: while pictures are explored a press asks for the picture of that place.
+  if (typeof wmoiPick === "function" && wmoiPick(coordinate)) return;
+  // ADR-370: a place chosen for a trace is not a question about what is there.
+  if (typeof wmtrPick === "function" && wmtrPick(coordinate)) return;
   // ADR-348 §3: a point marked for the assistant is not a question about what is there.
   if (typeof wmaMarking === "function" && wmaMarking()) return;
   // The click that placed a new point arrives here too, a moment after the form it opened (design review 2026-10-01).
@@ -2990,7 +3125,7 @@ wmMap.on("singleclick", event => wmIdentifyAt(event.coordinate));
 wm$("map").addEventListener("keydown", event => {
   if (event.target !== wm$("map") || (event.key !== "Enter" && event.key !== " ")) return;
   event.preventDefault();
-  wmIdentifyAt(wmMap.getView().getCenter());
+  wmIdentifyAt((typeof wmtrCentre === "function" && wmtrCentre()) || wmMap.getView().getCenter());
 });
 
 // ----------------------------------------------------------------------------- search
@@ -3051,7 +3186,7 @@ wm$("searchForm").addEventListener("submit", async event => {
   for (const answer of answers) {
     if (answer.skipped || !answer.payload && !answer.error) continue;
     if (answer.error) {
-      blocks.push(`<li class="group">${wmEscape(answer.layer.title)}</li><li class="said bad">${wmEscape(answer.error)}</li>`);
+      blocks.push(`<li class="group"><span translate="no">${wmEscape(answer.layer.title)}</span></li><li class="said bad">${wmEscape(answer.error)}</li>`);
       continue;
     }
 
@@ -3059,7 +3194,7 @@ wm$("searchForm").addEventListener("submit", async event => {
     if (!features.length) continue;
 
     const labelField = answer.info.displayField || answer.fields[0];
-    blocks.push(`<li class="group">${wmEscape(answer.layer.title)}</li>`
+    blocks.push(`<li class="group"><span translate="no">${wmEscape(answer.layer.title)}</span></li>`
       + features.map(feature => {
         const at = wmSearchHits.push({ feature, layer: answer.layer }) - 1;
         const label = feature.get(labelField) ?? answer.fields.map(f => feature.get(f)).find(Boolean) ?? `#${feature.getId()}`;
@@ -3091,7 +3226,7 @@ wm$("searchResults").addEventListener("click", event => {
   delete attributes[hit.feature.getGeometryName()];
 
   const card = wm$("identify");
-  card.innerHTML = `<div class="top"><b>${wmEscape(hit.layer.title)}</b>
+  card.innerHTML = `<div class="top"><b translate="no">${wmEscape(hit.layer.title)}</b>
     <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <table class="feature">${wmAttributeRows(attributes, info)}</table>`;
   card.hidden = false;
@@ -3206,10 +3341,11 @@ function wmDrawSearchState() {
 function wmAnalysable() {
   return wmLayers().filter(layer => {
     const run = wmRuntime.get(layer);
-    if (wmKind(layer) !== "feature" || !run || run.status !== "ok" || !layer.url) return false;
+    if (!["feature", "imagery"].includes(wmKind(layer)) || !run || run.status !== "ok" || !layer.url) return false;
     try {
       const url = new URL(layer.url, location.href);
-      return url.origin === location.origin && /\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(url.pathname);
+      return url.origin === location.origin
+        && (/\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(url.pathname) || /\/rest\/services\/.+\/ImageServer\/?$/.test(url.pathname));
     } catch {
       return false;
     }
@@ -3229,16 +3365,26 @@ function wmDrawAnalysis() {
     none.hidden = false;
     none.textContent = !wmToken
       ? "Sign in to analyze: a result is a hosted layer of your own."
-      : "This map has no hosted layer of this server to analyze. Use Add to put one on it.";
+      : "This map has no hosted layer or image of this server to analyze. Use Add to put one on it.";
     return;
   }
 
   none.hidden = true;
   wm$("azPick").hidden = false;
   const was = pick.value;
-  pick.innerHTML = layers.map(layer => `<option value="${wmEscape(layer.url)}">${wmEscape(layer.title || "Untitled layer")}</option>`).join("");
+  pick.innerHTML = layers.map(layer => `<option value="${wmEscape(layer.url)}"${layer.title ? ' translate="no"' : ""}>${wmEscape(layer.title || "Untitled layer")}</option>`).join("");
   if (layers.some(layer => layer.url === was)) pick.value = was;
   if (pick.value !== was || !wm$("azName")) wmOpenAnalysis();
+}
+
+/** Adds a run's layers and images to the map, the first on top; a table or a file has nothing to draw. Answers how many. */
+async function wmAddResults(all) {
+  let added = 0;
+  for (const one of [...all].reverse()) {
+    const found = /\/rest\/services\/(.+)\/(FeatureServer|ImageServer)(?:\/|$)/.exec(new URL(one.url || "/", location.href).pathname);
+    if (found && (one.kind === "layer" || one.kind === "raster")) added += await wmAddService(decodeURIComponent(found[1]), found[2]);
+  }
+  return added;
 }
 
 /** Opens the shared tools on the layer chosen; a result is added to this map. */
@@ -3251,22 +3397,31 @@ function wmOpenAnalysis() {
     notify: (text, tone) => wmSay(text, tone === false),
     body: wm$("analyzeBody"),
     foot: wm$("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b>. The result is a new hosted layer of yours, private until you share it, and is added to this map.`,
+    lead: name => `Runs on ${name}. The result is a new hosted layer of yours, private until you share it, and is added to this map.`,
+    // ADR-376: a run may be kept to what the map shows, as Map Viewer's tools offer.
+    extent: () => {
+      const [xmin, ymin, xmax, ymax] = wmMap.getView().calculateExtent(wmMap.getSize());
+      return { xmin, ymin, xmax, ymax, spatialReference: { wkid: 102100 } };
+    },
     // A panel beside the map, not a dialog: opening it leaves the keyboard where it was, as the other tools do.
     focus: false,
     close: () => { wmCloseTool(); wm$("tool-analysis").focus(); },
     succeeded: async (run, value, open) => {
       let added = 0;
       try {
-        added = await wmAddService(`hosted/${run.name}`, "FeatureServer");
+        added = await wmAddResults(value.all || [{ ...value, kind: "layer", url: `/rest/services/hosted/${run.name}/FeatureServer` }]);
         if (added) wmMarkDirty();
       } catch (e) {
         if (!open) wmSay(`${run.name} is ready, in Content; it could not be added to the map: ${e.message}`, true);
         return { html: `Done: ${wmEscape(run.name)} is in Content; it could not be added to the map: ${wmEscape(e.message)}` };
       }
       if (!open) {
-        wmSay(`${run.name} is ready and was added to the map.`);
+        wmSay(added ? `${run.name} is ready and was added to the map.` : `${run.name} is ready, in Content.`);
         return {};
+      }
+      if (!added) {
+        return { html: `Done: ${wmEscape(run.name)} is not drawn on a map. <a href="/studio/#/item/${wmEscape(value.itemId)}" id="analyzeResult">Open it in Content</a>.`,
+          focus: "analyzeResult" };
       }
       // Focus on the link, not on Run, where Enter would start a second run (design review).
       return { html: `Done: ${wmEscape(run.name)} was added to the map. <a href="/studio/#/item/${wmEscape(value.itemId)}" id="analyzeResult">Open it in Content</a>.`,
@@ -3344,8 +3499,13 @@ function wmOpenSheet(open) {
   wmResized();
 }
 
+/** Whether the reader has touched the map since it last moved; the moveend below reads it (ADR-119). */
+let wmMovedByHand = false;
+
 /** The map is told its size changed, after the grid has given a column to a panel or taken one back. */
 function wmResized() {
+  // The page changed the map's frame, not the reader the map's view (ADR-119): the move that follows is no change.
+  wmMovedByHand = false;
   requestAnimationFrame(() => wmMap.updateSize());
 }
 
@@ -3393,6 +3553,8 @@ wm$("tabs").addEventListener("keydown", event => {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (!wm$("identify").hidden || wmAdding.draw) return;
+  // Places of a trace are being chosen: Escape ends that, and the panel stays (ADR-370 §5.10).
+  if (wmSide.tool === "trace" && typeof wmtrStop === "function" && wmtrStop()) { event.preventDefault(); return; }
   if (wmSide.tool) {
     const from = wmSide.tool;
     wmCloseTool();
@@ -3408,11 +3570,13 @@ document.addEventListener("keydown", event => {
 
 /** The tools that act on the selected layer, and the map tools under the divider. */
 // ADR-313: Forms writes the layer's formInfo; its panel and actions are webmap-form.js's.
-const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels"];
-const WM_MAP_TOOLS = ["search", "measure", "analysis"];
+// ADR-367: Charts writes the layer's charts; its panel and the chart under the map are webmap-charts.js's.
+const WM_LAYER_TOOLS = ["properties", "style", "filter", "popup", "form", "labels", "charts"];
+// ADR-370: Trace is offered when a layer's service has a network; its panel is webmap-trace.js's.
+const WM_MAP_TOOLS = ["search", "measure", "analysis", "trace", "imagery"];
 const WM_TOOL_NAMES = {
-  properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels",
-  search: "Search", measure: "Measure", analysis: "Analysis",
+  properties: "Properties", style: "Styles", filter: "Filter", popup: "Pop-ups", form: "Forms", labels: "Labels", charts: "Charts",
+  search: "Search", measure: "Measure", analysis: "Analysis", trace: "Trace", imagery: "Oriented imagery",
 };
 
 function wmSelectedLayer() {
@@ -3477,6 +3641,8 @@ function wmOpenTool(tool, focus = false) {
   if (tool !== "measure") wmStopMeasuring();
   if (tool === "search") wmDrawSearchState();
   if (tool === "analysis") wmDrawAnalysis();
+  if (tool === "imagery") wmoiOpened();
+  if (typeof wmtrLeft === "function") { if (tool === "trace") wmtrOpened(); else wmtrLeft(); }
 
   wmDrawLayerList();
   wmResized();
@@ -3491,7 +3657,9 @@ function wmCloseTool() {
     wmFormTookLeft = false;
     if (!WM_PHONE.matches) wmOpenSheet(true);
   }
+  if (wmSide.tool === "trace") wmtrLeft();
   wmSide.tool = null;
+  if (typeof wmoiLeft === "function") wmoiLeft();
   document.body.classList.remove("ropen", "rform");
   wm$("side").hidden = true;
   wmDrawSide();
@@ -3577,7 +3745,8 @@ function wmDrawSide() {
   const tool = wmSide.tool;
   if (!tool) return;
   wm$("sideTitle").textContent = WM_LAYER_TOOLS.includes(tool) && layer
-    ? `${WM_TOOL_NAMES[tool]} · ${layer.title || "Untitled layer"}` : WM_TOOL_NAMES[tool];
+    // The tool's name in the reader's language beside the layer's own: together they are no text the pages know.
+    ? `${window.GraticulaI18n && GraticulaI18n.t ? GraticulaI18n.t(WM_TOOL_NAMES[tool]) : WM_TOOL_NAMES[tool]} · ${layer.title || "Untitled layer"}` : WM_TOOL_NAMES[tool];
   if (!WM_LAYER_TOOLS.includes(tool)) return;
   wmRedraw(wm$("layerTool"), wmLayerToolMarkup(tool, layer));
 }
@@ -3604,6 +3773,7 @@ function wmLayerToolMarkup(tool, layer) {
   if (tool === "popup") return wmPopupPanel(layer, run, key, title);
   if (tool === "form") return typeof wmfPanel === "function" ? wmfPanel(layer, run, key) : "";
   if (tool === "labels") return wmLabelPanel(layer, run, key);
+  if (tool === "charts") return typeof wmchPanel === "function" ? wmchPanel(layer) : "";
   if (tool === "filter") return wmFilterMarkup(layer, run, key, title, (layer.layerDefinition && layer.layerDefinition.definitionExpression) || "");
   return "";
 }
@@ -3626,9 +3796,10 @@ function wmPropertiesMarkup(layer, run, key, title, kind, readable) {
       <label class="lkind" for="rule-${k}">Shown as</label>
       <select id="rule-${k}" data-act="renderingRule" data-layer="${k}" data-focus="rule:${k}">
         ${[["", `Service default${run.info.defaultRasterFunction ? ` (${wmFunctionLabel(run.info.defaultRasterFunction)})` : ""}`],
-          ["None", "Raw values (no function)"], ...wmFunctionOptions(run.info)].map(([v, n]) =>
-          `<option value="${v}"${((layer.renderingRule || {}).rasterFunction || "") === v ? " selected" : ""}>${wmEscape(n)}</option>`).join("")}
+          ["None", "Raw values (no function)"], ...wmFunctionOptions(run.info), ...wmFunctionGone(layer, run.info)].map(([v, n, own]) =>
+          `<option value="${wmEscape(v)}"${own ? ` translate="no"` : ""}${((layer.renderingRule || {}).rasterFunction || "") === v ? " selected" : ""}>${wmEscape(n)}</option>`).join("")}
       </select>
+      <p class="lstate${(run.ruleSaid || {}).bad ? " bad" : ""}" data-rule-says="${k}"${run.ruleSaid ? "" : " hidden"}>${wmEscape((run.ruleSaid || {}).text || "")}</p>
       ${wmRuleArgsMarkup(layer, key, run.info)}
       ${wmFunctionKey(wmShownFunction(layer, run.info))}</div>` : ""}
     ${readable && kind === "imagery" && run.classLegend && run.classLegend.length && !layer.renderingRule ? `<ul class="lslegend">${
@@ -3922,6 +4093,19 @@ async function wmSave(asNew, invoker = null) {
     return;
   }
 
+  // A style chosen and not applied is part of what the reader is saving: it was thrown away under the word *Saved*.
+  for (const layer of wmsyPending()) {
+    await wmApplyStyle(layer);
+    if ((wmRuntime.get(layer) || {}).styleError) {
+      const why = `Not saved: the style of ${layer.title} could not be applied. Change it or discard it, then save again.`;
+      wmSayIn("mapStatus", why, true);
+      wmSay(why, true);
+      wmSide.layer = layer.id;
+      wmOpenTool("style");
+      return;
+    }
+  }
+
   const creating = asNew || !wmState.id;
 
   // <b>A copy starts private.</b> Save as makes something new of one's own; it inherited the
@@ -4050,6 +4234,9 @@ wm$("mapDelete").addEventListener("click", async () => {
 
 /** Draws a document: basemap, layers, view. */
 async function wmOpen(doc) {
+  if (typeof wmchLayerGone === "function") wmchLayerGone(null);
+  if (typeof wmoiForget === "function") wmoiForget();
+  if (typeof wmtrForget === "function") { wmtrForget(); wm$("tool-trace").hidden = true; }
   wmState.doc = doc && typeof doc === "object" ? doc : wmEmptyDocument();
   const lifted = wmLiftGroups(wmState.doc);
   wmState.liftedGroups = lifted.count;
@@ -4290,6 +4477,7 @@ async function wmStart() {
       && Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && level >= 0 && level <= 22) {
       requestAnimationFrame(() => wmCentreOn(lon, lat, level));
     }
+    if (added > 0 && WM_QUERY.get("feature")) wmShowFeature(service, WM_QUERY.get("feature"));
 
     if (added > 0) {
       wmSay(`${added} layer${added === 1 ? "" : "s"} from ${service}.${wmMe && wmMe.authenticated ? " Not saved yet." : ""}`);
@@ -4344,9 +4532,19 @@ wmStart().catch(e => wmSay(`The map could not start: ${e.message || e}`, true)).
 
 /** Where ArcGIS puts a label, by the geometry the layer holds. */
 function wmLabelPlacement(geometryType) {
-  return /Point/.test(geometryType || "") ? "esriServerPointLabelPlacementAboveRight"
+  return /point/i.test(geometryType || "") ? "esriServerPointLabelPlacementAboveRight"
     : /Polyline/.test(geometryType || "") ? "esriServerLinePlacementAboveAlong"
     : "esriServerPolygonPlacementAlwaysHorizontal";
+}
+
+/**
+ * The label classes a layer shows in this map: the Web Map's own, and otherwise the service's (ADR-379).
+ */
+function wmLabelClasses(layer) {
+  const own = ((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo;
+  if (Array.isArray(own)) return own;
+  const run = wmRuntime.get(layer);
+  return ((run && run.info && run.info.drawingInfo) || {}).labelingInfo || [];
 }
 
 /**
@@ -4356,7 +4554,7 @@ function wmLabelPlacement(geometryType) {
  */
 function wmLabelOf(layer) {
   if (!layer.showLabels) return null;
-  return Graticula.labelOf(((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo);
+  return Graticula.labelOf(wmLabelClasses(layer));
 }
 
 /**
@@ -4603,7 +4801,7 @@ function wmLabelPanel(layer, run, key) {
   // A date would print as milliseconds, so it is not offered; the rest are, the layer's display field first.
   const fields = wmUserFields(run.info).filter(f => !/Date/.test(f.type || ""));
   const label = wmLabelOf(layer);
-  const raw = (((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo || [])[0];
+  const raw = layer.showLabels || ((layer.layerDefinition || {}).drawingInfo || {}).labelingInfo ? wmLabelClasses(layer)[0] : null;
   const symbol = (raw && raw.symbol) || {};
   const unread = layer.showLabels && raw && !label;
   const display = (run.info && run.info.displayField) || (fields.find(f => /String/.test(f.type || "")) || fields[0] || {}).name;
@@ -4879,7 +5077,6 @@ async function wmTakeThumbnail(id) {
 
 // ADR-119: a view the reader moved is a change — the saved view and the picture come from it — but a view the page
 // moved itself (opening, zooming to a layer) is not.
-let wmMovedByHand = false;
 for (const kind of ["pointerdown", "wheel", "keydown"]) {
   wmMap.getViewport().addEventListener(kind, () => { wmMovedByHand = true; }, { passive: true });
 }
@@ -5350,6 +5547,7 @@ function wmRefreshLayer(layer, mapOnly = false) {
   const run = wmRuntime.get(layer) || {};
   const source = run.ol && run.ol.getSource && run.ol.getSource();
   if (source && source.refresh) source.refresh();
+  if (typeof wmchRefresh === "function") wmchRefresh(layer);
   if (mapOnly || wmTable.layer !== layer) return;
   // Unsaved cells are not read over; the table says the card saved (design review 2026-10-01).
   if (wmTableChanges().length) {
@@ -5443,8 +5641,19 @@ function wmFunctionOptions(info) {
   if (bands >= 3 && names.has("ExtractBand")) options.push(["ExtractBand", "Band combination"]);
   if (bands >= 4 && names.has("NDVI")) options.push(["NDVI", "NDVI"]);
   if (bands >= 2 && names.has("BandArithmetic")) options.push(["BandArithmetic", "Band arithmetic"]);
+  // ADR-395: those somebody registered, by the names they were given.
+  for (const name of names) if (!WM_FUNCTIONS_HERE.has(name)) options.push([name, name, true]);
   return options;
 }
+
+/** The function a layer names that the image service does not offer now, so that the list says what is set and not something else. */
+function wmFunctionGone(layer, info) {
+  const asked = (layer.renderingRule || {}).rasterFunction;
+  return !asked || asked === "None" || wmFunctionOptions(info).some(([v]) => v === asked) ? [] : [[asked, asked, true]];
+}
+
+/** The functions the server has of its own, which are offered by what the image is; any other is a registered one. */
+const WM_FUNCTIONS_HERE = new Set(["None", "Hillshade", "Slope", "Aspect", "NDVI", "BandArithmetic", "ExtractBand", "Clip", "Remap", "Mask", "Statistics", "Arithmetic"]);
 
 /** A band function's arguments as first chosen: false colour, NDVI from red and near infrared, its expression. */
 function wmRuleDefaults(fn, bands) {
@@ -5482,6 +5691,22 @@ async function wmApplyRuleArgs(layer, args) {
   wmSayIn("layersStatus", rule.rasterFunction === "BandArithmetic"
     ? `${layer.title} is drawn as ${args.BandIndexes}.`
     : `${layer.title} is drawn again with the bands chosen.`);
+}
+
+/** Which choice of *Shown as* is the last of a layer. */
+const wmRuleAsk = new WeakMap();
+
+/** Says, under *Shown as*, what came of a choice: on a phone the Layers panel, which says it too, is not on the screen. */
+function wmRuleSays(layer, text, bad = false) {
+  const run = wmRuntime.get(layer);
+  if (run) run.ruleSaid = text ? { text, bad } : null;
+  for (const line of document.querySelectorAll("[data-rule-says]")) {
+    if (wmLayerById(line.dataset.ruleSays) !== layer) continue;
+    line.textContent = text;
+    line.classList.toggle("bad", bad);
+    line.hidden = !text;
+    if (bad) line.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /** A band function's controls under the layer's Shown as, each sending its change as `ruleArg`. */
@@ -5566,6 +5791,8 @@ const WM_TABLE_PAGE = 50;
  * map to its feature.
  */
 function wmOpenTable(layer) {
+  // The chart stands where the table does (ADR-367).
+  if (typeof wmchClose === "function") wmchClose(false);
   wmTable.layer = layer;
   wmTable.page = 0;
   wmTable.chosen = -1;
@@ -6022,7 +6249,8 @@ const WM_TIME_UNITS = [
 /** The `time` a layer is asked with: the window, for a layer that has time; nothing otherwise. */
 function wmTimeParam(layer) {
   const info = (wmRuntime.get(layer) || {}).info;
-  if (!wmTime.span || !info || !info.timeInfo) return {};
+  // Over all of the time nothing is asked, or a feature without a date would be missing from "All time".
+  if (!wmTime.span || !info || !info.timeInfo || wmTimeWhole()) return {};
   return { time: `${Math.round(wmTimeAt(wmTime.start))},${Math.round(wmTimeAt(wmTime.end))}` };
 }
 
@@ -6077,7 +6305,10 @@ function wmDrawTime() {
     return;
   }
 
-  const first = !wmTime.span;
+  // Another layer with time may widen the span. A window over all of it stays over all of it, and a narrower one keeps
+  // its moments: read as stops of the new span, it hid whatever the later layer had before or after the first one's.
+  const first = !wmTime.span, whole = !first && wmTimeWhole(), held = first || whole ? null : [wmTimeAt(wmTime.start), wmTimeAt(wmTime.end)];
+  const toStop = ms => Math.max(0, Math.min(wmTime.stops, Math.round((ms - low) / wmTime.unit)));
   wmTime.span = [low, high];
   // The unit that cuts the span into no more than about two hundred stops.
   const [unit] = WM_TIME_UNITS.find(([ms]) => (high - low) / ms <= 200) || WM_TIME_UNITS[WM_TIME_UNITS.length - 1];
@@ -6088,11 +6319,11 @@ function wmDrawTime() {
   if (first) {
     // The window the map was saved with, or the whole span.
     const saved = (((wmState.doc.widgets || {}).timeSlider || {}).properties || {}).currentTimeExtent;
-    const toStop = ms => Math.max(0, Math.min(wmTime.stops, Math.round((ms - low) / unit)));
     [wmTime.start, wmTime.end] = Array.isArray(saved) && saved.every(Number.isFinite)
       ? [toStop(saved[0]), Math.max(toStop(saved[0]), toStop(saved[1]))]
       : [0, wmTime.stops];
-  }
+  } else if (whole) [wmTime.start, wmTime.end] = [0, wmTime.stops];
+  else [wmTime.start, wmTime.end] = [toStop(held[0]), Math.max(toStop(held[0]), toStop(held[1]))];
   wm$("timeFirst").textContent = wmTimeSaid(low);
   wm$("timeLast").textContent = wmTimeSaid(high);
   bar.hidden = false;
@@ -6134,6 +6365,8 @@ function wmApplyTime() {
       const source = run.ol && run.ol.getSource && run.ol.getSource();
       if (source && source.refresh) source.refresh();
     }
+    if (typeof wmchRefresh === "function") for (const layer of wmTimeLayers()) wmchRefresh(layer);
+    if (typeof wmoiRefresh === "function") wmoiRefresh();
     if (wmTable.layer && wmTimeLayers().includes(wmTable.layer)) {
       wmTable.page = 0;
       wmLoadTable();
@@ -6261,8 +6494,8 @@ const WM_PRINT_DPI = 150;
 /** The legend rows of one layer: one per class, each with its label and colour, or one for a single symbol. */
 function wmLegendRows(layer) {
   const run = wmRuntime.get(layer) || {};
-  const renderer = ((layer.layerDefinition || {}).drawingInfo || {}).renderer
-    || (((run.info || {}).drawingInfo || {}).renderer);
+  const renderer = GraticulaEsriSymbols.whole(((layer.layerDefinition || {}).drawingInfo || {}).renderer
+    || (((run.info || {}).drawingInfo || {}).renderer));
   // An image is listed by what it is drawn through (ADR-136), its function's ends as its classes.
   if (wmKind(layer) === "imagery") {
     const fn = wmShownFunction(layer, run.info);
@@ -6272,19 +6505,26 @@ function wmLegendRows(layer) {
       : [{ label: "", colour: "#9aa5a0", shape: "area" }];
   }
   const geometry = String((run.info || {}).geometryType || "");
-  const shape = /Point/.test(geometry) ? "point" : /Polyline/.test(geometry) ? "line" : "area";
+  const shape = /point/i.test(geometry) ? "point" : /Polyline/.test(geometry) ? "line" : "area";
   if (!renderer || renderer.type === "simple") {
-    return [{ label: "", colour: (renderer && wmSymbolColour(renderer.symbol)) || (run.swatches || [])[0], shape }];
+    return [{ label: "", colour: (renderer && wmSymbolColour(renderer.symbol)) || (run.swatches || [])[0], shape: renderer && GraticulaCim.isCim(renderer.symbol) ? renderer.symbol : shape }];
   }
   if (renderer.type === "heatmap") return [{ label: "Density, low to high", colour: null, shape: "heat" }];
   const classes = renderer.type === "uniqueValue" ? renderer.uniqueValueInfos || []
     : renderer.type === "classBreaks" ? renderer.classBreakInfos || [] : [];
-  return classes.map(entry => ({ label: String(entry.label ?? entry.value ?? ""), colour: wmSymbolColour(entry.symbol), shape }));
+  return classes.map(entry => ({ label: String(entry.label ?? entry.value ?? ""), colour: wmSymbolColour(entry.symbol),
+    shape: GraticulaCim.isCim(entry.symbol) ? entry.symbol : shape }));
 }
 
 /** Draws a legend swatch: a circle for points, a stroke for lines, a filled and outlined square for areas. */
 function wmDrawSwatch(c, shape, colour, x, y) {
   c.save();
+  if (GraticulaCim.isCim(shape)) {
+    c.translate(x, y);
+    GraticulaCim.drawSwatch(c, shape, 22, 22);
+    c.restore();
+    return;
+  }
   c.fillStyle = colour || "#cccccc";
   c.strokeStyle = "#576a66";
   c.lineWidth = 1.5;

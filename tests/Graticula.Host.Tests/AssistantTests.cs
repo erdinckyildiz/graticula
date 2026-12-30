@@ -184,6 +184,21 @@ public sealed class AssistantTests
         Assert.Null(outcome.Conversation[^1].Calls);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \n")]
+    public async Task An_answer_with_no_words_and_no_call_is_said_to_be_empty(string? text)
+    {
+        // Seen from qwen2.5:3b behind Ollama given the whole tool list (ADR-348 condition 2): the panel drew nothing.
+        Scripted model = new(new AssistantStep(text, [], AssistantStop.Answered, null));
+
+        AssistantOutcome outcome = await AssistantLoop.RunAsync(
+            model, "m", "s", [Asks("make a form")], Tools, true, null, null, Ran([]), CancellationToken.None);
+
+        Assert.Equal(AssistantStatus.Empty, outcome.Status);
+    }
+
     [Fact]
     public async Task A_tool_the_user_is_not_offered_is_answered_as_an_error_and_never_waits()
     {

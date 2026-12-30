@@ -49,6 +49,7 @@ internal static partial class AdminEndpoints
         app.MapPut("/admin/settings/ground", SetServerGroundAsync);
         app.MapGet("/admin/settings/style-origins", StyleOriginsAsync);
         app.MapPut("/admin/settings/style-origins", SetStyleOriginsAsync);
+        MapContentOrigins(app);     // ADR-384 — AdminEndpoints.ContentOrigins.cs
         app.MapGet("/admin/settings/geometry-service", GeometryServiceAsync);
         app.MapPut("/admin/settings/geometry-service", SetGeometryServiceAsync);
         MapBasemapGallery(app);
@@ -56,6 +57,7 @@ internal static partial class AdminEndpoints
         app.MapPut("/admin/settings/item-comments", SetItemCommentsSettingAsync);
         MapOrganizationTheme(app);  // ADR-350 — AdminEndpoints.Theme.cs
         MapOrganizationLocale(app); // ADR-351 — AdminEndpoints.Locale.cs
+        MapOrganizationNotices(app); // ADR-382 — AdminEndpoints.Notices.cs
     }
 
     /// <summary>Whether this organisation's members may comment on items — ADR-267; on until an administrator turns it off.</summary>

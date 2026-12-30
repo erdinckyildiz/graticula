@@ -176,4 +176,29 @@ public sealed class ClassBreaksFloorTests
 
         Assert.Empty(projection.NotDrawn);
     }
+
+    /// <summary>
+    /// A <c>classBreaks</c> renderer's default symbol is read, kept and served, so that what is outside the classes is
+    /// drawn as it was sent. It was dropped in silence until ADR-377, and the floor with it.
+    /// </summary>
+    [Fact]
+    public void A_drawingInfo_s_default_symbol_goes_in_and_comes_back()
+    {
+        const string Sent =
+            """
+            {"renderer":{"type":"classBreaks","field":"nufus","minValue":1000,
+            "defaultSymbol":{"type":"esriSFS","style":"esriSFSSolid","color":[200,201,202,255]},
+            "classBreakInfos":[{"classMaxValue":5000,"label":"kasaba","symbol":{"type":"esriSFS","style":"esriSFSSolid","color":[255,255,0,255]}}]}}
+            """;
+
+        SymbologyWrite written = SymbologyConversion.Read(Sent, Graticula.Geometries.GeometryKind.Polygon);
+        DerivedDrawingInfo back = SymbologyConversion.ToDrawingInfo(
+            written.Canonical, "iller", Graticula.Geometries.GeometryKind.Polygon);
+        JsonObject renderer = (JsonObject)back.DrawingInfo["renderer"]!;
+
+        Assert.Empty(written.Losses);
+        Assert.Empty(back.Losses);
+        Assert.Equal(1000.0, (double?)renderer["minValue"]);
+        Assert.Equal([200, 201, 202, 255], ((JsonArray)renderer["defaultSymbol"]!["color"]!).Select(c => (int)(double)c!));
+    }
 }

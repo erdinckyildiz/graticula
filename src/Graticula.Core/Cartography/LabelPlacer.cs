@@ -85,8 +85,11 @@ public sealed class LabelPlacer
 
         foreach (LabelCandidate candidate in _candidates)
         {
-            PixelBox box = canvas
-                .MeasureLabel(candidate.Text, candidate.Symbol, candidate.X, candidate.Y)
+            PixelBox unmoved = canvas.MeasureLabel(candidate.Text, candidate.Symbol, candidate.X, candidate.Y);
+            (double right, double down) = candidate.Shift(unmoved);
+
+            PixelBox box = new PixelBox(
+                unmoved.MinX + right, unmoved.MinY + down, unmoved.MaxX + right, unmoved.MaxY + down)
                 .Padded(Separation);
 
             // Off the image entirely: not drawn, and not allowed to block anything
@@ -114,7 +117,7 @@ public sealed class LabelPlacer
             }
 
             _taken.Add(box);
-            canvas.DrawLabel(candidate.Text, candidate.Symbol, candidate.X, candidate.Y);
+            canvas.DrawLabel(candidate.Text, candidate.Symbol, candidate.X + right, candidate.Y + down);
             drawn++;
         }
 

@@ -161,6 +161,7 @@ public sealed partial class AddressIndex
 
     private AddressIndex(Builder b)
     {
+        StreetTables streets = StreetTables.Of(b);
         _strings = [.. b.Strings];
 
         // Words: sorted, so a prefix is a range.
@@ -430,6 +431,28 @@ public sealed partial class AddressIndex
         _cellKeys = [.. cellKeys];
         _cellStart = [.. cellStart];
         _cellPoints = byCell;
+
+        // Streets (ADR-380).
+        (_segmentIds, _segmentStart, _lineX, _lineY) = (streets.SegmentIds, streets.SegmentStart, streets.LineX, streets.LineY);
+        _sideSegment = [.. streets.Sides.Select(s => s.Segment)];
+        _sideWhich = [.. streets.Sides.Select(s => s.Which)];
+        _sideFrom = [.. streets.Sides.Select(s => s.From)];
+        _sideTo = [.. streets.Sides.Select(s => s.To)];
+        _sideParity = [.. streets.Sides.Select(s => s.Parity)];
+        _sidePostal = [.. streets.Sides.Select(s => s.Postal)];
+        _sideGroup = [.. streets.Sides.Select(s => s.Group)];
+        (_groupSideStart, _groupSideCount) = (streets.GroupSideStart, streets.GroupSideCount);
+        (_segmentSideStart, _segmentSides) = SidesOfSegments(_sideSegment, _segmentIds.Length);
+        _groupX = new double[groups];
+        _groupY = new double[groups];
+        _groupBox = new GeocodeBox[groups];
+        PlaceGroups();
+        _nodeX = [.. streets.Nodes.Select(e => e.X)];
+        _nodeY = [.. streets.Nodes.Select(e => e.Y)];
+        _nodeGroups = [.. streets.Nodes.Select(e => e.Groups)];
+        _groupNodes = Turned(_nodeGroups, groups);
+        (_segmentCellKeys, _segmentCellStart, _segmentCells) = Grid(Enumerable.Range(0, _segmentIds.Length).SelectMany(CellsOf));
+        (_nodeCellKeys, _nodeCellStart, _nodeCells) = Grid(Enumerable.Range(0, _nodeX.Length).Select(i => (CellKey(_nodeX[i], _nodeY[i]), i)));
     }
 
     /// <summary>Whether the word at <paramref name="k"/> came earlier in the same full address.</summary>
@@ -444,6 +467,23 @@ public sealed partial class AddressIndex
         }
 
         return false;
+    }
+
+    private static (int[] Start, int[] Sides) SidesOfSegments(int[] segmentOfSide, int segments)
+    {
+        int[] start = new int[segments + 1];
+
+        foreach (int s in segmentOfSide)
+        {
+            start[s + 1]++;
+        }
+
+        for (int s = 0; s < segments; s++)
+        {
+            start[s + 1] += start[s];
+        }
+
+        return (start, [.. Enumerable.Range(0, segmentOfSide.Length).OrderBy(i => segmentOfSide[i])]);
     }
 
     private static List<int>[] NewLists(int count)

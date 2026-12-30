@@ -173,3 +173,12 @@ test("after 1001 or 1006 the service's root tells a deleted stream from a restar
   assert.equal(S.afterGoingAway(401, { error: { code: 499, message: "Token Required",
     details: ["… one that does not exist answers 404 …"] } }), "private");
 });
+
+test("a schema from what an address answered keeps its reference and maps the names it changed", () => {
+  const got = { geometryType: "esriGeometryPoint", wkid: 3857, trackIdField: "Arac_No", startTimeField: null,
+    fields: [{ name: "Arac_No", type: "esriFieldTypeString", from: "Araç No" }, { name: "speed", type: "esriFieldTypeDouble", from: "speed" }] };
+  const body = S.definition({ title: "t", schema: S.fromFeed(got), trackIdField: "Arac_No" });
+  assert.equal(body.wkid, 3857);
+  assert.deepEqual(body.fields.map(f => [f.name, f.alias, f.nullable]), [["Arac_No", "Araç No", false], ["speed", "speed", true]]);
+  assert.deepEqual(S.feedMap(got), { Arac_No: "Araç No" });
+});

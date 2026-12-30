@@ -174,6 +174,10 @@ public sealed class MySqlFeatureSourceTests : IAsyncLifetime
 
         Assert.Equal(expected, (await Places().ObjectIdsAsync(query, None)).Order());
         Assert.Equal(expected.Length, await Places().CountAsync(query, None));
+
+        // ArcGIS Pro's own order for text, orderByFields=UPPER(tur) (ADR-083 §5.7).
+        Assert.Equal(Rows.Length, (await Places().ObjectIdsAsync(
+            new FeatureQuery(1000, fields: ["tur"], orderBy: [new Graticula.Features.SortKey("tur", true, Graticula.Features.TextFold.Upper)]), None)).Count);
     }
 
     [Fact]

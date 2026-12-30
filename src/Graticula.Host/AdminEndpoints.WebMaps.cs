@@ -351,7 +351,7 @@ internal static partial class AdminEndpoints
     /// </summary>
     internal static string? CoverOf(IEnumerable<string> urls)
     {
-        foreach (string url in urls)
+        foreach (string url in urls.Select(ArcGisAddresses.Hosted))
         {
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             int end = url.IndexOf("/FeatureServer/", StringComparison.OrdinalIgnoreCase);

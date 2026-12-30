@@ -55,6 +55,9 @@ const stewarded = layer => !!layer && (layer.hosted || STEWARDED_KINDS.has(layer
 
 // ------------------------------------------------------------------ plumbing
 
+/** The line under an item page's title: each fact is an element of its own, so each is translated as itself. */
+const subtitleOf = facts => facts.filter(Boolean).map(f => `<span>${h(f)}</span>`).join(" · ");
+
 function toast(message, ok = false) {
   const t = $("toast");
   t.textContent = message;
@@ -78,14 +81,14 @@ function leaveWith(message, to) {
 }
 
 /** Says, once, what the page before this one carried here with `leaveWith` — on that landing, and soon. */
-function sayCarried() {
+function sayCarried(say = toast) {
   let carried = null;
   try {
     carried = JSON.parse(sessionStorage.getItem("gis-carried") || "null");
     sessionStorage.removeItem("gis-carried");
   } catch { /* no storage, or not ours: nothing carried */ }
   if (carried?.message && location.pathname.startsWith(carried.path) && Date.now() - carried.at < 15000) {
-    toast(carried.message);
+    say(carried.message);
   }
 }
 
@@ -217,6 +220,8 @@ const ICONS = {
   locator: '<path d="M8 14.2s-4.4-4.3-4.4-7.6a4.4 4.4 0 0 1 8.8 0c0 3.3-4.4 7.6-4.4 7.6z"/><circle cx="8" cy="6.5" r="1.6"/>',
   // ADR-223: a toolbox — two overlapping areas over a ground line, the sign the analysis tools have in the map's rail.
   analysis: '<circle cx="6" cy="6.8" r="3.2"/><circle cx="10.4" cy="9.6" r="3.6"/><path d="M1.6 14.2h12.8"/>',
+  workflow: '<rect x="5" y="1.8" width="6" height="3.6" rx=".8"/><rect x="1.4" y="10.6" width="6" height="3.6" rx=".8"/><rect x="8.6" y="10.6" width="6" height="3.6" rx=".8"/><path d="M8 5.4V8M4.4 10.6V8h7.2v2.6"/>',
+  knowledge: '<circle cx="4" cy="4" r="2"/><circle cx="12" cy="5.4" r="2"/><circle cx="6" cy="12" r="2"/><path d="M6 4.4l4 .7M4.6 5.9l.9 4.2M10.6 6.9l-3.2 3.7"/>',
 
   table: '<rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1.1"/>'
        + '<path d="M2.2 6.3h11.6M6.6 6.3v6.5"/>',
@@ -227,6 +232,7 @@ const ICONS = {
   folder: '<path d="M1.9 4.6h4l1.4 1.7h6.8v7.1H1.9z"/>',
 
   // A picture: a frame with a hill and a sun, for an imagery layer — pixels rather than features.
+  camera: '<path d="M2.2 5.2h2.6l1-1.7h4.4l1 1.7h2.6v7.6H2.2z"/><circle cx="8" cy="8.8" r="2.3"/>',
   imagery: '<rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.1"/>'
          + '<path d="m2.6 11.4 3.6-3.8 2.6 2.6 1.6-1.6 3 3"/><circle cx="10.6" cy="5.8" r="1.2"/>',
 
@@ -385,6 +391,11 @@ const spaced = word => String(word)
 
 const nf = new Intl.NumberFormat();
 const num = value => nf.format(value ?? 0);
+
+/** A sentence with something put in it, in the reader's language: `sentence("{0} rows", n)`. Mark where it goes `translate="no"`. */
+const sentence = (key, ...values) => window.GraticulaI18n?.t
+  ? window.GraticulaI18n.t(key, ...values)
+  : key.replace(/\{(\d)\}/g, (_, i) => values[Number(i)]);
 
 function bytes(value) {
   if (!value) return "0<small>B</small>";
@@ -809,6 +820,7 @@ async function showGroup(name, tab) {
   $("groupHeadShare").setAttribute("href", `#/group/${encodeURIComponent(name)}/add`);
   $("groupHeadTile").textContent = String(one.title || one.name || name).trim().charAt(0).toUpperCase();
 
+  gpkTools(one);
   if ($("groupShare")) {
     $("groupShare").hidden = !one.mayManage;
     $("groupShare").setAttribute(
@@ -2192,6 +2204,19 @@ document.addEventListener("change", event => {
 //
 // <b>Both the key and the close request are stopped</b>: Chrome lets `cancel` be refused only after a user activation
 // inside the dialog, so the first Escape was refused and a dialog opened by a script closed anyway (the console test).
+
+// <b>Escape on every other dialog is one question to that dialog alone.</b> Chrome keeps the close requests of dialogs
+// that a script opened as one group, and lets `cancel` be refused only once for each user activation: with "Leave
+// without saving?" open, Escape closed the form behind it too, and what was filled in was gone (ADR-378's review). So
+// the key is taken here, after whoever else wanted it, and the dialog in front is asked with a `cancel` of its own.
+window.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector(":popover-open")) return;
+  const open = document.querySelectorAll("dialog:modal");
+  const front = event.target instanceof Element && event.target.closest("dialog:modal") || (open.length > 1 && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("dialog:modal")) || open[open.length - 1];
+  if (!front) return;
+  event.preventDefault();
+  if (!event.repeat && front.dispatchEvent(new Event("cancel", { cancelable: true }))) front.close();
+});
 for (const id of ["saKeyIssued", "saSecretIssued", "tnIssued"]) {
   const dialog = document.getElementById(id);
   dialog?.addEventListener("keydown", event => { if (event.key === "Escape") event.preventDefault(); });
@@ -3956,6 +3981,12 @@ function route() {
     return;
   }
 
+  // The registered raster functions — `#/rasterfunctions` (ADR-395).
+  if (rest[0] === "rasterfunctions") {
+    showRasterFunctions(rest[1] ? decodeURIComponent(rest[1]) : null);
+    return;
+  }
+
   // A member's profile — `#/user/{name}` (2026-10-17), Studio's, as Portal's user page is.
   if (rest[0] === "user" && rest[1]) {
     showProfile(decodeURIComponent(rest[1]));
@@ -3972,7 +4003,8 @@ function route() {
   // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared` or `#/forms/organization`, `#/dashboards` (ADR-353, ADR-362 §5.23)</b>, the galleries
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
-  if ((rest[0] === "forms" || rest[0] === "dashboards" || rest[0] === "experiences") && surface === "studio" && typeof showAppGallery === "function") {
+  // `#/stories` and `#/instantapps` are StoryMaps' and Instant Apps' homes (ADR-384 §5.7).
+  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites", "workflows", "knowledge"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -4481,10 +4513,11 @@ function drawOrgNav(view, screen) {
     side.setAttribute("aria-label", "Settings");
     strip.after(side);
   }
-  // Collaborations (ADR-219) are between organizations, so only where there are several, and only their administrator's.
+  // Collaborations are the administrator's: with organizations on other servers (ADR-372), and where this server holds
+  // several, between them (ADR-219).
   // A member who administers nothing here has General alone.
   side.innerHTML = ORG_SETTINGS.filter(([name]) => (name === "general" || orgAdminReader())
-    && !(name === "collaborations" && !isOrgAdministrator())
+    && !(name === "collaborations" && !mayCollaborate())
     // Webhooks only for whoever the portal's webhooks API answers (ADR-266 §7).
     && !(name === "webhooks" && !mayManageWebhooks())
     // AI assistants only for whoever the assistant's and MCP's settings answer, as their cards on General were.
@@ -4612,6 +4645,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
     if (typeof olLoad === "function") olLoad(may("admin:manageServer"));
+    if (typeof ntLoad === "function") ntLoad(may("admin:manageServer"));
   }
   if (screen === "orgtheme" && typeof otLoad === "function") section("theme", otLoad);
   if (screen === "orgai") {
@@ -4626,7 +4660,10 @@ function openScreen(surface, screen, folder) {
     // ADR-322 §5.8: the routing service the portal names, beside the geometry service (network-studio.js).
     if (typeof netLoadChoice === "function") section("routing service", netLoadChoice);
   }
-  if (screen === "collaborations") loadPartnerships();
+  if (screen === "collaborations") {
+    if (typeof clbLoad === "function" && mayCollaborate()) { section("collaborations", clbLoad, "clbHome"); if (isOrgAdministrator()) loadPartnerships(); }
+    else { $("pcHome").hidden = false; loadPartnerships(); }
+  }
   if (screen === "webhooks") section("webhooks", loadOrgWebhooks);
   if (screen === "backups") section("backups", loadBackups, "bkRows");
   if (screen === "machines") section("machines", loadMachines, "mcRows");
@@ -4698,6 +4735,7 @@ function loadGraticula() {
     });
     graticulaLoading = (async () => {
       if (!(await loadOpenLayers())) throw new Error("The map library (ol.js) could not be loaded from this server.");
+      if (!window.GraticulaCim) await script("cim-symbols.js");
       if (!window.GraticulaEsriSymbols) await script("esri-symbols.js");
       if (!window.GraticulaVectorTiles) await script("vector-tiles.js");
       if (!window.GraticulaPopupCard) await script("popup-card.js");
@@ -5126,7 +5164,11 @@ async function show(name, doc) {
     ? `${location.origin}/rest/services/${place.service}`
     : serviceRoot(layerNamed(name));
 
-  const tiled = await offersTiles(root);
+  // <b>From the features where the symbol is more than a tile style can say</b> (ADR-373): the tiles would draw the line
+  // without its marks, and this preview is where a style is checked.
+  const drawn = doc?.drawingInfo?.renderer;
+  const richer = window.GraticulaEsriSymbols.whole(drawn) !== drawn;
+  const tiled = !richer && await offersTiles(root);
 
   const same = shown.has(name) || shown.has(tileKey(name));
   clearMap();
@@ -5633,6 +5675,8 @@ async function loadMyContent() {
   ]);
   // ADR-223: toolboxes too, optional as the documents are; read here so New item knows whether to offer one.
   toolboxAnswer = await api("/content/toolboxes").catch(() => ({ toolboxes: [], mayPublish: false })) || toolboxAnswer;
+  // ADR-395: the organization's raster functions, optional in the same way.
+  rasterFunctionAnswer = await api("/content/rasterfunctions").catch(() => null) || rasterFunctionAnswer;
   if (docs.accepted) {
     docRules = {
       accepted: docs.accepted, maximumBytes: docs.maximumBytes || docRules.maximumBytes, mayCreate: docs.mayCreate !== false,
@@ -5686,7 +5730,7 @@ function drawMyContentList() {
   const { answer, maps, docs } = contentAnswer;
   const mapItems = (maps.webMaps || []).map(mapAsItem);
   const items = [...(answer.items || []), ...mapItems, ...((docs || {}).documents || []).map(docAsItem),
-    ...(toolboxAnswer.toolboxes || []).map(toolboxAsItem)];
+    ...(toolboxAnswer.toolboxes || []).map(toolboxAsItem), ...(rasterFunctionAnswer.rasterFunctions || []).map(rasterFunctionAsItem)];
   // Counted here, by the same rule the list is filtered by, so a tab's number is what pressing it shows.
   const counts = Object.fromEntries(CONTENT_SCOPES.map(([key]) =>
     [key, items.filter(i => inContentScope(i, key)).length]));
@@ -5786,7 +5830,8 @@ function drawMyContentList() {
     .filter(i => !needle || [i.name, bareOf(i), i.title, i.kind, i.description, i.owner, i.folder,
       // A document's file name and address: a network service's name is in both (design review 2026-12-08).
       i.doc ? i.doc.fileName : "", i.doc ? i.doc.url : "",
-      i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || [])]
+      i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || []),
+      ...(typeof clbFrom === "function" ? clbFrom(itemIdOf(i)) : [])]
       .some(v => (v || "").toLowerCase().includes(needle)))
     .sort(order);
 
@@ -5890,6 +5935,7 @@ function drawMyContentList() {
           if (i.map) return mapRow(i);
           if (i.doc) return docRow(i);
           if (i.toolbox) return toolboxRow(i);
+          if (i.rasterFunction) return rasterFunctionRow(i);
 
           // The map is driven per layer, and a service's cover layer is the one this row draws and
           // shows. A multi-layer service is opened from its own page for the rest.
@@ -5919,7 +5965,7 @@ function drawMyContentList() {
             i.owner && i.scope !== "mine" ? `<span title="Owner">${h(i.owner)}</span>` : "",
             i.kind === "ImageServer" ? "" : `<span>${num(i.layers)} layer${i.layers === 1 ? "" : "s"}</span>`,
             `<span title="Service folder">${i.folder ? `service folder ${h(i.folder)}` : "service root"}</span>`,
-            folderNote(i).replace(/^ · /, ""),
+            folderNote(i),
             (i.throughGroups || []).length > 0 ? `<span>via ${i.throughGroups.map(h).join(", ")}</span>` : "",
             contentSort === "leastUsed" || contentIdle
               ? `<span><span class="count">${Number((i.usage || {}).requests30 || 0).toLocaleString()}</span> request${
@@ -5947,7 +5993,7 @@ function drawMyContentList() {
                 i.name.split("/").map(encodeURIComponent).join("/")}" title="${h(i.name)}">${h(titleOfItem(i))}</a>
                 <span class="svctype type">${h(itemTypeName(i.kind))}</span></div>
               ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-              <div class="svcmeta">${facts}</div>
+              <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
             </td>
             <td class="acts">${rowMenu(i, {
               open: stopped ? "" : `/studio/webmap.html?service=${encodeURIComponent(i.name)}`,
@@ -6446,7 +6492,9 @@ function serviceOfLayerUrl(url) {
   let path = address.pathname;
   try { path = decodeURIComponent(path); } catch { /* compared as written */ }
   const match = /\/rest\/services\/(.+?)\/(FeatureServer|MapServer|VectorTileServer|ImageServer)(\/|$)/.exec(path);
-  return match ? match[1] : null;
+
+  // ArcGIS Pro has a hosted service with versions under another folder name (ADR-369 §5.11).
+  return match ? match[1].replace(/^hosted-versioned\//i, "hosted/") : null;
 }
 
 /** Which of the web map item's two tabs is showing — Overview, or Settings for whoever manages it. */
@@ -6490,12 +6538,12 @@ async function showWebMapItem(id) {
   if (mapOpen !== map) return;
   $("mapCrumb").innerHTML = contentCrumb(map, map.title);
   $("mapTitle").innerHTML = nameWithBreaks(map.title);
-  $("mapSub").textContent = [
+  $("mapSub").innerHTML = subtitleOf([
     "Web map",
     layers.length || !basemap.length ? plural(layers.length, "layer") : "",
     basemap.length ? plural(basemap.length, "basemap layer") : "",
-    map.owner ? `owner ${map.owner}` : "",
-  ].filter(Boolean).join(" · ");
+    map.owner ? `Owner: ${map.owner}` : "",
+  ]);
 
   // ADR-119: the picture the Map Viewer took when the map was saved, in the head card as a layer's is.
   // ADR-360: until then, its first layer of this server's, said as what it is.
@@ -6559,6 +6607,7 @@ async function showWebMapItem(id) {
       <dt>Sharing</dt><dd>${map.manages
         ? `<button type="button" class="pillbtn" data-map-share-pill title="Set who can open this map">${pill(map.sharing)}</button>`
         : pill(map.sharing)}</dd>
+      ${typeof clbFacts === "function" ? clbFacts(bareId(map.id)) : ""}
       <dt>Layers</dt><dd>${basemap.length
         ? `${num(basemap.length)} in the basemap, ${num(layers.length)} on top`
         : num(layers.length)}</dd>
@@ -7259,6 +7308,7 @@ document.addEventListener("close", event => {
 const WM_KIND = {
   ArcGISFeatureLayer: "Features", ArcGISMapServiceLayer: "Map image", VectorTileLayer: "Vector tiles",
   ArcGISTiledMapServiceLayer: "Tiles", WebTiledLayer: "Tiles", OpenStreetMap: "Tiles", ArcGISImageServiceLayer: "Imagery",
+  OrientedImageryLayer: "Oriented imagery",
 };
 
 /** A web map's terms, categories and favourite (D-305), from its portal document, as a service's are. */
@@ -7640,7 +7690,7 @@ function mapRow(i) {
   const facts = [
     pill(i.sharing),
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
-    folderNote(i).replace(/^ · /, ""),
+    folderNote(i),
     contentSort === "leastUsed" ? "<span>Not counted (map)</span>" : "",
     `<span title="Modified">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
@@ -7657,7 +7707,7 @@ function mapRow(i) {
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-      <div class="svcmeta">${facts}</div>
+      <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
     </td>
     <td class="acts">${rowMenu(i, {
       open,
@@ -8454,6 +8504,17 @@ function drawItemLayer() {
   };
 }
 
+/** Reads the open service again after a dialog gave it layers, and stays on the tab that is shown (ADR-370, ADR-371). */
+async function serviceLayersMade() {
+  const tab = serviceTab, open = serviceOpen?.qualified;
+  if (!open) return;
+  // Which layers are hosted is known from the listing, and what Settings offers depends on it.
+  try { known = (await api("/admin/layers")).layers; } catch { /* What was known is shown until the next reading. */ }
+  if (serviceOpen?.qualified !== open) return;
+  await showService(open);
+  if (serviceOpen?.qualified === open && serviceTab !== tab) showServiceTab(tab);
+}
+
 function showServiceTab(which) {
   if (surfaceOfPath() !== "studio") return;
 
@@ -8862,7 +8923,8 @@ function drawServiceLayers(layers, qualified) {
   // made the swatch and every setting of the layer 404. The document carries the catalogue name as `catalogName`; the
   // entry keeps it as `name` (the address, as before) and the label as `shown`, which the places that name a layer to
   // a person use.
-  serviceLayers = (layers || []).map(one =>
+  // A network's own entry is about the service and holds no features: the Network page is its place (ADR-370).
+  serviceLayers = (layers || []).filter(one => !/^Parcel Layer$| Network Layer$/.test(one.type || "")).map(one =>
     one.catalogName && one.catalogName !== one.name ? { ...one, shown: one.name, name: one.catalogName } : one);
 
   // <b>What depends on knowing the layers is drawn again once they are known</b> — the Tile layer section and
@@ -9162,7 +9224,10 @@ async function drawServiceDetails(qualified, knownKind) {
         ? `<button type="button" id="updateDataOpen">Update data</button>` : ""}
       ${manages && !knownKind && !item?.isView && serviceLayers.some(l => layerNamed(l.name || "").hosted)
         ? `<button type="button" id="createViewOpen">Create view</button>` : ""}
-      ${!knownKind && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
+      ${manages && !knownKind && !item?.isView && may("content:publishFeatures") && serviceLayers.some(l => layerNamed(l.name || "").hosted)
+        // ADR-368: this layer's features with another layer's fields beside them; the dialog is join-studio.js.
+        ? `<button type="button" id="createJoinOpen">Create join view</button>` : ""}
+      ${may("content:publishFeatures") && (serviceOpenKind === "ImageServer" || (!knownKind && serviceLayers.some(l => layerNamed(l.name || "").hosted)))
         ? `<button type="button" id="analyzeOpen">Analyze…</button>` : ""}
       ${!knownKind && may("content:create") && serviceLayers.some(sceneSource)
         // ADR-269: footprints extruded, or points placed (D-386), into a scene layer of the reader's own.
@@ -9323,6 +9388,13 @@ async function drawServiceDetails(qualified, knownKind) {
       // ADR-113: a view names its source, and a source its views — filled in below.
       ...(item.isView ? [["View of", `<span id="svcViewOf" class="val">…</span>`]] : []),
       ...(item.hasViews ? [["Views", `<span id="svcViews" class="val">…</span>`]] : []),
+      // ADR-369: whoever may edit the service may have a version of it, so the way in is here and not only in Settings.
+      ...(serviceDoc?.hasBranchVersionedData && signedInAs
+        ? [["Versions", `<button type="button" class="linkbtn" data-bvs-open>Open versions</button>`]] : []),
+      // ADR-370: whoever may read the service may see its network's state, and trace it.
+      ...(serviceDoc?.controllerDatasetLayers?.parcelLayerId !== undefined
+        ? [["Parcel fabric", `<button type="button" class="linkbtn" data-pcl-open>Open parcels</button>`]] : serviceDoc?.controllerDatasetLayers ? [[serviceDoc.controllerDatasetLayers.utilityNetworkLayerId === undefined ? "Trace network" : "Utility network",
+        `<button type="button" class="linkbtn" data-unt-open>Open network</button>`]] : []),
       // ADR-135: what it has been asked, so its owner sees whether anybody uses it.
       // ADR-260: the name stays the service's address, and is said where the title has replaced it in the head.
       ...(item.title && item.title !== bareOf(item) ? [["Service name", `<code>${h(bareOf(item))}</code>`]] : []),
@@ -9332,8 +9404,11 @@ async function drawServiceDetails(qualified, knownKind) {
     ];
 
     $("svcFacts").innerHTML = rows.map(([label, value]) =>
-      `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("") + address;
+      `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("")
+      + (typeof clbFacts === "function" ? clbFacts(itemIdOf(item)) : "") + address;
     drawImageFacts();
+    // ADR-378: whoever may read the service may look a place up by its measure; asked only where the system's table of lines is.
+    if (serviceTables.some(one => /(^|_)Centerline[ _]Sequence$/i.test(one.name || "")) && typeof window.lnrLook === "function") window.lnrLook({ name: bareOf(item), folder: item.folder || "" });
 
     // <b>Sharing, state, owner — the handoff's three, and the strip's whole job.</b> It held a
     // mono dump of the service document's numbers, which are two panels of their own now.
@@ -10274,7 +10349,9 @@ function itemTypeName(kind) {
     // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
     "Stream Service": "Stream service", "Geocoding Service": "Locator",
     // ADR-269, ADR-278: a scene layer package and a 3D Tiles archive, by their item pages' names (UX review 2026-12-10).
-    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer" })[kind] || kind || "Feature layer";
+    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer",
+    // ADR-383: a group's content in one file.
+    "Export Package": "Export package" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -10361,13 +10438,13 @@ function drawServiceHead(item) {
   const sub = $("serviceSub");
 
   if (sub) {
-    sub.textContent = [
+    sub.innerHTML = subtitleOf([
       itemTypeName(item.kind) + (item.isView ? " (view)" : ""),
       imagery ? "" : serviceCounted()
         ? layersAndTablesSaid(serviceCounted().layers, serviceCounted().tables)
         : `${num(item.layers || 0)} layer${(item.layers || 0) === 1 ? "" : "s"}`,
-      item.owner ? `owner ${item.owner}` : "",
-    ].filter(Boolean).join(" · ");
+      item.owner ? `Owner: ${item.owner}` : "",
+    ]);
   }
 
   // <b>And then the cover is read, not only shown.</b> A blank white rectangle where a map
@@ -11539,7 +11616,9 @@ async function drawFeatureFacts(name, folder) {
         + "Field Maps. Export data decides whether people other than you may take the layer away as a file here; "
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
-    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div>` : ""}
+    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div><div id="bvsBox" class="ctkbox"></div><div id="untBox" class="ctkbox"></div>` : ""}
+    ${pclOffered(st) ? `<div id="pclBox" class="ctkbox"></div><div id="lnrBox" class="ctkbox"></div>` : ""}
+    ${st.manages && cameraLayers().length ? `<div id="oistBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11562,7 +11641,7 @@ async function drawFeatureFacts(name, folder) {
     <h4>Set by the server administrator</h4>
     <dl class="facts">
       <dt>Allowed at most</dt><dd>${ceiling === null ? "everything" : h(ceiling.join(", "))}</dd>
-      ${c ? `<dt>Rows in one answer</dt><dd>${num(c.maxRecordCount ?? c.serverPageSize ?? 0)}${c.maxRecordCount == null ? " (the server's own)" : ""}</dd>` : ""}
+      ${c ? `<dt>Rows in one answer</dt><dd>${num(c.maxRecordCount ?? c.serverPageSize ?? 0)}${c.maxRecordCount == null ? " <span>(the server's own)</span>" : ""}</dd>` : ""}
     </dl>
     ${may("admin:manageServer")
       ? `<p class="hint"><a href="/server/service/${path.split("/").map(encodeURIComponent).join("/")}">Change these in Server</a>.</p>` : ""}`;
@@ -11585,6 +11664,16 @@ async function drawFeatureFacts(name, folder) {
 
   // D-470: the change tracking switch, drawn by change-tracking-studio.js into the box the markup left for it.
   if ($("ctkBox") && typeof window.ctkDraw === "function") window.ctkDraw($("ctkBox"), { name, folder });
+  // ADR-369: the versions switch, on the same services, drawn by versions-studio.js.
+  if ($("bvsBox") && typeof window.bvsDraw === "function") window.bvsDraw($("bvsBox"), { name, folder });
+  // ADR-370: whether the service has a utility or trace network, drawn by utility-studio.js.
+  if ($("untBox") && typeof window.untDraw === "function") window.untDraw($("untBox"), { name, folder });
+  // ADR-371: whether it has a parcel fabric, drawn by parcels-studio.js.
+  if ($("pclBox") && typeof window.pclDraw === "function") window.pclDraw($("pclBox"), { name, folder });
+  // ADR-378: whether it has a linear referencing system, drawn by lrs-studio.js.
+  if ($("lnrBox") && typeof window.lnrDraw === "function") window.lnrDraw($("lnrBox"), { name, folder });
+  // ADR-374: whether a layer of points holds cameras, and what its pictures are; drawn by oriented-studio.js.
+  if ($("oistBox") && typeof window.oistDraw === "function") window.oistDraw($("oistBox"), cameraLayers());
 
   fillLayerStewardship();
 }
@@ -11597,6 +11686,14 @@ function ctkOffered(st) {
   const entries = serviceDataEntries();
   return !!st?.manages && !serviceItem?.isView && entries.length > 0
     && entries.every(one => layerNamed(one.name || "").hosted);
+}
+
+/** The layers that may hold cameras (ADR-374): points, registered ones too, since nothing is written into their table. */
+const cameraLayers = () => serviceLayers.filter(one => one.geometryType === "esriGeometryPoint");
+
+/** The parcel fabric and linear referencing are offered on a service without layers too: their layers are made with them (ADR-371 §5.8, ADR-378 §5.9). */
+function pclOffered(st) {
+  return ctkOffered(st) || (!!st?.manages && !serviceItem?.isView && serviceDataEntries().length === 0);
 }
 
 function drawServiceSettings(name, folder) {
@@ -26006,6 +26103,8 @@ function pubDraw() {
         </div>`;
 
         if (!can) html += `<div class="pubwhy">${h(why)}</div>`;
+        // ADR-389: which rows of a geodatabase's class the layer will read, before it is dragged anywhere.
+        else if (t.geodatabase) html += `<div class="pubwhy">${h(t.geodatabase)}</div>`;
       }
     }
   }
@@ -26083,6 +26182,8 @@ async function loadSources() {
   if ($("cSources")) $("cSources").textContent = dataSources.length;
 
   $("sourcesPager").innerHTML = pagerFor("sources", dataSources.length);
+  // The file names every service, so it is the server administrator's (ADR-394).
+  $("sourcesFile").hidden = !may("admin:manageServer") || dataSources.length === 0;
 
   $("sources").innerHTML = dataSources.length === 0
     ? `<tr><td colspan="4" class="empty">None registered.</td></tr>`
@@ -26097,7 +26198,11 @@ async function loadSources() {
         <td class="val">${d.sealedWithAnotherKey
           ? `<span class="bad-inline">sealed with a key this build does not hold</span>`
           : breakAtSeparators(d.summary || "—")}</td>
-        <td class="num">${num(d.layerCount)}<span class="cardonly"> layer${d.layerCount === 1 ? "" : "s"}</span></td>
+        <td class="num">${d.layerCount > 0
+          ? `<button type="button" class="tiny" data-source-uses="${h(d.id)}" data-source-name="${h(d.name)}"
+              title="The services that read this source"
+              aria-label="${h(sentence("{0} — the services that read {1}", num(d.layerCount), d.name))}">${num(d.layerCount)}<span class="cardonly"> layer${d.layerCount === 1 ? "" : "s"}</span></button>`
+          : `${num(d.layerCount)}<span class="cardonly"> layers</span>`}</td>
         <td class="acts"><button class="tiny" data-probe="${h(d.id)}"
             data-probe-name="${h(d.name)}">Test connection</button>
           ${d.name === "datastore" || !d.quiesced ? "" : ` <button class="tiny primary" data-source-resume="${h(d.id)}"
@@ -26222,6 +26327,41 @@ function sourceHeldSays(held, shares) {
  * @param {number} layers how many layers depend on it
  * @returns {Promise<void>} when it is held, or refused
  */
+/**
+ * The services that read a data source, by name with the tables each reads — ADR-394. A service somebody else owns is
+ * counted and not named, for a reader who registers sources and manages only their own services.
+ *
+ * @param {string} id the source
+ * @param {string} name its name, for the title
+ */
+async function showSourceUses(id, name) {
+  const dialog = $("sourceUses");
+  $("sourceUsesTitle").textContent = sentence("Services that read {0}", name);
+  $("sourceUsesTitle").translate = false;
+  $("sourceUsesBody").innerHTML = `<p class="hint" role="status">Loading…</p>`;
+  if (!dialog.open) dialog.showModal();
+  $("sourceUsesTitle").focus();
+
+  let answer;
+  try {
+    answer = await api(`/admin/datasources/${encodeURIComponent(id)}/services`);
+  } catch (e) {
+    $("sourceUsesBody").innerHTML = `<p class="bad-inline" role="alert">${h(e.message)}</p>`;
+    return;
+  }
+
+  const qualified = s => (s.folder ? `${s.folder}/${s.name}` : s.name);
+  const others = answer.others === 0 ? ""
+    : answer.services.length === 0
+      ? `<p class="hint" translate="no">${h(sentence("Services that others own and read it: {0}", num(answer.others)))}</p>`
+      : `<p class="hint" translate="no">${h(sentence("Others' services that read it as well: {0}", num(answer.others)))}</p>`;
+  $("sourceUsesBody").innerHTML = answer.services.length === 0 && answer.others === 0
+    ? `<p class="hint">No service reads it.</p>`
+    : `<ul class="plainlist sourceuses">${answer.services.map(s => `<li>
+        <a href="${h(surfaceHref("server", `service/${encodeURIComponent(qualified(s))}`))}" translate="no" dir="auto">${h(qualified(s))}</a>
+        <div class="rowmeta" translate="no">${s.tables.map(x => `<bdi>${h(x)}</bdi>`).join(" · ")}</div></li>`).join("")}</ul>${others}`;
+}
+
 /**
  * Server › Data sources › ⋯ › Publisher address — ADR-299 condition 4: the address ArcGIS Pro reaches this database at,
  * when it is not the one this server uses (a container name here, <code>localhost,55499</code> on a publisher's
@@ -26736,7 +26876,7 @@ function dbconnServerKind(kind) {
 
   $("dcServerHint").innerHTML = kind === "oracle"
     ? "Every table with an <code>SDO_GEOMETRY</code> column and a spatial index can be published, read and "
-      + "edited where it is — no geodatabase is installed or read. It lists the user's own tables and those the "
+      + "edited where it is. A geodatabase that is already there is read and not edited. It lists the user's own tables and those the "
       + "user may select from, and Test is what checks the connection: Oracle names one database, its service."
     : kind === "mysql"
       ? "MySQL 8.0 or later, or MariaDB 10.6 or later — which one is read from the server. Every table whose geometry "
@@ -27823,7 +27963,8 @@ function drawProbeRows() {
     ? `<tr><td colspan="6" class="empty">No table matches what you typed.</td></tr>`
     : pageOf("probeRows", shown).map(t => `<tr>
         <td class="val">${h(t.schemaName)}</td>
-        <td class="name" translate="no">${h(t.tableName)}</td>
+        <td class="name"><span translate="no">${h(t.tableName)}</span>${t.geodatabase
+          ? `<span class="rowmeta" style="display:block">${h(t.geodatabase)}</span>` : ""}</td>
         <td class="val">${h(t.geometryType)} · ${h(t.geometryColumn)}${t.ordinates
           ? ` <span class="bad-inline">${h(t.ordinates)}, served flat</span>` : ""}</td>
         <td class="num">${h(t.srid)}</td>
@@ -28222,6 +28363,7 @@ async function loadSettings() {
 
   // Whether the ground is what new maps start on is a question about one organization's default basemap, so it is
   // answered only on a server of one; with several, each organization chooses for itself.
+  loadContentOrigins();
   if (!isMultiTenant()) {
     api("/admin/settings/basemaps").then(r => { basemapsSaved = r || null; drawGroundInUse(); }).catch(() => {});
   }
@@ -28538,16 +28680,16 @@ function drawSettings(settings) {
   box.placeholder = "";
   box.dataset.stored = p.source === "stored" ? "yes" : "";
 
-  const ceiling = p.ceiling != null ? ` No page can be larger than ${num(p.ceiling)}, this server's ceiling.` : "";
-  const on = p.changedAt ? ` on ${day(p.changedAt)}` : "";
+  // A sentence to an element, so each is translated whole.
+  const ceiling = p.ceiling != null ? ` <span>${h(`No page can be larger than ${num(p.ceiling)}, this server's ceiling.`)}</span>` : "";
 
   $("setPageSizeSource").innerHTML = `<span class="inheritstate"><span class="tag${p.source === "stored" ? " set" : ""}">${
-    p.source === "stored" ? "Set here" : "Server default"}</span>In force: <b>${num(p.value ?? p.configured)} features</b>.</span>`
-    + h(p.source === "stored"
+    p.source === "stored" ? "Set here" : "Server default"}</span><span>In force:</span> <b>${num(p.value ?? p.configured)} features</b></span>`
+    + (p.source === "stored"
       ? (p.clamped
-        ? `Set here to ${num(p.stored)}${on}, and held at ${num(p.value)} because the ceiling has come down since. The default is ${num(p.configured)}.${ceiling}`
-        : `Set here${on}. The default is ${num(p.configured)}.${ceiling}`)
-      : `Not set here, so the server uses its default, ${num(p.configured)}, from its configuration.${ceiling}`);
+        ? `<span>${h(`Set here to ${num(p.stored)}, and held at ${num(p.value)} because the ceiling has come down since.`)}</span> <span>${h(`The default is ${num(p.configured)}.`)}</span>${ceiling}`
+        : `<span>${h(p.changedAt ? `Set here on ${day(p.changedAt)}.` : "Set here.")}</span> <span>${h(`The default is ${num(p.configured)}.`)}</span>${ceiling}`)
+      : `<span>${h(`Not set here, so the server uses its default, ${num(p.configured)}, from its configuration.`)}</span>${ceiling}`);
 
   $("setReset").hidden = p.source !== "stored";
   $("setReset").textContent = p.configured != null
@@ -28571,6 +28713,7 @@ function generalWaiting() {
   return {
     size: !!size && size.value.trim() !== (size.dataset.was ?? ""),
     origins: !!origins && !origins.disabled && lines(origins.value) !== (origins.dataset.was ?? ""),
+    content: !!$("contentOrigins") && !$("contentOrigins").disabled && lines($("contentOrigins").value) !== ($("contentOrigins").dataset.was ?? ""),
     ground: !!$("groundSave") && !$("groundSave").disabled,
   };
 }
@@ -28593,7 +28736,7 @@ function drawGeneralBar() {
   // What was just kept is said until something is typed or chosen again (the listeners below clear it); a card still
   // answering leaves the count at what is waiting, and the sentence is "Saved" once the last has.
   if (n > 0) {
-    $("generalDirty").textContent = `${n} unsaved ${n === 1 ? "change" : "changes"}`;
+    $("generalDirty").textContent = n === 1 ? "1 unsaved change" : `${n} unsaved changes`;
   } else {
     $("generalDirty").textContent = generalJustSaved ? "Saved" : "No unsaved changes";
   }
@@ -28850,10 +28993,13 @@ function drawStyleOrigins(r) {
   $("styleOrigins").disabled = false;
   $("styleOriginsSave").disabled = false;
   drawGeneralBar();
-  $("styleOriginsSource").textContent = (origins.length
-    ? `${origins.length} allowed${r.changedAt ? `, set on ${day(r.changedAt)}` : ""}. `
-    : "None allowed. ")
-    + `Up to ${r.most || 50}. Every page of this console allows the same origins, so its maps draw those styles too.`;
+  originsSource("styleOriginsSource", origins, r, "None allowed.", "Every page of this console allows the same origins, so its maps draw those styles too.");
+}
+
+/** What is under a list of sites: how many and since when, how many there may be, and what else is to know — each its own sentence. */
+function originsSource(id, origins, r, none, more = "") {
+  const says = [origins.length ? r.changedAt ? `${origins.length} allowed, set on ${day(r.changedAt)}.` : `${origins.length} allowed.` : none, `The list may hold ${r.most || 50}.`, more];
+  $(id).replaceChildren(...says.filter(Boolean).flatMap((words, i) => { const s = document.createElement("span"); s.textContent = words; return i ? [" ", s] : [s]; }));
 }
 
 function styleOriginsSay(text, refusal = false) {
@@ -28873,12 +29019,61 @@ async function saveStyleOrigins() {
       body: JSON.stringify({ origins }),
     }) || {};
     drawStyleOrigins(r);
-    styleOriginsSay((origins.length ? "Saved." : "Saved: styles may use only this server's own resources.")
-      + (r.removedNote ? ` ${r.removedNote}` : "")
-      + " Pages already open keep the old list until they are reloaded.");
+    styleOriginsSay(origins.length ? "Saved." : "Saved: styles may use only this server's own resources.");
+    for (const words of [r.removedNote ? "A style that names a site you removed is no longer served." : "", "Pages already open keep the old list until they are reloaded."]) {
+      if (!words) continue;
+      const s = document.createElement("span");
+      s.textContent = words;
+      $("styleOriginsSays").append(" ", s);
+    }
   } catch (e) {
     styleOriginsSay(e.message, true);
     $("styleOrigins").focus();
+  }
+}
+
+/** Sites in stories and apps — ADR-384 §5.4: the style sources' card again, over its own list. */
+async function loadContentOrigins() {
+  contentOriginsSay("");
+  $("contentOrigins").disabled = true;
+  $("contentOriginsSave").disabled = true;
+  try {
+    drawContentOrigins(await api("/admin/settings/content-origins") || {});
+  } catch (e) {
+    contentOriginsSay(e.message, true);
+  }
+}
+
+function drawContentOrigins(r) {
+  const origins = r.origins || [];
+  $("contentOrigins").value = origins.join("\n");
+  $("contentOrigins").dataset.was = origins.join("\n");
+  $("contentOrigins").disabled = false;
+  $("contentOriginsSave").disabled = false;
+  drawGeneralBar();
+  originsSource("contentOriginsSource", origins, r, "None allowed: another site's page is shown as a link.");
+}
+
+function contentOriginsSay(text, refusal = false) {
+  const says = $("contentOriginsSays");
+  says.textContent = text;
+  says.classList.toggle("bad-inline", refusal);
+  if (refusal) $("contentOrigins").setAttribute("aria-invalid", "true");
+  else $("contentOrigins").removeAttribute("aria-invalid");
+}
+
+async function saveContentOrigins() {
+  const origins = $("contentOrigins").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  try {
+    drawContentOrigins(await api("/admin/settings/content-origins", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ origins }),
+    }) || {});
+    contentOriginsSay("Saved. Pages already open keep the old list until they are reloaded.");
+  } catch (e) {
+    contentOriginsSay(e.message, true);
+    $("contentOrigins").focus();
   }
 }
 
@@ -28975,12 +29170,14 @@ async function loadOperations() {
   const datastore = health.datastore;
 
   if ($("datastoreMetrics")) {
-    const readable = datastore && !datastore.error;
+    const readable = datastore && !datastore.error && !datastore.measuring;
     const owners = readable ? datastore.owners || [] : [];
     const shown = owners.slice(0, 5);
 
     $("datastoreMetrics").innerHTML = !datastore
       ? metric("Hosted data", "—", "not measured while the platform store is unreachable")
+      : datastore.measuring
+        ? metric("Hosted data", "—", "being measured; read again in a moment")
       : datastore.error
         ? metric("Hosted data", "unreadable", datastore.error)
         : metric("Hosted data", bytes(datastore.hostedBytes))
@@ -29256,6 +29453,9 @@ function openAddItem() {
   $("addItem").showModal();
 }
 
+/** Back to the first screen, for a screen another script draws. */
+function oistBack() { itemStep = "item"; drawAddItem(); }
+
 /** Draws whichever screen `itemStep` names, with the footer that screen needs. */
 function drawAddItem() {
   // <b>Wide only where a table needs it.</b> The reading screen lists five columns against
@@ -29272,6 +29472,11 @@ function drawAddItem() {
   else if (itemStep === "document") drawDocumentForm();
   else if (itemStep === "form") drawFormUpload();
   else if (itemStep === "toolbox") drawToolboxForm();
+  else if (itemStep === "photographs") {
+    const photographs = handedImages;
+    handedFile = handedImages = null;
+    window.oistNew(photographs);
+  }
   else drawRouteForm(itemStep);
 
   nameTheScreen();
@@ -29315,14 +29520,14 @@ function drawItemKinds() {
       ${icon("upload")}
       <p>Drag and drop files here</p>
       <!-- A framed button, not a ghost: borderless on the tinted drop zone it read as a caption (UX sweep 2026-10-19). -->
-      <button type="button" id="fromDevice" autofocus>${icon("device")} Your device</button>
+      <button type="button" id="fromDevice" autofocus>${icon("device")} <span>Your device</span></button>
       <span class="val">A zipped shapefile, a zipped File Geodatabase, a GeoPackage, KML or KMZ, a GeoJSON
         FeatureCollection, a CSV or Excel table with coordinates, or a GeoTIFF — or all the tiles of one image. A PDF,
         a Word or PowerPoint file, a picture, or a scene layer package (.slpk) or 3D Tiles archive (.3tz) is kept as
         a document.</span>
       <p class="bad-inline" id="dropSays" role="alert" hidden></p>
       <input type="file" id="deviceFile" hidden multiple
-             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
+             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.epk,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
     </div>
 
     <p class="orbar"><span>or start from a type</span></p>
@@ -29332,6 +29537,11 @@ function drawItemKinds() {
         <span class="glyph">${icon("imagery")}</span>
         <span><b>Imagery layer</b>
           <span>Publish an orthophoto, a satellite image or an elevation model from a GeoTIFF, JPEG 2000, NetCDF or HDF.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindPhotographs">
+        <span class="glyph">${icon("camera")}</span>
+        <span><b>Oriented imagery layer</b>
+          <span>Put photographs, 360 degree pictures or drone images on the map where they were taken, and measure in them.</span></span>
       </button>
       <button type="button" class="newtile" id="kindDocument">
         <span class="glyph">${icon("document")}</span>
@@ -29348,10 +29558,40 @@ function drawItemKinds() {
         <span><b>Experience</b>
           <span>A page of text, pictures, buttons, a map, tables and charts you build by placing widgets — an ArcGIS Experience Builder item.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindStory">
+        <span class="glyph">${icon("document")}</span>
+        <span><b>Story</b>
+          <span>Words, pictures, maps and charts told in order, a briefing of slides, or a collection of them — an ArcGIS StoryMaps item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindInstantApp">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Instant app</b>
+          <span>Your map or scene in a ready layout with the tools you choose, no building needed — an ArcGIS Instant Apps item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindSite">
+        <span class="glyph">${icon("document")}</span>
+        <span><b>Site</b>
+          <span>A web site of your maps, apps and data at an address of its own, with pages, a search and downloads — an ArcGIS Enterprise Sites item.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindNotebook">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Notebook</b>
+          <span>Python run on the server, cell by cell, over your layers and images, with words, charts and maps between — a Jupyter notebook.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindWorkflow">
+        <span class="glyph">${icon("workflow")}</span>
+        <span><b>Workflow</b>
+          <span>Jobs that go from step to step: who does what, what is asked and written down, and what the server does by itself in between.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindKnowledge">
+        <span class="glyph">${icon("knowledge")}</span>
+        <span><b>Knowledge graph</b>
+          <span>People, things, places and papers with what ties them: looked at as a chart, as tables and on a map, and asked questions.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindLocator">
         <span class="glyph">${icon("locator")}</span>
         <span><b>Locator</b>
-          <span>Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
+          <span>Find addresses in your own layers of address points or street lines — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
       </button>
       <button type="button" class="newtile" id="kindStream">
         <span class="glyph">${icon("featurelayer")}</span>
@@ -29367,6 +29607,11 @@ function drawItemKinds() {
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Python toolbox</b>
           <span>Publish tools written against grapy as a geoprocessing service your organization can run.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindRasterFunction">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Raster function</b>
+          <span>Register a Python function that image services apply to their images, as they do slope or NDVI.</span></span>
       </button>` : ""}
       <button type="button" class="newtile" id="kindMcpCatalog">
         <span class="glyph">${icon("analysis")}</span>
@@ -29417,6 +29662,10 @@ function drawItemKinds() {
     itemStep = "imagery";
     drawAddItem();
   });
+  $("kindPhotographs").addEventListener("click", () => {
+    itemStep = "photographs";
+    drawAddItem();
+  });
 }
 
 /**
@@ -29445,6 +29694,14 @@ function takeFile(files) {
       + "Drop GeoTIFFs together to make one imagery layer, or drop one other file on its own.");
     return;
   }
+  // ADR-374: several photographs are the pictures of one layer.
+  if (others.length > 1 && others.every(f => /\.jpe?g$/i.test(f.name || ""))) {
+    handedFile = null;
+    handedImages = others;
+    itemStep = "photographs";
+    drawAddItem();
+    return;
+  }
   if (others.length > 1) {
     refuse("A feature layer is made from one file at a time. Drop one of them.");
     return;
@@ -29463,7 +29720,7 @@ function takeFile(files) {
   // the layer's, because that is what it was before documents existed; Document's own picker takes those too.
   // ADR-269, ADR-278: a scene layer package or a 3D Tiles archive is a document too — it went to the layer import, which
   // refused it as a shapefile with a folder in it (UX review 2026-12-10).
-  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz)$/i.test(others[0].name || "")) {
+  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz|epk)$/i.test(others[0].name || "")) {
     handedFile = others[0];
     handedImages = null;
     itemStep = "document";
@@ -30022,6 +30279,7 @@ function showChosenTable() {
         ? `<code>${h(t.objectIdColumn)}</code>${wideObjectId(t) ? ` <span class="warn-inline">${WIDE_OBJECT_ID}</span>` : ""}`
         : `<span class="bad-inline">none — see below</span>`}</dd>
       <dt>Writable</dt><dd>${t.writable ? "yes" : "read only"}</dd>
+      ${t.geodatabase ? `<dt>Geodatabase</dt><dd>${h(t.geodatabase)}</dd>` : ""}
     </dl>`
     + (t.objectIdColumn
       ? `<p class="hint"><code>${h(t.objectIdColumn)}</code> is an integer column that identifies
@@ -30036,6 +30294,22 @@ function showChosenTable() {
   // rebuilt for every table.
   const use = $("rUseOid");
   if (use) use.onclick = () => { $("rIdentity").value = t.objectIdColumn; };
+}
+
+/** What a published layer was given by its geodatabase's own definitions, and what of them did not fit — ADR-389. */
+function carriedFromGeodatabase(carried) {
+  if (!carried) return [];
+
+  const given = [
+    carried.labels ? `Field labels: ${num(carried.labels)}` : "",
+    carried.domains.length ? `Fields with a domain: ${num(carried.domains.length)}` : "",
+    carried.subtypes ? `Subtype field: ${carried.subtypes}` : "",
+  ].filter(Boolean);
+
+  return [
+    ...given.map(line => `<span class="val">${h(line)}</span>`),
+    ...carried.notCarried.map(line => `<span class="val">${h(line)}</span>`),
+  ];
 }
 
 async function publishRegistered(event) {
@@ -30077,6 +30351,10 @@ async function publishRegistered(event) {
     // ADR-074: what happened to the elevation, in the report of the publish that
     // did it — the one moment the person deciding where this data lives is looking.
     created.elevation ? `<span class="val">${h(created.elevation)}</span>` : "",
+
+    // ADR-389: a geodatabase's class says how it is read, and what its labels, domains and subtypes gave the fields.
+    created.reads ? `<span class="val">${h(created.reads)}</span>` : "",
+    ...carriedFromGeodatabase(created.geodatabase),
   ]);
 
   await section("layers", loadLayers, "layers");
@@ -30910,7 +31188,7 @@ async function createImported(event) {
   const file = $("iFile").files[0];
   if (!file) return;
   // A scene layer package or a 3D Tiles archive is kept as a document, not read as a layer (UX review 2026-12-10).
-  if (/\.(slpk|3tz)$/i.test(file.name || "")) {
+  if (/\.(slpk|3tz|epk)$/i.test(file.name || "")) {
     handedFile = file;
     handedImages = null;
     itemStep = "document";
@@ -32744,6 +33022,7 @@ async function handleClick(event) {
     $("generalDirty").textContent = "Saving…";
     if (waiting.size) $("setSave").click();
     if (waiting.origins) $("styleOriginsSave").click();
+    if (waiting.content) $("contentOriginsSave").click();
     if (waiting.ground) $("groundSave").click();
     $("generalDirty").focus();
     return;
@@ -32754,6 +33033,7 @@ async function handleClick(event) {
     const waiting = generalWaiting();
     if (waiting.size) { $("setPageSize").value = $("setPageSize").dataset.was ?? ""; settingsSay(""); }
     if (waiting.origins) { $("styleOrigins").value = $("styleOrigins").dataset.was ?? ""; styleOriginsSay(""); }
+    if (waiting.content) { $("contentOrigins").value = $("contentOrigins").dataset.was ?? ""; contentOriginsSay(""); }
     if (waiting.ground) $("groundDiscard").click();
     drawGeneralBar();
     $("generalDirty").focus();
@@ -32843,6 +33123,11 @@ async function handleClick(event) {
     groundSay("Every service unticked. Save to draw OpenStreetMap's tiles under the data.");
     drawGroundLists();
     document.querySelector("#groundList input")?.focus();
+    return;
+  }
+
+  if (t.id === "contentOriginsSave") {
+    await saveContentOrigins();
     return;
   }
 
@@ -33834,6 +34119,11 @@ async function handleClick(event) {
     return;
   }
 
+  if (d.sourceUses) {
+    await showSourceUses(d.sourceUses, d.sourceName);
+    return;
+  }
+
   if (d.sourcePublisher) {
     askPublisherAddress(d.sourcePublisher, d.sourceName, d.sourceSummary, d.sourceAddress);
     return;
@@ -33922,6 +34212,11 @@ async function handleClick(event) {
   // <b>Any other click closes it.</b> A menu that outlives the thing it was opened over is a
   // menu that acts on something else.
   if (!$("pubmenu")?.hidden) pubMenuShut();
+
+  if (t.id === "sourceUsesClose") {
+    $("sourceUses").close();
+    return;
+  }
 
   if (t.id === "pubsymClose" || t.id === "pubsymDone" || t.id === "pubsymReset") {
     const dialog = $("pubsymbol");
@@ -35248,6 +35543,9 @@ async function start() {
     // What the address was opening, which is where signing in lands.
     drawSigninFor();
 
+    // Why they are signed out, where they were not the one who asked for it: a notice declined (ADR-382).
+    sayCarried(message => { $("signinError").textContent = message; $("signinError").hidden = false; });
+
     const cookieOnly = $("signinCookie");
     if (me.authenticated && !token) {
       cookieOnly.innerHTML = `The browser is already signed in as <b>${h(me.name)}</b>, through `
@@ -35303,6 +35601,8 @@ async function start() {
   // ADR-201: an administrator who signs in with a password alone is told so, on its own clock — the screens do not
   // wait for it.
   drawFactorNotice();
+  // ADR-382: the project's announcements, for whoever runs the server.
+  if (typeof anLoad === "function") anLoad(mayEnterSystem());
   drawLegend();
   drawBasemapControl();
   // ADR-346: the assistant's buttons appear only where the organization has one.
@@ -35332,10 +35632,11 @@ async function start() {
     clearHealthOnAvatar();
   }
 
-  await Promise.all([
-    healthIsMine ? section("health", refreshHealth) : Promise.resolve(),
-    may("admin:viewAllContent") ? section("layers", loadLayers) : Promise.resolve(),
-  ]);
+  // <b>Not waited for.</b> The health is a dot in the corner, and no page is held back for it: one slow measurement
+  // behind it left every screen blank for 13 seconds (2026-12-28).
+  if (healthIsMine) section("health", refreshHealth);
+
+  if (may("admin:viewAllContent")) await section("layers", loadLayers);
 
   // <b>The address is read after the listing, not before.</b> A link straight to
   // #/layer/tr_ilce/limits has to open that layer's page on load — that is what
@@ -35860,9 +36161,11 @@ function logEmpty() {
 async function openAnalyze() {
   const item = serviceItem;
   const hosted = serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group") && layerNamed(one.name || "").hosted);
-  if (!item || hosted.length === 0) return;
+  // ADR-376: an image service is analyzed too, by the tools that start from an image.
+  const image = serviceOpenKind === "ImageServer";
+  if (!item || (!image && hosted.length === 0)) return;
 
-  const path = `/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}/FeatureServer/${hosted[0].id}`;
+  const path = `/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}/${image ? "ImageServer" : `FeatureServer/${hosted[0].id}`}`;
   $("analyzeDialog").showModal();
   $("analyzeTitle").focus();
 
@@ -35871,14 +36174,17 @@ async function openAnalyze() {
     notify: toast,
     body: $("analyzeBody"),
     foot: $("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b> and writes a new hosted layer of yours, private until you share it.`,
+    lead: name => image ? `Runs on ${name}. What it makes is yours, private until you share it.`
+      : `Runs on ${name} and writes a new hosted layer of yours, private until you share it.`,
     close: () => $("analyzeDialog").close(),
     succeeded: async (run, value, open) => {
       if (!open) {
         toast(`${run.name} is ready, in Content.`, true);
         return {};
       }
-      return { html: `Done: <a href="#/item/${h(value.itemId)}" id="analyzeResult">open ${h(run.name)}</a>.`, focus: "analyzeResult" };
+      // ADR-376: a run may keep several things; each is a link, and those beside the first say what they are.
+      const beside = (value.all || []).slice(1).map(one => `, <a href="#/item/${h(one.itemId)}" data-analyze-result>${h(one.label || "another result")}</a>`).join("");
+      return { html: `Done: <a href="#/item/${h(value.itemId)}" id="analyzeResult">open ${h(run.name)}</a>${beside}.`, focus: "analyzeResult" };
     },
   });
 }
@@ -35886,7 +36192,7 @@ async function openAnalyze() {
 document.addEventListener("click", async event => {
   const t = event.target;
   if (t.id === "analyzeOpen") { t.closest("details")?.removeAttribute("open"); await openAnalyze(); return; }
-  if (t.closest?.("#analyzeClose") || t.closest?.("#analyzeResult")) $("analyzeDialog").close();
+  if (t.closest?.("#analyzeClose") || t.closest?.("#analyzeResult, [data-analyze-result]")) $("analyzeDialog").close();
 });
 
 // Closed while a job runs — by Close, the ✕ or Escape — the job goes on and the page says so; its end is a toast.
@@ -35904,7 +36210,9 @@ $("analyzeDialog")?.addEventListener("close", () => {
 const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Microsoft Powerpoint", "CSV", "Image",
   // ADR-263, ADR-264: an export's file, and an app kept for the client that reads it.
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
-  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Document Link",
+  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Workflow", "Knowledge Graph", "Document Link",
+  // ADR-386: a site and its pages, of ArcGIS Enterprise and of ArcGIS Hub.
+  "Site Application", "Site Page", "Hub Site Application", "Hub Page",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
   "Web Scene", "Scene Service",
   // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
@@ -35945,6 +36253,8 @@ const DOC_KINDS = {
   streamservice: "Stream service",
   networkservice: "Network analysis service",
   mcpcatalog: "MCP catalog",
+  notebook: "Notebook", workflow: "Workflow", knowledge: "Knowledge graph",
+  site: "Site", hubsite: "Site", sitepage: "Site page", hubpage: "Site page",
 };
 
 /** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
@@ -35958,9 +36268,23 @@ const definitionDoc = d => DEFINITION_DOC_KINDS.has(d.kind);
  * How the share dialog, the delete confirmation and their sentences speak of a document: a definition is a service
  * people use, named by its own type; any other document is a file people download (design review 2026-12-08).
  */
-const docWords = d => definitionDoc(d)
-  ? { thing: String(DOC_KINDS[d.kind] || "service").toLowerCase(), verb: "use", type: DOC_KINDS[d.kind] || d.type || "Service" }
-  : { thing: "document", verb: "download", type: "Document" };
+const docWords = d => {
+  // Whole sentences, one for each case: a verb or a noun put into one stays in English in every other language.
+  const service = definitionDoc(d);
+  return {
+    type: service ? DOC_KINDS[d.kind] || d.type || "Service" : "Document",
+    who: service ? "Who can use this item" : "Who can download this document",
+    only: service ? "Only you can use it now." : "Only you can download it now.",
+    remove: { locator: "Delete this locator", streamservice: "Delete this stream service", networkservice: "Delete this network analysis service",
+      mcpcatalog: "Delete this MCP catalog" }[d.kind] || (service ? "Delete this service" : "Delete this document"),
+    waits: service
+      ? `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then nobody it was shared with can use it.`
+      : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then nobody it was shared with can download it.`,
+    waiting: service
+      ? `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared with can use it.`
+      : `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared with can download it.`,
+  };
+};
 
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
 const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
@@ -36003,6 +36327,9 @@ const DOC_ART = (() => {
   const line = (x, y, w, cls = "a3") => `<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" class="${cls}"/>`;
   const browser = inner => `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/><rect x="6" y="6" width="108" height="10" rx="4" class="a2"/>`
     + `<circle cx="12" cy="11" r="1.6" class="a4"/><circle cx="17" cy="11" r="1.6" class="a4"/><circle cx="22" cy="11" r="1.6" class="a4"/>${inner}`;
+  // A site: its bar, a banner with a search, and four of its items under it (ADR-386).
+  const siteArt = browser(`<rect x="12" y="20" width="96" height="24" rx="2" class="a3"/>` + line(40, 25, 40, "a4") + `<rect x="34" y="33" width="52" height="7" rx="2" class="a1"/>`
+    + [12, 37, 62, 87].map(x => `<rect x="${x}" y="49" width="21" height="14" rx="2" class="a2"/>` + line(x, 66, 15, "a4")).join(""));
   const blocks = `<path d="M10 66 L60 52 L110 66 L60 78 Z" class="a2"/>`
     + `<path d="M30 60 L30 34 L42 30 L54 34 L54 64 L42 68 Z" class="a3"/><path d="M42 30 L54 34 L54 64 L42 68 Z" class="a4"/>`
     + `<path d="M60 58 L60 20 L72 16 L84 20 L84 62 L72 66 Z" class="a3"/><path d="M72 16 L84 20 L84 62 L72 66 Z" class="a4"/>`
@@ -36020,6 +36347,13 @@ const DOC_ART = (() => {
       + `<rect x="32" y="60" width="22" height="9" rx="3" class="a4"/>`,
     storymap: `<rect x="6" y="6" width="108" height="40" rx="4" class="a3"/><path d="M6 40 L36 22 L58 36 L80 18 L114 40 L114 42 a4 4 0 0 1 -4 4 H10 a4 4 0 0 1 -4 -4 Z" class="a4"/>`
       + line(30, 54, 60, "a4") + line(20, 62, 80) + line(26, 69, 68),
+    notebook: panel(20, 5, 80, 70) + `<path d="M30 5 V75" class="s2"/>` + [16, 32, 48, 64].map(y => `<path d="M15 ${y} H25" class="s4"/>`).join("")
+      + line(36, 13, 30, "a4") + line(36, 20, 52) + `<rect x="36" y="28" width="56" height="16" rx="2" class="a2"/>` + line(40, 34, 26, "a4")
+      + [36, 46, 56, 66, 76].map((x, i) => `<rect x="${x}" y="${70 - [9, 16, 12, 20, 14][i]}" width="7" height="${[9, 16, 12, 20, 14][i]}" class="a4"/>`).join(""),
+    workflow: `<path d="M60 20 V31 M60 31 H30 V36 M60 31 H90 V36 M30 50 V57 H60 V60 M90 50 V57 H60" class="s4"/><rect x="42" y="6" width="36" height="14" rx="3" class="a4"/>`
+      + `<rect x="12" y="36" width="36" height="14" rx="3" class="a3"/><rect x="72" y="36" width="36" height="14" rx="3" class="a3"/><rect x="42" y="60" width="36" height="14" rx="7" class="a4"/>`,
+    knowledge: `<path d="M34 24 L84 18 M34 24 L58 58 M84 18 L58 58 M84 18 L100 50 M58 58 L22 62" class="s4"/>` + [[34, 24, 9], [84, 18, 7], [58, 58, 10], [100, 50, 6], [22, 62, 6]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" class="${i % 2 ? "a3" : "a4"}"/>`).join(""),
+    site: siteArt, hubsite: siteArt, sitepage: siteArt, hubpage: siteArt,
     webexperience: browser(`<rect x="12" y="21" width="28" height="48" rx="2" class="a2"/>` + line(16, 26, 18, "a4") + line(16, 33, 14) + line(16, 39, 16)
       + `<rect x="44" y="21" width="64" height="48" rx="2" class="a3"/><path d="M44 52 L62 40 L76 50 L92 36 L108 46 L108 69 L44 69 Z" class="a4"/>`),
     webscene: blocks, slpk: blocks, "3tz": blocks, meshlayer: blocks,
@@ -36058,7 +36392,7 @@ function docRow(i) {
   const facts = [
     pill(i.sharing),
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
-    folderNote(i).replace(/^ · /, ""),
+    folderNote(i),
     // ADR-264: a link says where it points; an app or a file says its size.
     d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : d.kind === "locator" || docIsNet(d) ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
     `<span title="Modified">${day(i.updated)}</span>`,
@@ -36076,7 +36410,7 @@ function docRow(i) {
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
       ${i.description ? `<p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>` : ""}
-      <div class="svcmeta">${facts}</div>
+      <div class="svcmeta">${facts}${typeof clbMark === "function" ? clbMark(itemIdOf(i)) : ""}</div>
     </td>
     <td class="acts"><details class="menu">
       <summary title="More" aria-label="More actions for ${h(i.name)}">⋯</summary>
@@ -36130,16 +36464,19 @@ async function showDocumentItem(id) {
   await folderOfItem(doc);
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
-  $("docCrumb").innerHTML = (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
+  $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b>${h(doc.title)}</b>`
+    : doc.kind === "workflow" ? `<a href="#/workflows">Workflows</a> › <b>${h(doc.title)}</b>`
+    : doc.kind === "knowledge" ? `<a href="#/knowledge">Knowledge graphs</a> › <b>${h(doc.title)}</b>` : doc.variant
+    ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b>${h(doc.title)}</b>`
+    : (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
-  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience") {
+  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant) {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
-    .filter(Boolean).join(" · ");
+  $("docSub").innerHTML = subtitleOf([kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `Owner: ${doc.owner}` : ""]);
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
   // A picture its owner gave it comes first (D-321, as Portal's *Edit thumbnail*); its address carries the item's time, so a
@@ -36176,14 +36513,24 @@ async function showDocumentItem(id) {
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "webexperience" && doc.manages ? `<a class="btn primary" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
     ${doc.kind === "webexperience" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
+    ${doc.kind === "storymap" && doc.manages ? `<a class="btn primary" id="docEditStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit story</a>` : ""}
+    ${doc.kind === "storymap" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenStory" data-keep href="/studio/story.html?id=${encodeURIComponent(doc.id)}">Open story</a>` : ""}
+    ${/^site/.test(doc.variant || "") && doc.manages ? `<a class="btn primary" id="docEditSite" data-keep href="/studio/site.html?id=${encodeURIComponent(doc.id)}#mode=edit">${doc.variant === "site" ? "Edit site" : "Edit page"}</a>` : ""}
+    ${/^site/.test(doc.variant || "") ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenSite" data-keep href="/studio/site.html?id=${encodeURIComponent(doc.id)}">${doc.variant === "site" ? "Open site" : "Open page"}</a>` : ""}
+    ${doc.variant === "instantapp" ? `<a class="btn primary" id="docOpenInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}">Open app</a>` : ""}
+    ${doc.variant === "instantapp" && doc.manages ? `<a class="btn" id="docEditInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}#mode=edit">Configure app</a>` : ""}
+    ${doc.kind === "notebook" ? `<a class="btn primary" id="docOpenNotebook" data-keep href="/studio/notebook.html?id=${encodeURIComponent(doc.id)}">Open notebook</a>` : ""}
+    ${doc.kind === "workflow" ? `<a class="btn primary" id="docOpenWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}">Open workflow</a>` : ""}
+    ${doc.kind === "workflow" && doc.manages ? `<a class="btn" id="docEditWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}#design">Edit design</a>` : ""}
+    ${doc.kind === "knowledge" ? `<a class="btn primary" id="docOpenKnowledge" data-keep href="/studio/knowledge.html?id=${encodeURIComponent(doc.id)}">Open knowledge graph</a>` : ""}
     ${doc.kind === "form" && (formsOpenToMe() || doc.sharing === "public") ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && !doc.variant && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36386,12 +36733,13 @@ function drawDocSide() {
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
         : pill(doc.sharing)}${(doc.groups || []).length ? ` <span class="hint">${h(doc.groups.join(", "))}</span>` : ""}</dd>
+      ${typeof clbFacts === "function" ? clbFacts(bareId(doc.id)) : ""}
       ${folder ? `<dt>Folder</dt><dd>${h(folder)}</dd>` : ""}
       <dt>Created</dt><dd>${h(day(doc.created))}</dd>
       <dt>Updated</dt><dd>${h(day(doc.modified))}</dd>
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
-      are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+      are kept as an XLSForm; publishing makes the layer its answers are stored in, unless it names one that already exists.</p>`
     : docIsNet(doc) ? `<p class="hint">Routes, service areas and closest facilities over a line layer. ArcGIS clients that may
       read this item solve on it at its service URL; share it to let others use it.</p>`
     : doc.kind === "streamservice" ? `<p class="hint">A stream service: positions sent to it over HTTP are shown live on every
@@ -36402,6 +36750,20 @@ function drawDocSide() {
       ? "An ArcGIS Dashboards dashboard. Studio draws it from its own JSON (ADR-320), and ArcGIS Dashboards can open the same item."
       : doc.kind === "webexperience"
       ? "An ArcGIS Experience Builder experience. Studio draws and builds it from its own JSON (ADR-361), and ArcGIS Experience Builder can open the same item."
+      : doc.kind === "notebook"
+      ? "A Jupyter notebook. Python runs it on the server as whoever opens it; what its cells answered is kept in it."
+      : doc.kind === "knowledge"
+      ? "Entities of the types its owner made, and the relationships between them. Whoever may open the item sees all of them; whoever may edit it changes them."
+      : doc.kind === "workflow"
+      ? "The steps a job goes through, who does each and what is written down on the way. Open it to create jobs and to do what waits on you."
+      : doc.kind === "storymap"
+      ? "An ArcGIS StoryMaps story. Studio draws and writes it from its own JSON, and ArcGIS StoryMaps can open the same item."
+      : doc.variant === "site"
+      ? "A web site of pages, maps and the items of its groups. Studio draws and builds it from its own JSON, and ArcGIS Enterprise Sites and ArcGIS Hub keep the same kind of item."
+      : doc.variant === "sitepage"
+      ? "A page of a site. It has the header, the colours and the footer of the site it is in."
+      : doc.variant === "instantapp"
+      ? "An ArcGIS Instant Apps app. Studio draws and configures it from its own JSON, and ArcGIS Instant Apps can open the same item."
       : doc.link
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
@@ -36451,6 +36813,10 @@ function drawDocAbout(editing = false) {
       : doc.kind === "webscene" ? "No summary yet. A line on what this scene shows and who uses it makes it easier to find."
       : doc.kind === "form" ? "No summary yet. A line on what this form asks and who fills it in makes it easier to find."
       : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
+      : doc.kind === "notebook" ? "No summary yet. A line on what this notebook works out makes it easier to find."
+      : doc.kind === "knowledge" ? "No summary yet. A line on what this graph ties together makes it easier to find."
+      : doc.kind === "workflow" ? "No summary yet. A line on which jobs go through this workflow makes it easier to find."
+      : doc.variant === "site" ? "No summary yet. A line on what this site offers and to whom makes it easier to find."
       : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
       : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
       : doc.kind === "streamservice" ? "No summary yet. A line on what this stream carries and who sends it makes it easier to find."
@@ -36465,6 +36831,9 @@ function drawDocAbout(editing = false) {
         : doc.kind === "locator" ? "Which addresses it finds, where its layer comes from and how current it is."
         : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
+        : doc.kind === "notebook" ? "What the notebook works out, from which layers, and when it is run."
+        : doc.kind === "knowledge" ? "What its entities are, where they come from and how current they are."
+        : doc.kind === "workflow" ? "Which jobs go through it, who does them and who decides."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}
@@ -36479,10 +36848,9 @@ function drawDocSettings() {
       Protect from deletion</label>
     <p class="hint" id="docDeleteNote">${doc.deleteProtected
       ? "It is protected, so it cannot be deleted. Untick Protect from deletion first."
-      : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then
-        nobody it was shared with can ${docWords(doc).verb} it.`}</p>
+      : docWords(doc).waits}</p>
     <button type="button" class="danger" id="docDelete" aria-describedby="docDeleteNote"${doc.deleteProtected
-      ? " disabled" : ""}>Delete this ${docWords(doc).thing}</button>` : "";
+      ? " disabled" : ""}>${docWords(doc).remove}</button>` : "";
 }
 
 /** Every tab an item page may have, for reading one from the address. */
@@ -36586,6 +36954,8 @@ function docRefusedBeforeSending(file) {
       ? `${file.name} is ${fileSize(file.size)}, and this server takes a scene layer package or a 3D Tiles archive up to ${docLimitSaid(packageLimit)}.`
       : null;
   }
+  // ADR-383: a group's export package too.
+  if (extension === ".epk" && file.size <= packageLimit) return null;
   if (file.size > docRules.maximumBytes) {
     return `${file.name} is ${fileSize(file.size)}, and this server takes documents up to ${docLimitSaid(docRules.maximumBytes)}.`;
   }
@@ -36726,7 +37096,7 @@ document.addEventListener("click", async event => {
     const doc = docOpen;
     // ADR-287 §5.11 (l): a form is shared through its own route, which opens a submit-only view of its layers.
     if (doc.kind === "form") { drawFormShare(doc); return; }
-    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can ${docWords(doc).verb} this ${docWords(doc).thing}</legend>
+    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>${docWords(doc).who}</legend>
       ${MAP_SCOPES.filter(([value]) => value !== "allorganizations" || allOrganizationsOffer(doc.sharing))
         .map(([value, label, said]) => {
           const off = value === "allorganizations" && allOrganizationsOffer(doc.sharing).state === "off";
@@ -36784,7 +37154,7 @@ document.addEventListener("click", async event => {
       await saveDocItem({ sharing });
       $("docShare").close();
       await showDocumentItem(docOpen.id);
-      $("docSays").textContent = sharing === "private" ? `Only you can ${docWords(docOpen).verb} it now.`
+      $("docSays").textContent = sharing === "private" ? docWords(docOpen).only
         : `Shared: ${MAP_SCOPES.find(([v]) => v === sharing)?.[1] || sharing}.`;
       $("docShareOpen")?.focus();
     } catch (e) {
@@ -36811,11 +37181,10 @@ document.addEventListener("click", async event => {
   if (t.id === "docDelete") {
     if (!await askServerConfirm({
       title: `Delete ${docOpen.title}?`,
-      body: `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared `
-        + `with can ${docWords(docOpen).verb} it.`
+      body: docWords(docOpen).waiting
         // ADR-322: the portal's routing service, when this is the one chosen — network-studio.js knows.
         + (typeof netDeleteWarning === "function" ? netDeleteWarning(docOpen) : ""),
-      action: `Delete this ${docWords(docOpen).thing}`,
+      action: docWords(docOpen).remove,
     })) return;
     try {
       const gone = docOpen.title;
@@ -37322,6 +37691,13 @@ async function formReaderMayExport(service) {
 /** Set by the designer's Publish: the form's page opens what publishing does as soon as it is drawn. */
 let formPublishOnOpen = false;
 
+/** Whether the form's settings sheet names a layer of this server to write to (`submission_url`, ADR-287 §5.17). */
+function formNamesALayer(model) {
+  const sheet = (model?.sheets || []).find(s => String(s.name).toLowerCase() === "settings");
+  const at = (sheet?.columns || []).findIndex(c => String(c).trim().toLowerCase() === "submission_url");
+  return at >= 0 && !!String(sheet.rows?.[0]?.[at] ?? "").trim();
+}
+
 /** The Form panel: questions, sharing, published or not and to what, the check's notes, and Publish. */
 function drawFormState() {
   const f = formHere;
@@ -37355,8 +37731,10 @@ function drawFormState() {
     ${notices.length ? formIssuesTable(notices, `Notes from the check (${notices.length})`, "Note", "formNotices") : ""}
     ${!pub && !refusals.length ? `<p class="formact"><button type="button" class="primary" id="formPublishOpen"
         aria-describedby="formPublishWhy">Publish…</button></p>
-      <p class="hint" id="formPublishWhy">Publishing makes a hosted feature layer from the questions — a field for each,
-        a choice list for each list, a related table for each repeat. You see what it will make before anything is made.</p>` : ""}
+      ${formNamesALayer(f.read.model) ? `<p class="hint" id="formPublishWhy">This form writes to a layer that already exists. You see which one, and
+        the field each answer goes into, before it is published.</p>`
+      : `<p class="hint" id="formPublishWhy">Publishing makes a hosted feature layer from the questions — a field for each,
+        a choice list for each list, a related table for each repeat. You see what it will make before anything is made.</p>`}` : ""}
     ${pub && f.read.changedSincePublished && !refusals.length ? `<p class="formact"><button type="button" class="primary" id="formPublishOpen"
         aria-describedby="formPublishWhy">Publish again…</button></p>
       <p class="hint" id="formPublishWhy">The form was changed in the designer after it was published. People filling it in
@@ -37371,7 +37749,10 @@ function drawFormState() {
   drawFormCollab(had);
   if (formPublishOnOpen && $("formPublishOpen")) {
     formPublishOnOpen = false;
-    formShowPlan($("formPublishOpen"));
+    // Arrived from the designer's Publish: the plan sits below the fold and the page lands at its top, so the plan was
+    // opened and focused but not seen (2026-12-26, measured: its heading 1,075 px down a 900 px window, scrollY 0).
+    // Brought into view once the draw has settled.
+    formShowPlan($("formPublishOpen")).then(() => setTimeout(() => $("formPlanHead")?.scrollIntoView({ block: "start" }), 0));
   }
 }
 
@@ -37394,18 +37775,22 @@ async function formShowPlan(button) {
   if (formHere !== f) return;
   $("docSays").textContent = "";
 
-  if (!check?.accepted || !check.plan) {
+  // A form that names a layer makes none: what is shown is that layer, and what stops the form writing to it.
+  const target = check?.writesTo || null;
+  f.existing = !!target;
+  const stops = [...(check?.refusals || []), ...(target?.refusals || [])];
+  if (!check?.accepted || !check.plan || stops.length) {
     plan.innerHTML = `<h5 id="formPlanHead" tabindex="-1">It cannot be published as it is</h5>
-      ${formIssuesTable(check?.refusals || [], "What to change, by row", "What to change")}
+      ${formIssuesTable(stops, "What to change, by row", "What to change")}
       <p class="row"><button type="button" class="ghost" id="formPublishCancel">Close</button></p>`;
     plan.hidden = false;
     $("formPlanHead").focus();
     return;
   }
 
-  const p = check.plan;
+  const p = target || check.plan;
   if (f.read.publication) {
-    formShowChanges(p, f.read.publication);
+    formShowChanges(p, f.read.publication, !!target);
     return;
   }
   const lists = new Map((p.domains || []).map(d => [d.name, d]));
@@ -37413,19 +37798,20 @@ async function formShowPlan(button) {
     <h6>${h(l.name)} <span class="hint">— ${h(formGeometryWord(l.geometryType))}${l.parentRepeat !== null && l.parentRepeat !== undefined
       ? `, related to ${l.parentRepeat ? `the repeat <code>${h(l.parentRepeat)}</code>` : "the top layer"} by <code>parentglobalid</code>` : ""}</span></h6>
     <div class="widetable" tabindex="0" role="region" aria-label="Fields of ${h(l.name)}"><table class="formplan">
-      <thead><tr><th scope="col">Question</th><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Choice list</th></tr></thead>
+      <thead><tr><th scope="col">Question</th><th scope="col">Field</th><th scope="col">Type</th>${target ? "" : `<th scope="col">Choice list</th>`}</tr></thead>
       <tbody>${(l.fields || []).length ? l.fields.map(fd => `<tr><td>${h(fd.alias || fd.question)}${fd.alias && fd.alias.toLowerCase() !== String(fd.question).toLowerCase() ? `<div class="rowmeta"><code>${h(fd.question)}</code></div>` : ""}</td>
         <td><code>${h(fd.column)}</code></td><td>${h(fd.type)}${fd.length ? ` <span class="hint">${num(fd.length)}</span>` : ""}</td>
-        <td>${fd.domain ? `${h(fd.domain)} <span class="hint">${num(lists.get(fd.domain)?.codes || 0)} choices</span>` : "—"}</td></tr>`).join("")
-        : `<tr><td colspan="4" class="empty">No fields of its own.</td></tr>`}</tbody>
+        ${target ? "" : `<td>${fd.domain ? `${h(fd.domain)} <span class="hint">${num(lists.get(fd.domain)?.codes || 0)} choices</span>` : "—"}</td>`}</tr>`).join("")
+        : `<tr><td colspan="${target ? 3 : 4}" class="empty">No fields of its own.</td></tr>`}</tbody>
     </table></div>
     ${(l.attachments || []).length ? `<p class="hint">Kept as attachments: ${l.attachments.map(a => `<code>${h(a)}</code>`).join(", ")}.</p>` : ""}`;
 
   plan.innerHTML = `
-    <h5 id="formPlanHead" tabindex="-1">What publishing makes</h5>
-    <p>A hosted feature service, <b>${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
+    <h5 id="formPlanHead" tabindex="-1">${target ? "Where the answers go" : "What publishing makes"}</h5>
+    ${target ? `<p>Publishing makes no new layer and adds no fields. The answers are written to this layer, which already exists:
+      <b>${h(p.service)}</b></p>` : `<p>A hosted feature service, <b>${h(p.service)}</b>, stored in WGS 84, with ${num(p.layers.length)}
       ${p.layers.length === 1 ? "layer" : "layers and tables"}${(p.domains || []).length
-      ? ` and ${num(p.domains.length)} ${p.domains.length === 1 ? "choice list" : "choice lists"}` : ""}.</p>
+      ? ` and ${num(p.domains.length)} ${p.domains.length === 1 ? "choice list" : "choice lists"}` : ""}.</p>`}
     ${p.layers.map(layerHtml).join("")}
     ${(p.domains || []).length ? `<h6>Choice lists</h6><ul class="formlists">${p.domains.map(d =>
       `<li><code>${h(d.name)}</code> <span class="hint">from the list <code>${h(d.list)}</code>, ${num(d.codes)} choices</span></li>`).join("")}</ul>` : ""}
@@ -37437,9 +37823,10 @@ async function formShowPlan(button) {
 
 /**
  * Publish again: what changes in the layers, worked out from the plan against what was published — the new fields, and
- * the questions taken out whose fields and answers stay (ADR-287 §5.13). The server refuses what cannot change.
+ * the questions taken out whose fields and answers stay (ADR-287 §5.13). The server refuses what cannot change. A form
+ * that writes to a layer that already existed (`existing`) adds no field to it: its new questions fill fields it has.
  */
-function formShowChanges(p, pub) {
+function formShowChanges(p, pub, existing) {
   const plan = $("formPlan");
   const added = [];
   const kept = [];
@@ -37452,7 +37839,9 @@ function formShowChanges(p, pub) {
   }
   plan.innerHTML = `
     <h5 id="formPlanHead" tabindex="-1">What publishing again changes</h5>
-    ${added.length ? `<p>New fields in <b>${h(p.service)}</b>, empty in the records already sent:</p>
+    ${added.length ? `${existing
+        ? `<p>The form starts filling in these fields, which the layer already has:</p>`
+        : `<p>New fields in <b>${h(p.service)}</b>, empty in the records already sent:</p>`}
       <ul class="formlists">${added.map(a => `<li>${h(a.fd.alias || a.fd.question)} — <code>${h(a.fd.column)}</code>,
         ${h(a.fd.type)} <span class="hint">in ${h(a.layer)}</span></li>`).join("")}</ul>`
       : `<p>No new fields: the questions change, the layers do not.</p>`}
@@ -37471,7 +37860,7 @@ async function formPublishNow(button) {
   const f = formHere;
   button.disabled = true;
   $("formPublishCancel")?.setAttribute("disabled", "");
-  $("docSays").textContent = "Publishing — making the layers, their fields and choice lists…";
+  $("docSays").textContent = f.existing ? "Publishing…" : "Publishing — making the layers, their fields and choice lists…";
   let pub;
   try {
     pub = await api(`/admin/forms/${encodeURIComponent(f.id)}/publish`, {
@@ -37498,6 +37887,7 @@ async function formPublishNow(button) {
   await showDocumentItem(f.id);
   $("docSays").textContent = (f.read.publication
     ? `Published again: ${num(pub?.fieldsAdded || 0)} new ${pub?.fieldsAdded === 1 ? "field" : "fields"} in ${pub?.service || "its service"}. People filling it in now get this version.`
+    : f.existing ? `Published. The answers are written to ${pub?.service || ""}.${after}`
     : `Published as ${pub?.service || "a hosted feature service"}, with ${num((pub?.layers || []).length)}
     ${(pub?.layers || []).length === 1 ? "layer" : "layers and tables"}.${after}`).replace(/\s+/g, " ");
   // The page is redrawn under the reader; the Form panel's heading, which now says Published, is where they continue.
@@ -39728,7 +40118,7 @@ async function drawFormInbox(f, had) {
       after: $("formInboxFilterHint"),
       // A filter without ${username} gives everyone the same records: said, since that is a different Inbox (ux review 2026-12-12).
       check: (before, after) => /\$\{username\}/.test(before) && !/\$\{username\}/.test(after)
-        ? "This filter no longer uses ${username}, so everyone with the Inbox gets the same records." : null,
+        ? asstHelpT("This filter no longer uses {0}, so everyone with the Inbox gets the same records.", "${username}") : null,
       context: () => ({
         layers: (f.read.publication?.layers || []).slice(0, 10).map(l => ({ name: l.name || l.table || null, fields: Object.keys(l.columns || {}).slice(0, 120) })),
         note: "This is a Survey123 Inbox filter. ${username} stands for the signed-in person and may be used as a value, "
@@ -40456,13 +40846,15 @@ async function drawViewLinks(item) {
     if (of && said.source) {
       const one = (said.layers || []).length === 1;
       const filters = (said.layers || []).map(l => `<li>${one ? "Filter:" : `${h(l.name)}:`}
-          ${l.definition ? `<code>${h(l.definition)}</code>` : "Every row (no filter)"}
+          ${l.definition ? `<code>${h(l.definition)}</code>` : `<span>${"Every row (no filter)"}</span>`}
           ${item.manages !== false ? `<button type="button" class="linkbtn" data-view-filter="${l.id}"
             data-view-filter-name="${h(l.name)}" data-view-filter-text="${h(l.definition || "")}">Change filter…</button>`
             : ""}</li>`).join("");
       of.className = "";
       of.innerHTML = `<a href="${servicePage(said.source.name, said.source.folder)}">${h(said.source.name)}</a>
-        <ul class="plain">${filters}</ul>`;
+        <ul class="plain">${joinSaid(said.join)}${filters}</ul>`;
+      // Said in an element that was there before it, or a screen reader may not say it.
+      $("serviceSays").textContent = said.join && joinUnmatched && joinUnmatched === item.name ? "No feature has a match." : "";
     }
 
     const views = $("svcViews");
@@ -40470,7 +40862,7 @@ async function drawViewLinks(item) {
       views.className = "";
       views.innerHTML = (said.views || []).length
         ? (said.views || []).map(v => `<a href="${servicePage(v.name, v.folder)}">${h(v.name)}</a>
-            ${pill(v.sharing)}`).join("<br>")
+            ${pill(v.sharing)}${v.joins ? ` <span class="hint">Join view</span>` : ""}`).join("<br>")
         : `<span class="val">none</span>`;
     }
     return said;
@@ -40684,15 +41076,135 @@ function openCreateView() {
   $("createViewFoot").innerHTML = `<p class="hint fill" id="createViewSays" role="status" aria-live="polite"></p>
     <button type="button" class="ghost" id="createViewCancel">Cancel</button>
     <button type="button" class="primary" id="createViewGo">Create view</button>`;
-  $("createView").showModal();
+  showCreateView();
   $("cvName").focus();
   $("cvName").select();
   hosted.forEach(one => offerFields(one.id, `[data-cv-filter="${one.id}"]`, `[data-cv-fields="${one.id}"]`));
 }
 
-/** The filter's rule of thumb, said the same way in both dialogs. */
-const VIEW_FILTER_HINT = `Only matching rows are in the view. Example: <code>status = 'open'</code>. Put text in single
-  quotes. Choose a field below to put its name in.`;
+/** The filter's rule of thumb, said the same way in every dialog. One text to an element, so each is translated whole. */
+const VIEW_FILTER_HINT = `<span>${"Only matching rows are in the view."}</span> <span>${"Example:"}</span>
+  <code translate="no">status = 'open'</code> <span>${"Put text in single quotes."}</span>
+  <span>${"Choose a field name to put it in the filter."}</span>`;
+
+/** What the server says of a name or a filter it will not take, and which box each is about. */
+const VIEW_REFUSALS = [
+  ["name", "A service or layer named '{0}' already exists."],
+  ["name", "Choose another name."],
+  ["filter", "The filter could not be read."],
+  ["filter", "The filter for layer {0} could not be read."],
+  ["filter", "'{0}' is not a field of this layer."],
+  ["filter", "The where clause may only mention fields the layer document lists."],
+  ["filter", "'{0}' is not a function this server evaluates in a where clause."],
+  ["filter", "Expected {0} at position {1}, and found \"{2}\"."],
+  ["filter", "A string literal is not closed."],
+  ["filter", "A quoted column name is not closed."],
+  ["filter", "'like' compares text, so its right-hand side must be a quoted string."],
+  ["filter", "'{0}' does not hold a date, so it cannot be compared with a date."],
+  ["filter", "end of the clause"],
+  ["filter", "the end of the clause"],
+  ["filter", "a value"],
+  ["filter", "a column name"],
+  ["filter", "a comparison operator"],
+  ["filter", "a closing bracket"],
+  ["filter", "an opening bracket after 'in'"],
+  ["filter", "a comma or a closing bracket in an 'in' list"],
+  ["filter", "the word 'null' after 'is'"],
+  ["filter", "the word 'and' of a 'between'"],
+  ["filter", "one of 'in', 'like' and 'between' after 'not'"],
+  ["filter", "It evaluates ArcGIS's standardized query functions — CAST, EXTRACT, CHAR_LENGTH, CONCAT, POSITION, SUBSTRING, TRIM, UPPER, LOWER, ABS, CEILING, FLOOR, ROUND, TRUNCATE, MOD, POWER, LOG, LOG10, SIN, COS, TAN, NULLIF, COALESCE — with + - * /, and CURRENT_DATE, CURRENT_TIMESTAMP, INTERVAL, DATE '…' and TIMESTAMP '…' for dates."],
+  ["filter", "Anything else is refused rather than passed to the database."],
+  ["filter", "'{0}' holds a date and '{1}' is not one."],
+  ["filter", "'{0}' is compared with a date and is not one."],
+  ["filter", "Write it as '2026-08-02' or '2026-08-02T14:30:00Z'."],
+  ["filter", "'{0}' is tested against '{1}' and neither names a field of this layer, so the answer is the same for every row."],
+  ["filter", "The grammar has no rule for that: it is the shape an injection probe takes."],
+  ["filter", "Write 1=1 alone for every row."],
+  ["filter", "Arithmetic is for numbers, and one side is text."],
+  ["filter", "Arithmetic is for numbers, and one side is a date."],
+  ["filter", "A date is offset with CURRENT_DATE - 30 or INTERVAL '30' DAY."],
+  ["filter", "This compares a number with text, and those cannot be compared."],
+  ["filter", "This compares text with a number, and those cannot be compared."],
+  ["filter", "The filter compares a field with a value of another type."],
+  ["filter", "Check the value, and use quotes only for text."],
+];
+
+/** What the server's parser wanted, in words that a sentence of another language can hold. */
+const VIEW_WANTED = [
+  [/^'\)'$/, "a closing bracket"],
+  [/^'\(' after 'in'$/, "an opening bracket after 'in'"],
+  [/^',' or '\)' in an 'in' list$/, "a comma or a closing bracket in an 'in' list"],
+  [/^'null' after 'is'$/, "the word 'null' after 'is'"],
+  [/^'and' in a 'between'$/, "the word 'and' of a 'between'"],
+  [/^'in'.* after 'not'$/, "one of 'in', 'like' and 'between' after 'not'"],
+];
+
+/** A refusal in the words the dialog says it in: the database's own text about a value's type is not one of them. */
+function viewRefusalWords(message) {
+  const said = String(message || "");
+  if (/^The database could not evaluate this request:/.test(said))
+    return ["The filter compares a field with a value of another type.", "Check the value, and use quotes only for text."].join(" ");
+  return said.replace(/(?<=Expected ).+?(?= at position \d+, and found)/, wanted => VIEW_WANTED.find(([written]) => written.test(wanted))?.[1] || wanted);
+}
+
+const viewPattern = (text, whole) => new RegExp((whole ? "^" : "")
+  + text.split(/\{\d+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + (whole ? "$" : ""));
+
+/** Whether a sentence of a refusal is one the dialogs know whole; any other stays as the server wrote it. */
+function viewRefusalKnown(sentence) {
+  const wanted = /^Expected (.+?) at position /.exec(sentence)?.[1];
+  if (wanted && !VIEW_REFUSALS.some(([, text]) => text === wanted)) return false;
+  return VIEW_REFUSALS.some(([, text]) => /[.!]$/.test(text) && viewPattern(text, true).test(sentence));
+}
+
+/** Where focus goes when the dialog closes: the button that opened it, or the menu it was in. */
+let createViewReturn = null;
+
+/** Opens the dialog, remembering what opened it. */
+function showCreateView() {
+  const from = document.activeElement;
+  createViewReturn = from?.closest?.("details")?.querySelector("summary") || from;
+  $("createView").showModal();
+}
+
+/**
+ * <b>One place for what the view dialogs say</b>: a sentence of progress, or a refusal in the refusal's colour with the
+ * box it is about marked and focused (ux review 2026-12-27). A sentence to an element, so each is translated whole.
+ */
+function createViewSay(message, bad = false, field = null) {
+  const says = $("createViewSays");
+  document.querySelectorAll("#createViewBody [aria-invalid]").forEach(one => {
+    one.removeAttribute("aria-invalid");
+    const rest = (one.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "createViewSays");
+    if (rest.length) one.setAttribute("aria-describedby", rest.join(" ")); else one.removeAttribute("aria-describedby");
+  });
+  if (!says) return;
+  says.classList.toggle("bad-inline", bad);
+  says.classList.toggle("hint", !bad);
+  // A sentence about the filter that has no translation is shown whole in English: read against the page's patterns, half
+  // of it came out in the reader's language (second ux review 2026-12-27).
+  const parser = bad && viewRefusalOf(message) === "filter";
+  says.innerHTML = viewRefusalWords(message).split(/(?<=[.!?])\s+(?=['"A-Z])/).filter(Boolean)
+    .map(one => `<span${parser && !viewRefusalKnown(one) ? ' lang="en" dir="ltr" translate="no"' : ""}>${h(one)}</span>`).join(" ");
+  if (!bad || !field) return;
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), "createViewSays"].filter(Boolean).join(" "));
+  field.focus();
+}
+
+/** Which box a refusal is about: "name", "filter", or null when it is neither. */
+function viewRefusalOf(message) {
+  const said = viewRefusalWords(message);
+  const found = VIEW_REFUSALS.find(([, text]) => /[.!]$/.test(text) && viewPattern(text).test(said));
+  return found ? found[0] : null;
+}
+
+/** Whether the dialog's button is at work; it stays focusable, so the focus is not lost while it is (ux review 2026-12-27). */
+function createViewBusy(button, busy) {
+  if (busy === undefined) return button.getAttribute("aria-disabled") === "true";
+  if (busy) button.setAttribute("aria-disabled", "true"); else button.removeAttribute("aria-disabled");
+  return busy;
+}
 
 /**
  * <b>The field names, as buttons that put the name where the cursor is</b> — Portal offers an expression builder;
@@ -40705,27 +41217,33 @@ async function offerFields(layerId, inputSelector, chipsSelector) {
     const doc = await api(`/rest/services/${serviceOpen.qualified.split("/").map(encodeURIComponent).join("/")}`
       + `/FeatureServer/${encodeURIComponent(String(layerId))}?f=json`);
     const names = (doc.fields || []).filter(f => !/OID|GlobalID|Geometry/.test(f.type || "")).map(f => f.name);
-    chips.innerHTML = names.length ? `Fields: ${names.map(n => `<button type="button" class="linkbtn"
+    chips.innerHTML = names.length ? `<span>${"Fields:"}</span> ${names.map(n => `<button type="button" class="linkbtn"
       data-insert-field="${h(n)}" data-into="${h(inputSelector)}">${h(n)}</button>`).join(" ")}` : "";
   } catch {
     chips.innerHTML = "";
   }
 }
 
+/** Goes to the view just made, with the focus on its title: the button that made it is gone with its dialog. */
+function viewMade(name, folder) {
+  navigateTo(servicePage(name, folder));
+  const title = $("serviceTitle");
+  title.tabIndex = -1;
+  title.focus();
+}
+
 async function createView() {
   const item = serviceItem;
-  const says = $("createViewSays");
   const name = ($("cvName")?.value || "").trim();
 
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(name)) {
-    says.textContent = "Use letters, digits, _ and -, starting with a letter or digit.";
-    $("cvName").focus();
+    createViewSay("Use letters, digits, _ and -, starting with a letter or digit.", true, $("cvName"));
     return;
   }
 
   const boxes = [...document.querySelectorAll("#createViewBody [data-cv-layer]")];
   const layers = boxes.length ? boxes.filter(b => b.checked).map(b => Number(b.dataset.cvLayer)) : null;
-  if (layers && layers.length === 0) { says.textContent = "Choose at least one layer."; return; }
+  if (layers && layers.length === 0) { createViewSay("Choose at least one layer.", true, boxes[0]); return; }
 
   const definitions = {};
   document.querySelectorAll("#createViewBody [data-cv-filter]").forEach(input => {
@@ -40735,8 +41253,9 @@ async function createView() {
 
   const allows = document.querySelector("#createViewBody input[name=cvAllows]:checked")?.value || "read";
   const go = $("createViewGo");
-  go.disabled = true;
-  says.textContent = "Creating the view…";
+  if (createViewBusy(go)) return;
+  createViewBusy(go, true);
+  createViewSay("Creating the view…");
 
   try {
     const made = await api(`/admin/services/${encodeURIComponent(item.bare)}/views`
@@ -40747,10 +41266,13 @@ async function createView() {
         sharing: $("cvSharing").value }),
     });
     $("createView").close();
-    navigateTo(servicePage(made?.name || name, made?.folder ?? item.folder));
+    viewMade(made?.name || name, made?.folder ?? item.folder);
   } catch (e) {
-    says.textContent = e.message || String(e);
-    go.disabled = false;
+    createViewBusy(go, false);
+    const about = viewRefusalOf(e.message), filters = [...document.querySelectorAll("#createViewBody [data-cv-filter]")];
+    const layer = /filter for layer (\d+)/.exec(e.message || "")?.[1];
+    createViewSay(e.message || String(e), true, about === "name" ? $("cvName")
+      : about === "filter" ? filters.find(one => one.dataset.cvFilter === layer) || filters.find(one => one.value.trim()) || filters[0] : null);
   }
 }
 
@@ -40766,15 +41288,16 @@ function openViewFilter(layerId, text, name) {
   $("createViewFoot").innerHTML = `<p class="hint fill" id="createViewSays" role="status" aria-live="polite"></p>
     <button type="button" class="ghost" id="createViewCancel">Cancel</button>
     <button type="button" class="primary" id="viewFilterGo" data-layer="${h(String(layerId))}">Save filter</button>`;
-  $("createView").showModal();
+  showCreateView();
   $("cvFilterOne").focus();
   offerFields(layerId, "#cvFilterOne", "#cvFilterOneFields");
 }
 
 async function saveViewFilter(layerId) {
-  const item = serviceItem;
-  const says = $("createViewSays");
-  says.textContent = "Saving…";
+  const item = serviceItem, go = $("viewFilterGo");
+  if (createViewBusy(go)) return;
+  createViewBusy(go, true);
+  createViewSay("Saving…");
   try {
     await api(`/admin/services/${encodeURIComponent(item.bare)}/views/${encodeURIComponent(layerId)}/definition`
       + `?folder=${encodeURIComponent(item.folder || "")}`, {
@@ -40790,7 +41313,8 @@ async function saveViewFilter(layerId) {
       again.insertAdjacentHTML("afterend", ` <span role="status" class="hint">Filter saved.</span>`);
     }
   } catch (e) {
-    says.textContent = e.message || String(e);
+    createViewBusy(go, false);
+    createViewSay(e.message || String(e), true, $("cvFilterOne"));
   }
 }
 
@@ -40814,10 +41338,25 @@ document.addEventListener("click", e => {
     input.value = input.value.slice(0, at) + t.dataset.insertField + input.value.slice(end);
     input.focus();
     input.setSelectionRange(at + t.dataset.insertField.length, at + t.dataset.insertField.length);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
     return;
   }
   if (t.id === "viewFilterGo") { saveViewFilter(t.dataset.layer); return; }
   if (t.id === "createViewClose" || t.id === "createViewCancel") $("createView").close();
+});
+
+$("createView").addEventListener("close", () => {
+  const back = createViewReturn;
+  createViewReturn = null;
+  if (back?.isConnected) back.focus();
+});
+
+/* A refusal stays until its box is changed: cleared as it is typed in, never as it is left, which moved the button away
+   from under the press that left it (ux review 2026-12-27). */
+document.addEventListener("input", e => {
+  if (!(e.target instanceof Element) || !e.target.closest("#createViewBody") || !$("createViewSays")?.classList.contains("bad-inline")) return;
+  const wrong = document.querySelector("#createViewBody [aria-invalid]");
+  if (!wrong || wrong === e.target) createViewSay("");
 });
 
 document.addEventListener("change", e => {
@@ -40833,11 +41372,11 @@ document.addEventListener("change", e => {
 // ---------------------------------------------------------------- content folders (ADR-114)
 
 
-/** " · in folder X" for an item of the caller's that is in one. */
+/** "in folder X" for an item of the caller's that is in one, as one fact of its row. */
 function folderNote(i) {
   if (i.scope !== "mine" || !i.contentFolder) return "";
   const f = myFolders.find(one => one.id === i.contentFolder);
-  return f ? ` · in folder ${h(f.title)}` : "";
+  return f ? `<span>in folder ${h(f.title)}</span>` : "";
 }
 
 /**
@@ -42893,6 +43432,7 @@ function homeHref(i) {
   if (i.map) return `#/map/${encodeURIComponent(i.map.id)}`;
   if (i.doc) return `#/item/${encodeURIComponent(i.doc.id)}`;
   if (i.toolbox) return `#/toolbox/${encodeURIComponent(i.toolbox.name)}`;
+  if (i.rasterFunction) return `#/rasterfunctions/${encodeURIComponent(i.rasterFunction.id)}`;
   return `#/service/${String(i.name).split("/").map(encodeURIComponent).join("/")}`;
 }
 
@@ -42923,7 +43463,7 @@ function homeInitials(text) {
 
 /** One item as a home card: its picture, its title, what it is and whose. */
 function homeCard(i) {
-  const title = i.map || i.doc || i.toolbox ? i.name : titleOfItem(i);
+  const title = i.map || i.doc || i.toolbox || i.rasterFunction ? i.name : titleOfItem(i);
   const kind = i.map ? "Web map" : i.doc ? (DOC_KINDS[i.doc.kind] || i.doc.type || "Document") : itemTypeName(i.kind);
   return `<li class="homecard"><a href="${homeHref(i)}">
       <span class="homecardpic" aria-hidden="true">${homeThumb(i)}</span>
@@ -43484,6 +44024,9 @@ const isSystemAdministrator = () => !!whoNow?.systemAdministrator;
  */
 const isOrgAdministrator = () => isMultiTenant() && !whoNow?.outsider
   && (whoNow?.roles || []).includes("administrator");
+
+/** Whether the reader may make and change collaborations with other servers (ADR-372): this organization's administrator. */
+const mayCollaborate = () => !whoNow?.outsider && (whoNow?.roles || []).includes("administrator");
 
 /**
  * Whether the reader is a member of another organization here (ADR-204 §5c): they hold no privilege in it and own nothing
@@ -44227,8 +44770,7 @@ async function loadPartnerships() {
     lists.removeAttribute("aria-busy");
     lists.innerHTML = `<div class="panel pad settingcard"><p>${isMultiTenant()
       ? "Partnered collaborations are made and changed by this organization's administrator."
-      : "This server holds one organization, so there is no other to partner with. Collaborations appear here once the "
-        + "system administrator adds a second organization."}</p></div>`;
+      : "Collaborations are made and changed by an administrator."}</p></div>`;
     return;
   }
 
@@ -45423,6 +45965,250 @@ async function drawGroupPartnerCount() {
     slot.textContent = "";
   }
 }
+
+// ---------------------------------------------------------------- raster functions (ADR-395)
+
+/** What `/content/rasterfunctions` last answered. */
+let rasterFunctionAnswer = { rasterFunctions: [], mayRegister: false, refusal: null, fenced: false };
+
+/** A registered function as a Content row's item: the organization's, as everyone in it may use it. */
+function rasterFunctionAsItem(f) {
+  return {
+    rasterFunction: f,
+    name: f.name,
+    bare: f.name,
+    kind: "Raster function",
+    description: f.description || "",
+    tags: [],
+    contentFolder: null,
+    owner: f.owner,
+    sharing: "organization",
+    manages: f.mayChange,
+    updated: f.updated,
+    scope: f.owner && f.owner === signedInAs ? "mine" : "organization",
+  };
+}
+
+function rasterFunctionRow(i) {
+  const open = `#/rasterfunctions/${encodeURIComponent(i.rasterFunction.id)}`;
+  const facts = [
+    pill(i.sharing),
+    i.scope !== "mine" && i.owner ? `<span title="Owner" translate="no">${h(i.owner)}</span>` : "",
+    `<span title="Files last changed">${day(i.updated)}</span>`,
+  ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
+
+  return `<tr class="mediarow">
+    <td class="pick"></td>
+    <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}">
+      <div class="thumb doctile" aria-hidden="true">${icon("analysis")}<span>PY</span></div></a></td>
+    <td class="name">
+      <div class="svctitle"><a href="${open}" translate="no">${h(i.name)}</a>
+        <span class="svctype type">Raster function</span></div>
+      <p class="svcdesc" translate="no" dir="auto" title="${h(i.description)}">${h(i.description)}</p>
+      <div class="svcmeta">${facts}</div>
+    </td>
+    <td class="acts"></td>
+  </tr>`;
+}
+
+/** What a function's parameter takes, as its author's `dataType` says it. */
+const rasterParameterKind = p => ({ raster: "Image", rasters: "Images", numeric: "Number", string: "Text", boolean: "Yes or no" })[p.dataType] || p.dataType;
+
+/** The raster functions page `#/rasterfunctions`: what is registered, and for whoever may publish tools, registering another. */
+async function showRasterFunctions(id) {
+  showView("view-rasterfunctions", "content");
+  $("rfSub").textContent = "";
+  $("rfForm").innerHTML = "";
+  $("rfSays").textContent = "";
+  $("rfSays").classList.remove("bad-inline");
+  $("rfList").innerHTML = `<p class="hint">Loading…</p>`;
+  rasterFunctionNotice = null;
+  $("rfTitle").focus({ preventScroll: true });
+
+  try {
+    rasterFunctionAnswer = await api("/content/rasterfunctions");
+  } catch (e) {
+    $("rfList").innerHTML = `<p class="bad-inline">${h(e instanceof TypeError ? "The server could not be reached. Try again." : e.message)}</p>`;
+    return;
+  }
+
+  $("rfForm").innerHTML = !rasterFunctionAnswer.mayRegister ? ""
+    : rasterFunctionAnswer.refusal ? `<p class="bad-inline">${h(rasterFunctionAnswer.refusal)}</p>`
+    : `<section class="tbtool" aria-labelledby="rfNewHead">
+        <h2 id="rfNewHead">Register a function</h2>
+        <div class="stacked"><label for="rfFile">Function</label>
+          <input type="file" id="rfFile" accept=".zip" aria-describedby="rfsays_file rfFileSays">
+          <p class="hint rfsays" id="rfsays_file" role="status" aria-live="polite" translate="no"></p></div>
+        <p class="hint" id="rfFileSays">A zip, up to 2 MB: one Python file and, if you have one, its function template with the same name:
+          <span translate="no"><code>MySlope.py</code>, <code>MySlope.rft.xml</code> / <code>MySlope.rft.json</code></span></p>
+        <div class="stacked"><label for="rfName">Name <span class="hint">(optional)</span></label>
+          <input type="text" id="rfName" maxlength="100" autocomplete="off" spellcheck="false" aria-describedby="rfsays_name rfNameSays">
+          <p class="hint rfsays" id="rfsays_name" role="status" aria-live="polite" translate="no"></p></div>
+        <p class="hint" id="rfNameSays">The name maps and analysis call it by. Left empty, it is the template's name, or the Python file's.</p>
+        <p class="hint">${rasterFunctionAnswer.fenced
+          ? "It runs on this server in a process of its own, with no network and limits on memory and time."
+          : "This server runs it without the sandbox: an operator switched it off for development (Graticula:Tools:UnsafeUnfenced)."}</p>
+        <p class="hint">Everyone who can see an image service can have it applied to the images.</p>
+        <div class="row"><button type="button" class="primary" id="rfRegister">Register</button></div>
+      </section>`;
+  drawRasterFunctions();
+  // Opened from its row in Content.
+  if (id) $(`rf_${id}`)?.focus();
+}
+
+/** The list, drawn again after each change without the form losing what was typed. */
+function drawRasterFunctions() {
+  const all = rasterFunctionAnswer.rasterFunctions || [];
+  $("rfSub").textContent = all.length === 0 ? "" : all.length === 1 ? "1 registered" : `${num(all.length)} registered`;
+  $("rfList").innerHTML = all.length === 0 ? `<p class="empty">No raster functions yet.</p>
+    <p class="hint">${rasterFunctionAnswer.mayRegister
+      ? "Register a zip whose Python file has a class with getParameterInfo and updatePixels, as ArcGIS raster functions do."
+      : "Somebody who may publish tools can register one."}</p>` : all.map(f => `
+    <section class="tbtool" aria-labelledby="rf_${h(f.id)}">
+      <h2 id="rf_${h(f.id)}" tabindex="-1" ${rasterFunctionNotice?.id === f.id ? ` aria-describedby="rfnotice"` : ""}><bdi translate="no">${h(f.name)}</bdi></h2>
+      ${rasterFunctionNotice?.id === f.id ? `<p class="hint" id="rfnotice">${h(rasterFunctionNotice.text)}</p>` : ""}
+      ${f.description ? `<p><bdi translate="no">${h(f.description)}</bdi></p>` : ""}
+      <p class="rowmeta">${[f.owner ? `<bdi translate="no">${h(f.owner)}</bdi>` : "", `<span title="Files last changed">${day(f.updated)}</span>`,
+        `<bdi translate="no">${h(f.file)}</bdi>`].filter(Boolean).join(`<span class="sep" aria-hidden="true"> · </span>`)}</p>
+      <div class="tablewrap" data-rf-table="${h(f.name)}"><table class="rfparams">
+        <thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Default</th></tr></thead>
+        <tbody>${f.parameters.map(p => `<tr>
+          <th scope="row" translate="no"><code>${h(p.name)}</code>${p.displayName && p.displayName !== p.name ? ` <bdi>${h(p.displayName)}</bdi>` : ""}
+            ${p.description ? `<div class="hint"><bdi translate="no">${h(p.description)}</bdi></div>` : ""}</th>
+          <td>${h(rasterParameterKind(p))}${p.domain ? `<div class="hint" translate="no">${p.domain.map(d => `<bdi>${h(d)}</bdi>`).join(", ")}</div>` : ""}</td>
+          <td>${p.dataType.startsWith("raster") ? (!p.required ? "None" : f.parameters.filter(x => x.dataType.startsWith("raster") && x.required).length > 1 ? "Required" : "The image itself")
+            : p.value === null || p.value === undefined ? (p.required ? "Required" : "None")
+            : p.dataType === "boolean" ? (p.value ? "Yes" : "No") : `<bdi translate="no">${h(p.value)}</bdi>`}</td></tr>`).join("")}</tbody></table></div>
+      <p class="hint">${f.listed ? "Image services list it, and Map Viewer offers it under an imagery layer's Shown as."
+        : "It needs more than one image or a value: raster analysis takes it, and a map only when its values are given."}</p>
+      ${f.mayChange ? `<div class="row">
+        <button type="button" data-rf-replace="${h(f.id)}" aria-label="${h(sentence("Replace the files of {0}", f.name))}">Replace files…</button>
+        <button type="button" data-rf-download="${h(f.id)}" aria-label="${h(sentence("Download {0}", f.name))}">Download</button>
+        <span class="fill"></span>
+        <button type="button" class="danger" data-rf-delete="${h(f.id)}" aria-label="${h(sentence("Delete {0}", f.name))}">Delete…</button></div>` : ""}
+      <p class="hint rfsays" id="rfsays_${h(f.id)}" role="status" aria-live="polite" translate="no"></p>
+    </section>`).join("");
+  rasterFunctionTables();
+}
+
+/** What the server had to say of the function that was registered last, under its name: the focus goes there. */
+let rasterFunctionNotice = null;
+
+/** A table wider than its card is scrolled, by the keyboard too; one that fits is no stop on the way. */
+function rasterFunctionTables() {
+  for (const box of document.querySelectorAll("[data-rf-table]")) {
+    const wide = box.scrollWidth > box.clientWidth;
+    if (wide) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", sentence("Parameters of {0}", box.dataset.rfTable));
+    } else {
+      for (const name of ["tabindex", "role", "aria-label"]) box.removeAttribute(name);
+    }
+  }
+}
+window.addEventListener("resize", rasterFunctionTables);
+
+/** Says how something went: under the function it is about, under the form's `file` or `name`, or under the form; `bad` where it did not go. In the reader's language here, so that a
+    function's own words in it — an error of Python's — are not taken for the page's and translated a second time. */
+function rasterFunctionSays(text, bad = false, before = "", id = null) {
+  const say = words => (words && window.GraticulaI18n?.say ? window.GraticulaI18n.say(words) : words);
+  const line = id ? $(`rfsays_${id}`) : $("rfSays");
+  for (const other of document.querySelectorAll("#rfSays, .rfsays")) if (other !== line) other.textContent = "";
+  if (!line) return;
+  line.translate = false;
+  line.classList.toggle("bad-inline", bad);
+  line.textContent = [say(before), say(text)].filter(Boolean).join(" ");
+  if (bad) line.scrollIntoView({ block: "nearest" });
+}
+
+/** Sends a zip, for a new function or in place of one's files, and draws what came of it. */
+async function sendRasterFunction(button, file, id) {
+  if (button.getAttribute("aria-disabled") === "true") return;
+  // Not `disabled`: it keeps the focus while the server runs the function to read what it takes.
+  button.setAttribute("aria-disabled", "true");
+  $("rfName")?.removeAttribute("aria-invalid");
+  rasterFunctionSays("Reading the function: it is run once to list what it takes…", false, "", id);
+  const form = new FormData();
+  form.set("file", file);
+  if (!id && $("rfName").value.trim()) form.set("name", $("rfName").value.trim());
+
+  try {
+    const { rasterFunction: made, notice } = await api(`/content/rasterfunctions${id ? `/${encodeURIComponent(id)}` : ""}`, { method: id ? "PUT" : "POST", body: form });
+    rasterFunctionAnswer = await api("/content/rasterfunctions");
+    rasterFunctionNotice = notice ? { id: made.id, text: notice } : null;
+    drawRasterFunctions();
+    if (!id) { $("rfFile").value = ""; $("rfName").value = ""; rasterFunctionSays(""); }
+    toast(sentence(id ? "The files of {0} are replaced." : "{0} is registered.", made.name), true);
+    $(`rf_${made.id}`)?.focus();
+  } catch (e) {
+    // A name that is taken, which the reader changes or gives.
+    const taken = !id && e.status === 409;
+    if (taken) {
+      $("rfName").setAttribute("aria-invalid", "true");
+      $("rfName").focus();
+    }
+    rasterFunctionSays(e instanceof TypeError ? "The server could not be reached. Try again." : e.message, true,
+      id ? "Not replaced:" : "Not registered:", taken ? "name" : id);
+  } finally {
+    button.removeAttribute("aria-disabled");
+  }
+}
+
+document.addEventListener("click", async event => {
+  const t = event.target instanceof Element ? event.target.closest("#kindRasterFunction, #rfRegister, [data-rf-replace], [data-rf-download], [data-rf-delete]") : null;
+  if (!t) return;
+
+  if (t.id === "kindRasterFunction") {
+    $("addItem").close();
+    location.hash = "#/rasterfunctions";
+    return;
+  }
+
+  if (t.id === "rfRegister") {
+    const file = $("rfFile").files?.[0];
+    if (!file) {
+      $("rfFile").focus();
+      rasterFunctionSays("Not registered: choose the function's zip.", true, "", "file");
+      return;
+    }
+    await sendRasterFunction(t, file, null);
+    return;
+  }
+
+  const f = (rasterFunctionAnswer.rasterFunctions || []).find(x => x.id === (t.dataset.rfReplace || t.dataset.rfDownload || t.dataset.rfDelete));
+  if (!f) return;
+
+  if (t.dataset.rfReplace) {
+    const pick = document.createElement("input");
+    pick.type = "file";
+    pick.accept = ".zip";
+    pick.addEventListener("change", () => { if (pick.files?.[0]) sendRasterFunction(t, pick.files[0], f.id); });
+    pick.click();
+    return;
+  }
+
+  if (t.dataset.rfDownload) {
+    const link = document.createElement("a");
+    link.href = `/content/rasterfunctions/${encodeURIComponent(f.id)}/package`;
+    link.download = f.file;
+    link.click();
+    return;
+  }
+
+  if (!confirm(sentence("Delete {0}? Maps and layers that are shown through it will say that there is no such function. This cannot be undone.", f.name))) return;
+  try {
+    await api(`/content/rasterfunctions/${encodeURIComponent(f.id)}`, { method: "DELETE" });
+    const at = rasterFunctionAnswer.rasterFunctions.findIndex(x => x.id === f.id);
+    rasterFunctionAnswer.rasterFunctions = rasterFunctionAnswer.rasterFunctions.filter(x => x.id !== f.id);
+    const next = rasterFunctionAnswer.rasterFunctions[Math.min(at, rasterFunctionAnswer.rasterFunctions.length - 1)];
+    drawRasterFunctions();
+    toast(sentence("{0} is deleted.", f.name), true);
+    $(next ? `rf_${next.id}` : "rfTitle").focus();
+  } catch (e) {
+    rasterFunctionSays(e instanceof TypeError ? "The server could not be reached. Try again." : e.message, true, "Not deleted:", f.id);
+  }
+});
 
 // ---------------------------------------------------------------- toolboxes (ADR-223 condition 5)
 

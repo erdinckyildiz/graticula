@@ -6,7 +6,7 @@
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-10-22, overnight, under the owner's *"ben uyurken açık konuları kapatır mısın?"* — the ArcGIS veteran's second review, finding N6 and the fifth of its top five. **The whole policy is INFERRED** (§5) and is the owner's to confirm. |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | — (§5 amended by [ADR-389](ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md)) |
 
 ---
 
@@ -75,10 +75,12 @@ its `_EVW` view). A table only registered is served as before. A database that c
 MySQL keeps no geodatabase and is not asked. **INFERRED, all of it** *(Confirmed by the owner 2026-10-26 — Q-189: "189'un hepsini onayladım.")* — that refusal is better than read-only, the
 markers, and the exemption of registered-only tables.
 
+**Amended 2026-12-30 by [ADR-389](ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md):** a class that can be read is read as it stands now, read only, and published. What is still refused is one whose view or deciding columns the account cannot see.
+
 ## Conditions
 
 1. **Measured against a real enterprise geodatabase** — a branch-versioned, an archived and a traditionally versioned
-   class in SQL Server or Oracle, made by ArcGIS Pro — before this is called done.
+   class in SQL Server or Oracle, made by ArcGIS Pro — before this is called done. It is ADR-389's condition 1 as well.
 2. **The probe says it too**: a source's table listing marks these classes as skipped with the same sentence, so the
    console does not offer what publish refuses. **DISCHARGED 2026-10-27 — PostgreSQL and SQL Server first, Oracle the
    same day.** Each probe
@@ -97,7 +99,7 @@ markers, and the exemption of registered-only tables.
    the publish's question, and each one it refuses is named in the log with its sentence (event 2359) and counted
    (2360); nothing is unpublished, because that would be this server deciding about somebody's layer alone. Measured on
    the fixture: a registered PostGIS layer published, its table then given `gdb_branch_id`, the server restarted — the
-   log named that layer and only that layer of the fixture's registered ones.
+   log named that layer and only that layer of the fixture's registered ones. Since ADR-389 §5.6 the scan also runs daily and stores a changed reading.
 
 ## 6. Consequences
 

@@ -212,6 +212,8 @@ rewritten behind the owner's back.
     changed, are judged again by §5.3. A group whose fields change must have its values given anew in the same request.
   - Every other key of a layer's `updateDefinition` is **refused by name** (a layer's fields, domains, subtypes and
     drawing are changed on its Studio pages); before this a layer's `updateDefinition` answered 404.
+    *Amended: `orientedImageryInfo` is taken since [ADR-374](ADR-374-a-point-layer-may-hold-oriented-imagery.md), and
+    `drawingInfo` since [ADR-377](ADR-377-a-layer-s-drawing-is-changed-through-updatedefinition.md) (2026-12-29); each is sent alone.*
   - ~~None of the three doors raises a webhook event (D-599).~~ *Amended 2026-12-11 (D-599 repaid):* **every door that
     changes a layer's contingent values — these three and Studio's `PUT /admin/layers/{name}/contingent-values` — raises
     the feature service's `LayerDefinitionChanged` for that layer**, after the change is stored, with

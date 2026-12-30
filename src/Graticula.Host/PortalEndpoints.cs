@@ -293,11 +293,16 @@ internal static partial class PortalEndpoints
         MapGroupMembers(app);      // ADR-256 §5a — PortalEndpoints.GroupMembers.cs
         MapContentAdds(app); // ADR-257: analyze and createService, beside addItem and publish
         MapUsers(app);       // ADR-262: the organization's users — PortalEndpoints.Users.cs
+        MapGroupPackages(app);  // ADR-383: a group's content in a file — PortalEndpoints.GroupPackages.cs
         MapItemExport(app);  // ADR-263: item.export — PortalEndpoints.ItemExport.cs
         MapAppItems(app);    // ADR-264: apps, links and item resources — PortalEndpoints.AppItems.cs
+        MapSites(app);       // ADR-386: sites by name, and their feeds — PortalEndpoints.Sites.cs
+        MapTasks(app);       // ADR-385: tasks run on a schedule — PortalEndpoints.Tasks.cs
         MapUserResources(app); // ADR-321 §5.7, D-504: a member's app resources — PortalEndpoints.UserResources.cs
         MapItemMetadataAndComments(app); // ADR-267: metadata and comments — PortalEndpoints.ItemMetadataComments.cs
+        MapPortalSettings(app); // ADR-382: the banner and the access notices — PortalEndpoints.Settings.cs
         MapWebhooks(app);    // ADR-266: the organization's webhooks — PortalEndpoints.Webhooks.cs
+        MapCollaborations(app); // ADR-372: distributed collaborations — PortalEndpoints.Collaborations.cs
     }
 
     /// <summary>
@@ -2741,7 +2746,7 @@ internal static partial class PortalEndpoints
                 .. (context.RequestServices.GetService(typeof(HostSettings)) is HostSettings settings
                     && CoverageAdminEndpoints.Uploaded(settings, coverage.Path) ? ["Hosted Service"] : Array.Empty<string>())],
             description = coverage.Description,
-            snippet = coverage.Description,
+            snippet = Annotations(context).SummaryOf(coverage.ServiceId) ?? coverage.Description,
             accessInformation = coverage.CopyrightText,
             tags = coverage.Tags.Concat(coverage.Folder is null ? [] : new[] { coverage.Folder })
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
@@ -2821,7 +2826,7 @@ internal static partial class PortalEndpoints
 
         static bool Feature(JsonElement l) =>
             l.TryGetProperty("layerType", out JsonElement t) && t.ValueKind == JsonValueKind.String
-                ? t.GetString() == "ArcGISFeatureLayer"
+                ? t.GetString() is "ArcGISFeatureLayer" or "OrientedImageryLayer"
                 : l.TryGetProperty("url", out JsonElement u) && u.ValueKind == JsonValueKind.String
                     && u.GetString()!.Contains("/FeatureServer", StringComparison.OrdinalIgnoreCase);
     }
@@ -2925,6 +2930,7 @@ internal static partial class PortalEndpoints
 
         static string? ServiceOf(string url)
         {
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             int end = url.IndexOf("/FeatureServer", StringComparison.OrdinalIgnoreCase);
             return at >= 0 && end > at ? url[(at + "/rest/services/".Length)..end] : null;
@@ -3297,6 +3303,16 @@ internal static partial class PortalEndpoints
         ];
     }
 
+    /// <summary>
+    /// A service's folder and name in an item's address: its own, or for ArcGIS Pro and a hosted service with versions the
+    /// one Pro looks for versions on (ADR-369 §5.11).
+    /// </summary>
+    private static string NamedFor(HttpContext context, PublishedService service, string face) =>
+        service.BranchVersionedAt is not null && (face is "FeatureServer" or "MapServer")
+        && string.Equals(service.Folder, Graticula.Api.ArcGis.FeatureServerMetadataWriter.HostedFolder, StringComparison.OrdinalIgnoreCase)
+        && IsArcGisPro(context.Request.Headers.UserAgent.ToString())
+            ? $"{ArcGisAddresses.VersionedFolder}/{service.Name}" : service.QualifiedName;
+
     private static string PrimaryFace(PublishedService service) =>
         string.Equals(service.Kind, "VectorTileServer", StringComparison.OrdinalIgnoreCase) ? "VectorTileServer" : "FeatureServer";
 
@@ -3375,7 +3391,7 @@ internal static partial class PortalEndpoints
             typeKeywords = Keywords(
                 face, service.LayersAndTables.Count > 0 && service.LayersAndTables.All(l => l.Definition.IsHosted), service.ViewOf is not null),
             description = service.Description,
-            snippet = service.Description,
+            snippet = Annotations(context).SummaryOf(service.Id) ?? service.Description,
             // Portal's Credits, which a map's attribution shows: the service's own.
             accessInformation = service.CopyrightText,
             // ADR-111: the service's own tags; the folder stays as one, as it always was.
@@ -3385,7 +3401,7 @@ internal static partial class PortalEndpoints
             // always carries the array, which a client walks without asking whether it is there.
             categories = Annotations(context).CategoriesOf(service.Id),
             licenseInfo = Annotations(context).LicenseOf(service.Id),
-            url = $"{Origin(context)}/rest/services/{service.QualifiedName}/{face}",
+            url = $"{Origin(context)}/rest/services/{NamedFor(context, service, face)}/{face}",
 
             // Relative to the item's `info/`, as a portal's is — V-50; null when there is nothing to draw.
             thumbnail = Pictured(service) is null ? null : $"thumbnail/{ThumbnailFile}",

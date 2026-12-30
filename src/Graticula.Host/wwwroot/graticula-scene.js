@@ -85,6 +85,21 @@
     return fetch(url, own ? { credentials: "same-origin", ...init, headers: { ...(init.headers || {}), ...headersFor(url) } }
       : { ...init, credentials: "omit" });
   }
+
+  /** The most features a scene draws from one feature layer; past it the layer reports `truncated`. */
+  const MAX_SCENE_FEATURES = 20000;
+
+  /** A web tile layer's deepest level: its own tiling scheme's last level, else 19 for OpenStreetMap's tiles, else 22. */
+  function webTileMaxLevel(layer, template) {
+    const info = layer.tileInfo || (layer._json && layer._json.tileInfo);
+    const lods = info && info.lods;
+    if (Array.isArray(lods) && lods.length) {
+      const top = Math.max(...lods.map(l => Number(l.level)).filter(Number.isFinite));
+      if (Number.isFinite(top)) return top;
+    }
+    return /(^|\/\/|\.)tile\.openstreetmap\.org\//i.test(template) ? 19 : 22;
+  }
+
   async function readJson(url) {
     const response = await fetchFor(url, { headers: { Accept: "application/json" } });
     const text = await response.text();
@@ -193,6 +208,8 @@
     GeoJSON: "geojson", ArcGISTiledElevationServiceLayer: "elevation", Voxel: "voxel",
   };
   const LAYER_TYPE = Object.fromEntries(Object.entries(TYPE_OF).map(([k, v]) => [v, k]));
+  // A layer of oriented imagery is a layer of points, where its cameras stand (ADR-375); it is written back as what it is.
+  TYPE_OF.OrientedImageryLayer = "feature";
   /** The kinds drawn as 3D objects from a tileset (I3S or 3D Tiles). */
   const TILED_3D = new Set(["scene", "building-scene", "point-cloud", "integrated-mesh", "integrated-mesh-3dtiles", "gaussian-splat", "voxel"]);
 
@@ -402,6 +419,11 @@
     /** Reads the service document: extent, system, geometry, fields, capabilities, time, and the default look. */
     /** The style document a vector tile layer was read with. */
     get styleUrl() { return (this._json && this._json.styleUrl) || null; }
+    /** The properties of a layer of oriented imagery — the layer's own, with what the scene's document says over them — or null. */
+    get orientedImagery() {
+      const own = window.GraticulaOriented ? window.GraticulaOriented.saidOf(this.serviceDocument) : ((this.serviceDocument || {}).orientedImageryInfo || {}).orientedImageryProperties, said = (this._json || {}).orientedImageryProperties;
+      return this.type === "feature" && (own || said || (this._json || {}).layerType === "OrientedImageryLayer") ? { ...(own || {}), ...(said || {}) } : null;
+    }
     get layerId() { const m = /\/(\d+)\/?$/.exec(this.url || ""); return m ? Number(m[1]) : undefined; }
     get parsedUrl() { return this.url ? { path: this.url.replace(/[?#].*$/, "") } : null; }
 
@@ -636,7 +658,7 @@
     toJSON() {
       const out = copy(this._json) || {};
       out.id = this.id;
-      out.layerType = LAYER_TYPE[this.type] || out.layerType;
+      out.layerType = this.orientedImagery ? "OrientedImageryLayer" : LAYER_TYPE[this.type] || out.layerType;
       out.title = this.title;
       if (this.url) out.url = this.url; else delete out.url;
       if (this.itemId) out.itemId = this.itemId;
@@ -1018,9 +1040,45 @@
     if (first.type === "Extrude") out.extrude = Number(first.size) || 10;
     if (first.type === "Object") { out.object = first.resource && first.resource.primitive || "sphere"; out.height = Number(first.height) || Number(first.size) || 10; out.size = Number(first.width) || out.height; }
     if (first.type === "Icon") out.size = px((Number(first.size) || 8) * 1.333, MAX_POINT_PX);
-    if (first.type === "Path") out.width = Number(first.size) || 1;
+    // A tube has a real width, and a height and a profile of its own; `size` is the older form of both.
+    if (first.type === "Path") {
+      out.tube = { width: Number(first.width) || Number(first.size) || 1, height: Number(first.height) || Number(first.width) || Number(first.size) || 1,
+        profile: first.profile === "quad" ? "quad" : "circle" };
+      out.width = 2;
+    }
+    if (first.type === "Object" && first.resource && first.resource.href) {
+      // A glTF model: drawn itself, at the height asked for or its own, tinted only when its material names a colour.
+      out.model = first.resource.href;
+      out.height = Number(first.height) || 0;
+      out.tint = !!(material.color);
+      out.anchor = first.anchor || "origin";
+    }
+    if (Number.isFinite(Number(first.heading))) out.heading = Number(first.heading);
+    out.glow = emissionOf(material);
+    // How a marker is seen behind what stands before it; absent, as this viewer has always drawn it.
+    if (first.type === "Icon" || first.type === "Text") out.behind = behindOf(first);
     return out;
   }
+
+  /** How strongly a material gives light of its own (`material.emissive`), 0 when it gives none. */
+  function emissionOf(material) {
+    const s = Number(material && material.emissive && material.emissive.strength);
+    return Number.isFinite(s) && s > 0 ? s : 0;
+  }
+
+  /** A symbol layer's `occludedVisibility` as one of its three words, or null when it says none. */
+  function behindOf(symbolLayer) {
+    const mode = symbolLayer && symbolLayer.occludedVisibility && symbolLayer.occludedVisibility.mode;
+    return mode === "hidden" || mode === "adaptive" || mode === "visible" ? mode : null;
+  }
+
+  /** Every symbol a renderer can draw with. */
+  function symbolsOf(renderer) {
+    const r = renderer || {};
+    return [r.symbol, r.defaultSymbol, ...(r.uniqueValueInfos || []).map(i => i.symbol), ...(r.classBreakInfos || []).map(i => i.symbol),
+      ...(r.uniqueValueGroups || []).flatMap(g => (g.classes || []).map(c => c.symbol))].filter(Boolean);
+  }
+  const glows = renderer => symbolsOf(renderer).some(s => (s.symbolLayers || []).some(l => emissionOf(l.material) > 0));
 
   /** The visual variables of a renderer that change a feature's size or colour, applied to its paint. */
   function applyVariables(renderer, attributes, paint) {
@@ -1043,11 +1101,13 @@
           if (paint.extrude !== undefined) paint.extrude = value; else paint.height = value;
         }
       }
+      if (v.type === "rotationInfo" && (v.axis || "heading") === "heading") paint.heading = v.rotationType === "arithmetic" ? 90 - value : value;
       if (v.type === "colorInfo" && Array.isArray(v.stops) && v.stops.length) {
         const s = v.stops;
         let lo = s[0]; let hi = s[s.length - 1];
         for (let i = 0; i < s.length - 1; i++) if (value >= s[i].value && value <= s[i + 1].value) { lo = s[i]; hi = s[i + 1]; }
         const t = hi.value === lo.value ? 0 : Math.max(0, Math.min(1, (value - lo.value) / (hi.value - lo.value)));
+        paint.tint = true;
         paint.fill = [0, 1, 2, 3].map(k => Math.round(rgba(lo.color)[k] + t * (rgba(hi.color)[k] - rgba(lo.color)[k])));
       }
     }
@@ -1138,7 +1198,7 @@
     constructor(view) {
       super();
       this.view = view;
-      this.lighting = { date: new Date(), directShadowsEnabled: false, displayUTCOffset: null, cameraTrackingEnabled: false };
+      this.lighting = { date: new Date(), directShadowsEnabled: false, displayUTCOffset: null, cameraTrackingEnabled: false, glow: null };
       this.weather = { type: "sunny", cloudCover: 0.5, precipitation: 0.5, fogStrength: 0.5 };
       this.atmosphereEnabled = true;
       this.starsEnabled = true;
@@ -1150,6 +1210,8 @@
       if (l.directShadows !== undefined) this.lighting.directShadowsEnabled = !!l.directShadows;
       if (l.directShadowsEnabled !== undefined) this.lighting.directShadowsEnabled = !!l.directShadowsEnabled;
       if (l.displayUTCOffset !== undefined) this.lighting.displayUTCOffset = l.displayUTCOffset;
+      // The light around surfaces that give light of their own: 0 to 1, or none (`lighting.glow`, web scene 1.36).
+      if ("glow" in l) this.lighting.glow = l.glow && Number.isFinite(Number(l.glow.intensity)) ? { intensity: Math.max(0, Math.min(1, Number(l.glow.intensity))) } : null;
       if (json.weather) this.weather = { ...this.weather, ...json.weather };
       if (json.atmosphereEnabled !== undefined) this.atmosphereEnabled = !!json.atmosphereEnabled;
       if (json.starsEnabled !== undefined) this.starsEnabled = !!json.starsEnabled;
@@ -1157,7 +1219,8 @@
     }
     toJSON() {
       return { lighting: { datetime: this.lighting.date.getTime(), directShadows: !!this.lighting.directShadowsEnabled,
-        ...(this.lighting.displayUTCOffset !== null ? { displayUTCOffset: this.lighting.displayUTCOffset } : {}) },
+        ...(this.lighting.displayUTCOffset !== null ? { displayUTCOffset: this.lighting.displayUTCOffset } : {}),
+        ...(this.lighting.glow ? { glow: { intensity: this.lighting.glow.intensity } } : {}) },
       weather: copy(this.weather), atmosphereEnabled: this.atmosphereEnabled, starsEnabled: this.starsEnabled };
     }
     /** Puts the light and the weather on the scene. */
@@ -1180,6 +1243,7 @@
         scene.skyAtmosphere.saturationShift = t === "sunny" ? 0 : -0.4;
       }
       this.view._weatherEffect(t, this.weather);
+      this.view._applyGlow();
       scene.requestRender();
       this._notify("change", this);
     }
@@ -1384,6 +1448,215 @@
     }
   }
 
+  // ----------------------------------------------------------------------------- light of its own, models and tubes
+
+  /** A colour as the renderer adds light in, with its brightest part above white by the strength asked for: not far, since the tone
+   *  map turns what is much brighter than white towards white, and an orange lamp should stay orange. */
+  const GLOW_GLSL = `vec3 gjsLight(vec3 srgb, float strength) {
+      vec3 c = pow(max(srgb, vec3(0.02)), vec3(2.2));
+      return c * (1.0 + 0.8 * strength) / max(c.r, max(c.g, c.b));
+    }`;
+  let glowReady = false;
+  const glowMaterials = new Map();
+
+  /** An entity's material that is its colour and light of the same colour. One for each colour and strength, so shapes alike are drawn together. */
+  function glowMaterial(fill, strength) {
+    if (!glowReady) {
+      glowReady = true;
+      C.Material._materialCache.addMaterial("GraticulaGlow", {
+        fabric: { type: "GraticulaGlow", uniforms: { color: new C.Color(1, 1, 1, 1), strength: 1 },
+          source: `${GLOW_GLSL}
+            czm_material czm_getMaterial(czm_materialInput input_) {
+              czm_material m = czm_getDefaultMaterial(input_);
+              m.diffuse = czm_gammaCorrect(color).rgb * 0.3;
+              m.emission = gjsLight(color.rgb, strength);
+              m.alpha = color.a;
+              return m;
+            }` },
+        translucent: m => m.uniforms.color.alpha < 1,
+      });
+    }
+    const key = `${fill.join(",")}/${strength}`;
+    if (!glowMaterials.has(key)) glowMaterials.set(key, new GlowMaterial(colour(fill), strength));
+    return glowMaterials.get(key);
+  }
+  class GlowMaterial {
+    constructor(color, strength) { this.color = color; this.strength = strength; this._gjsGlow = true; this._faded = new Map(); this.definitionChanged = new C.Event(); }
+    get isConstant() { return true; }
+    getType() { return "GraticulaGlow"; }
+    getValue(_time, result = {}) { result.color = C.Color.clone(this.color, result.color); result.strength = this.strength; return result; }
+    equals(other) { return this === other || (other instanceof GlowMaterial && C.Color.equals(this.color, other.color) && this.strength === other.strength); }
+    withOpacity(o) {
+      if (o >= 1) return this;
+      const key = o.toFixed(2);
+      if (!this._faded.has(key)) this._faded.set(key, new GlowMaterial(this.color.withAlpha(this.color.alpha * o), this.strength));
+      return this._faded.get(key);
+    }
+  }
+
+  const modelGlows = new Map();
+  /** A glTF model's own colours, giving light. */
+  function modelGlow(strength) {
+    if (!modelGlows.has(strength)) modelGlows.set(strength, new C.CustomShader({ fragmentShaderText: `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        material.emissive = material.diffuse * (1.0 + 0.8 * ${strength.toFixed(3)}) / max(0.05, max(material.diffuse.r, max(material.diffuse.g, material.diffuse.b)));
+      }` }));
+    return modelGlows.get(strength);
+  }
+
+  /**
+   * A tileset's light, as the shader that adds it, or null when its renderer gives none. The layer's colours are put on
+   * after a shader of ours has run, so the light is written white, as bright as the feature's own colour needs; where
+   * the classes differ in strength, a feature's class is known by its colour.
+   */
+  function tileGlow(renderer) {
+    if (!glows(renderer)) return null;
+    const classes = new Map();
+    for (const s of symbolsOf(renderer)) { const p = paintOf(s); classes.set(p.fill.slice(0, 3).join(","), p.glow || 0); }
+    const strengths = [...new Set(classes.values())];
+    const pick = strengths.length === 1 ? `float s = ${strengths[0].toFixed(3)};`
+      : `float s = 0.0; float near = 0.02;
+         ${[...classes].map(([c, s]) => { const v = c.split(",").map(n => (Number(n) / 255).toFixed(4)).join(", ");
+    return `{ float d = distance(f.color.rgb, vec3(${v})); if (d < near) { near = d; s = ${s.toFixed(3)}; } }`; }).join("\n         ")}`;
+    return `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        #ifdef HAS_SELECTED_FEATURE_ID
+        SelectedFeature f;
+        selectedFeatureIdStage(f, fsInput.featureIds);
+        ${pick}
+        vec3 c = pow(max(f.color.rgb, vec3(0.02)), vec3(2.2));
+        if (s > 0.0) material.emissive = vec3((1.0 + 0.8 * s) / max(c.r, max(c.g, c.b)));
+        #else
+        material.emissive = material.diffuse * (1.0 + 0.8 * ${Math.max(...strengths).toFixed(3)}) / max(0.05, max(material.diffuse.r, max(material.diffuse.g, material.diffuse.b)));
+        #endif
+      }`;
+  }
+
+  /**
+   * Cesium's bloom, taking only what is brighter than white: its own takes any bright pixel, and a white building or a
+   * cloud would shine beside a lamp. The amount is written in the shader's own `contrast`.
+   */
+  function haloOf(scene) {
+    const bloom = scene.postProcessStages && scene.postProcessStages.bloom;
+    if (!bloom || bloom._gjsHalo === false) return null;
+    if (!bloom._gjsHalo) {
+      const bright = bloom.get(0) && bloom.get(0).get && bloom.get(0).get(0);
+      const whole = bloom.get(1);
+      if (!bright || !whole || typeof bright._fragmentShader !== "string") { bloom._gjsHalo = false; return null; }
+      bright._fragmentShader = `uniform sampler2D colorTexture;
+        uniform float contrast;
+        uniform float brightness;
+        in vec2 v_textureCoordinates;
+        void main(void) {
+          vec3 c = texture(colorTexture, v_textureCoordinates).rgb;
+          float top = max(c.r, max(c.g, c.b));
+          float over = clamp(top - 1.0 + brightness * 0.0, 0.0, 0.8) / 0.8;
+          out_FragColor = vec4(c / max(top, 0.0001) * over * contrast, 1.0);
+        }`;
+      // Kept above white and unbanded until the tone is mapped.
+      whole._pixelDatatype = C.PixelDatatype.HALF_FLOAT;
+      bloom.uniforms.delta = 1; bloom.uniforms.sigma = 3.2; bloom.uniforms.stepSize = 2;
+      bloom._gjsHalo = true;
+    }
+    return bloom;
+  }
+
+  /**
+   * Whether a picture or a label standing on the ground is in front of it, Cesium asks at its anchor — and then lets the
+   * ground cut the part below the anchor all the same when the ground is the bare ellipsoid. Its shader is mended as it
+   * is built, so the answer at the anchor is the answer for the whole marker; what stands before it still hides it.
+   */
+  function wholeOnGround() {
+    const P = C.ShaderProgram;
+    if (!P || !P.replaceCache || P._gjsWhole) return;
+    P._gjsWhole = true;
+    const was = P.replaceCache, asked = "getRelativeEyeDepth(eyeDepth, distanceToEllipsoid, czm_epsilon3) > 0.0";
+    P.replaceCache = options => {
+      const s = options.fragmentShaderSource;
+      if (s && Array.isArray(s.sources) && (s.defines || []).includes("VS_THREE_POINT_DEPTH_CHECK")) s.sources = s.sources.map(x => (typeof x === "string" ? x.replace(asked, "true") : x));
+      return was.call(P, options);
+    };
+  }
+
+  const discs = new Map();
+  /**
+   * A round marker as a picture. A picture on the ground is tested against the ground at its anchor, so the ground does
+   * not cut its lower half as it does a point's; a marker that things may hide is therefore drawn as one.
+   */
+  function disc(size, fill, edge) {
+    const key = [size, fill.toCssColorString(), edge && edge.toCssColorString()].join();
+    if (!discs.has(key)) {
+      const k = 2, c = document.createElement("canvas"), whole = size + (edge ? 2 : 0);
+      c.width = c.height = Math.ceil(whole + 2) * k;
+      const g = c.getContext("2d"), mid = c.width / 2;
+      g.beginPath(); g.arc(mid, mid, size / 2 * k, 0, Math.PI * 2);
+      g.fillStyle = fill.toCssColorString(); g.fill();
+      if (edge) { g.lineWidth = k; g.strokeStyle = edge.toCssColorString(); g.stroke(); }
+      discs.set(key, { image: c.toDataURL(), width: c.width / k, height: c.height / k });
+    }
+    return discs.get(key);
+  }
+
+  /** A marker or a label drawn faint, for the part of it that is behind something. */
+  function faded(kind, graphics) {
+    const thin = c => (c ? c.withAlpha(c.alpha * 0.35) : undefined);
+    if (kind === "point") return { ...graphics, color: thin(graphics.color), outlineColor: thin(graphics.outlineColor) };
+    if (kind === "label") return { ...graphics, fillColor: thin(graphics.fillColor), outlineColor: thin(graphics.outlineColor) };
+    return { ...graphics, color: C.Color.WHITE.withAlpha(0.35) };
+  }
+
+  const modelSizes = new Map();
+  /**
+   * A glTF model's height and the height of its foot, in its own metres (`{ height, bottom }`), read from the bounds the
+   * file states for its points. Null when it cannot be read; the model is then drawn at its own size.
+   */
+  function modelSize(href) {
+    if (!modelSizes.has(href)) modelSizes.set(href, (async () => {
+      try {
+        const bytes = await (await fetchFor(href)).arrayBuffer();
+        const head = new DataView(bytes);
+        const text = head.getUint32(0, true) === 0x46546C67 ? new Uint8Array(bytes, 20, head.getUint32(12, true)) : new Uint8Array(bytes);
+        return gltfHeight(JSON.parse(new TextDecoder().decode(text)));
+      } catch (e) { console.warn("A model's size was not read", e); return null; }
+    })());
+    return modelSizes.get(href);
+  }
+
+  /** The lowest and highest point of a glTF document's scene, its nodes' own places counted. */
+  function gltfHeight(doc) {
+    let low = Infinity, high = -Infinity;
+    const local = n => (n.matrix ? C.Matrix4.fromArray(n.matrix) : C.Matrix4.fromTranslationQuaternionRotationScale(
+      C.Cartesian3.fromArray(n.translation || [0, 0, 0]), C.Quaternion.unpack(n.rotation || [0, 0, 0, 1]), C.Cartesian3.fromArray(n.scale || [1, 1, 1])));
+    const walk = (i, parent) => {
+      const n = doc.nodes[i];
+      const m = C.Matrix4.multiply(parent, local(n), new C.Matrix4());
+      for (const p of (n.mesh !== undefined && doc.meshes[n.mesh].primitives) || []) {
+        const a = doc.accessors[p.attributes.POSITION];
+        if (!a || !a.min || !a.max) continue;
+        for (let k = 0; k < 8; k++) {
+          const at = C.Matrix4.multiplyByPoint(m, new C.Cartesian3(k & 1 ? a.max[0] : a.min[0], k & 2 ? a.max[1] : a.min[1], k & 4 ? a.max[2] : a.min[2]), new C.Cartesian3());
+          low = Math.min(low, at.y); high = Math.max(high, at.y);
+        }
+      }
+      for (const c of n.children || []) walk(c, m);
+    };
+    for (const i of ((doc.scenes || [])[doc.scene || 0] || { nodes: [] }).nodes || []) walk(i, C.Matrix4.IDENTITY);
+    return high > low ? { height: high - low, bottom: low } : null;
+  }
+
+  /** A tube's cross-section in metres. */
+  function tubeShape(tube) {
+    const w = tube.width / 2, h = tube.height / 2;
+    if (tube.profile === "quad") return [[-w, -h], [w, -h], [w, h], [-w, h]].map(p => new C.Cartesian2(p[0], p[1]));
+    return Array.from({ length: 16 }, (_, i) => new C.Cartesian2(w * Math.cos(i * Math.PI / 8), h * Math.sin(i * Math.PI / 8)));
+  }
+
+  /** A tube's path, points that fall on each other left out: the engine cannot turn a corner of no length. */
+  function tubePath(line, height) {
+    const kept = line.filter((c, i) => i === 0 || Math.abs(c[0] - line[i - 1][0]) + Math.abs(c[1] - line[i - 1][1]) > 1e-7);
+    return kept.map(c => C.Cartesian3.fromDegrees(c[0], c[1], height(c)));
+  }
+
   /** The colour a highlighted feature is drawn in, as the SDK's default highlight. */
   const HIGHLIGHT = "#00ffff";
 
@@ -1497,6 +1770,7 @@
       const scene = widget.scene;
       scene.globe.baseColor = C.Color.fromCssColorString("#dce7ec");
       scene.globe.depthTestAgainstTerrain = true;
+      wholeOnGround();
       scene.highDynamicRange = false;
       if (scene.sun) scene.sun.show = true;
       this._applyQuality();
@@ -1577,7 +1851,9 @@
       }
       if (t === "web-tile") {
         const template = String(layer.templateUrl || layer.url || "").replace("{level}", "{z}").replace("{col}", "{x}").replace("{row}", "{y}").replace("{subDomain}", "a");
-        return new C.UrlTemplateImageryProvider({ url: template, maximumLevel: 22, credit: (layer._json && layer._json.copyright) || undefined });
+        // As deep as the layer says its tiles go, and no deeper: a level past the last one is a request for a tile that
+        // does not exist, and OpenStreetMap answers z20 with a 404 that carries no CORS header.
+        return new C.UrlTemplateImageryProvider({ url: template, maximumLevel: webTileMaxLevel(layer, template), credit: (layer._json && layer._json.copyright) || undefined });
       }
       if (t === "vector-tile") {
         const service = String(layer.url || (layer._json && layer._json.styleUrl) || "").replace(/\/resources\/styles\/.*$/i, "");
@@ -1751,6 +2027,9 @@
     _styleTileset(tileset, layer) {
       const r = layer.renderer;
       if (!r || !tileset) return;
+      const light = tileGlow(r);
+      if (light !== tileset._gjsGlow) { tileset._gjsGlow = light; tileset.customShader = light ? new C.CustomShader({ fragmentShaderText: light }) : undefined; }
+      this._applyGlow();
       if (r.type === "simple") {
         const p = paintOf(r.symbol);
         if (p.fill) tileset.style = new C.Cesium3DTileStyle({ color: `rgba(${p.fill[0]}, ${p.fill[1]}, ${p.fill[2]}, ${(p.fill[3] / 255).toFixed(3)})` });
@@ -1778,7 +2057,7 @@
     }
 
     /**
-     * A feature layer's features, read once (up to 4,000) in degrees as GeoJSON and drawn by its renderer: points as
+     * A feature layer's features, read page by page (up to MAX_SCENE_FEATURES) in degrees as GeoJSON and drawn by its renderer: points as
      * points or upright objects, lines as lines, polygons draped or extruded. Placed by `elevationInfo`: on the ground,
      * at their own heights, or above the ground by an offset.
      */
@@ -1791,8 +2070,21 @@
         const where = layer.definitionExpression || "1=1";
         // A time slider's window, as the layer's query takes one: `time=start,end` in epoch milliseconds.
         const time = layer.timeExtent && layer.timeExtent.start && layer.timeExtent.end ? `&time=${+layer.timeExtent.start},${+layer.timeExtent.end}` : "";
-        const url = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326&resultRecordCount=4000${time}&f=geojson`;
-        geojson = await readJson(url);
+        // Page by page, as the server's own limit cuts them: a layer of 81 provinces fits in one answer, a layer of
+        // 3,000 lines does not, and the first page alone left the rest of the map empty. Ordered by the object id so
+        // that no feature falls between two pages; stopped at MAX_SCENE_FEATURES, past which a scene drawn as
+        // entities stops answering the mouse, and the layer then says it is truncated.
+        const order = layer.objectIdField ? `&orderByFields=${encodeURIComponent(layer.objectIdField)}` : "";
+        const base = `${layer.queryUrl}/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&returnZ=true&outSR=4326${order}${time}&f=geojson`;
+        const features = [];
+        let more = false;
+        do {
+          const page = await readJson(features.length ? `${base}&resultOffset=${features.length}` : base);
+          const got = (page && page.features) || [];
+          features.push(...got.slice(0, MAX_SCENE_FEATURES - features.length));
+          more = !!(page && (page.exceededTransferLimit || (page.properties && page.properties.exceededTransferLimit))) && got.length > 0;
+        } while (more && features.length < MAX_SCENE_FEATURES);
+        geojson = { type: "FeatureCollection", features, exceededTransferLimit: more };
       }
       const source = new C.CustomDataSource(layer.title || layer.id);
       const mode = (layer.elevationInfo && layer.elevationInfo.mode) || (layer.hasZ ? "absolute-height" : "on-the-ground");
@@ -1802,6 +2094,7 @@
       const heightReference = onGround ? C.HeightReference.CLAMP_TO_GROUND : relative ? C.HeightReference.RELATIVE_TO_GROUND : C.HeightReference.NONE;
       const renderer = layer.renderer;
       const label = labelOf(layer);
+      const heights = await this._shapeHeights((geojson && geojson.features) || [], renderer, onGround || relative);
       for (const f of (geojson && geojson.features) || []) {
         const attributes = f.properties || {};
         const paint = applyVariables(renderer, attributes, paintOf(symbolFor(renderer, attributes)));
@@ -1809,39 +2102,73 @@
         const add = props => {
           const e = source.entities.add({ ...props, properties: attributes });
           e._gjsLayer = layer;
+          e._gjsRow = attributes;
           return e;
         };
         const g = f.geometry;
         const fill = colour(paint.fill);
+        const surface = paint.glow ? glowMaterial(paint.fill, paint.glow) : fill;
         const edge = paint.outline ? colour(paint.outline) : undefined;
         const text = label ? attributes[label.field] : null;
         const labelGraphics = text !== null && text !== undefined && text !== "" ? {
-          text: String(text), font: `${Math.round(label.size * 1.33)}px sans-serif`, fillColor: colour(label.colour),
-          outlineColor: C.Color.WHITE, outlineWidth: label.halo ? 3 : 0, style: label.halo ? C.LabelStyle.FILL_AND_OUTLINE : C.LabelStyle.FILL,
-          pixelOffset: new C.Cartesian2(0, -14), heightReference, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          text: String(text), font: `${Math.round(label.size * 1.33)}px sans-serif`, fillColor: C.Color.fromCssColorString(label.colour) || C.Color.BLACK,
+          outlineColor: (label.halo && C.Color.fromCssColorString(label.halo)) || C.Color.WHITE, outlineWidth: label.halo ? 3 : 0, style: label.halo ? C.LabelStyle.FILL_AND_OUTLINE : C.LabelStyle.FILL,
+          // Above the marker, however large it is; above a shape, its place is already over the shape.
+          verticalOrigin: C.VerticalOrigin.BOTTOM, heightReference,
+          pixelOffset: new C.Cartesian2(0, -4 - (/Point/.test(f.geometry.type) && !paint.model && !paint.object ? Math.max(2, paint.size || 0) / 2 : 0)),
         } : undefined;
+        // A marker or a label as its "visibility behind objects" says: hidden behind them, faded, or always seen.
+        const marked = (position, kind, graphics, mode) => {
+          if (mode !== "adaptive") { add({ position, [kind]: { ...graphics, disableDepthTestDistance: mode === "hidden" ? undefined : Number.POSITIVE_INFINITY } }); return; }
+          add({ position, [kind]: { ...faded(kind, graphics), disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+          add({ position, [kind]: graphics });
+        };
+        // One over a shape with a height of its own stands that high over the ground, not on it.
+        const labelled = (position, raised) => { if (labelGraphics) marked(position, "label", raised && onGround ? { ...labelGraphics, heightReference: C.HeightReference.RELATIVE_TO_GROUND } : labelGraphics, label.behind || "visible"); };
+        const upright = position => (paint.heading === undefined && !paint.model ? undefined
+          // A model's front is glTF's +Z, which Cesium turns to the east; ArcGIS draws it to the south at heading 0.
+          : C.Transforms.headingPitchRollQuaternion(position, new C.HeadingPitchRoll(C.Math.toRadians((paint.heading || 0) + (paint.model ? 90 : 0)), 0, 0)));
         const at = c => C.Cartesian3.fromDegrees(c[0], c[1], (onGround ? 0 : (Number(c[2]) || 0)) + offset);
         if (g.type === "Point" || g.type === "MultiPoint") {
           const points = g.type === "Point" ? [g.coordinates] : g.coordinates;
           for (const c of points) {
-            if (paint.object) {
+            const z = (onGround ? 0 : (Number(c[2]) || 0)) + offset;
+            if (paint.model) {
+              const own = heights.models.get(paint.model);
+              const scale = own && own.height > 0 && paint.height > 0 ? paint.height / own.height : 1;
+              const lift = !own ? 0 : paint.anchor === "bottom" ? -own.bottom * scale : paint.anchor === "center" ? -(own.bottom + own.height / 2) * scale
+                : paint.anchor === "top" ? -(own.bottom + own.height) * scale : 0;
+              const position = C.Cartesian3.fromDegrees(c[0], c[1], z + lift);
+              add({ position, orientation: upright(position),
+                model: { uri: paint.model, scale, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference,
+                  color: paint.tint ? fill : undefined, colorBlendMode: C.ColorBlendMode.MIX, colorBlendAmount: 0.6, shadows: C.ShadowMode.ENABLED,
+                  customShader: paint.glow ? modelGlow(paint.glow) : undefined } });
+              labelled(C.Cartesian3.fromDegrees(c[0], c[1], z + lift + (own ? own.bottom + own.height : 10) * scale + 1), true);
+            } else if (paint.object) {
               const h = paint.height || 10;
               // An upright object stands on its point: its centre is half its height above it.
-              add({ position: C.Cartesian3.fromDegrees(c[0], c[1], (onGround ? 0 : (Number(c[2]) || 0)) + offset + h / 2),
-                cylinder: paint.object === "cylinder" || paint.object === "cone" || paint.object === "tetrahedron" ? { length: h, topRadius: paint.object === "cylinder" ? paint.size / 2 : 0, bottomRadius: paint.size / 2, material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
-                box: paint.object === "cube" ? { dimensions: new C.Cartesian3(paint.size, paint.size, h), material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
-                ellipsoid: paint.object === "sphere" || paint.object === "diamond" ? { radii: new C.Cartesian3(paint.size / 2, paint.size / 2, h / 2), material: fill, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
-                label: labelGraphics });
+              const position = C.Cartesian3.fromDegrees(c[0], c[1], z + h / 2);
+              add({ position, orientation: upright(position),
+                cylinder: paint.object === "cylinder" || paint.object === "cone" || paint.object === "tetrahedron" ? { length: h, topRadius: paint.object === "cylinder" ? paint.size / 2 : 0, bottomRadius: paint.size / 2, material: surface, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
+                box: paint.object === "cube" ? { dimensions: new C.Cartesian3(paint.size, paint.size, h), material: surface, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined,
+                ellipsoid: paint.object === "sphere" || paint.object === "diamond" ? { radii: new C.Cartesian3(paint.size / 2, paint.size / 2, h / 2), material: surface, heightReference: onGround ? C.HeightReference.RELATIVE_TO_GROUND : heightReference } : undefined });
+              labelled(C.Cartesian3.fromDegrees(c[0], c[1], z + h + 1), true);
             } else if (paint.picture) {
-              add({ position: at(c), billboard: { image: paint.picture, width: paint.size, height: paint.size, heightReference, disableDepthTestDistance: onGround ? Number.POSITIVE_INFINITY : undefined }, label: labelGraphics });
+              marked(at(c), "billboard", { image: paint.picture, width: paint.size, height: paint.size, heightReference }, paint.behind || (onGround ? "visible" : "hidden"));
+              labelled(at(c));
             } else {
-              add({ position: at(c), point: { pixelSize: Math.max(2, paint.size), color: fill, outlineColor: edge || C.Color.WHITE, outlineWidth: edge ? 1 : 0, heightReference, disableDepthTestDistance: onGround ? Number.POSITIVE_INFINITY : undefined }, label: labelGraphics });
+              const behind = paint.behind || (onGround ? "visible" : "hidden"), size = Math.max(2, paint.size);
+              if (onGround && behind !== "visible") marked(at(c), "billboard", { ...disc(size, fill, edge), heightReference }, behind);
+              else marked(at(c), "point", { pixelSize: size, color: fill, outlineColor: edge || C.Color.WHITE, outlineWidth: edge ? 1 : 0, heightReference }, behind);
+              labelled(at(c));
             }
           }
         } else if (g.type === "LineString" || g.type === "MultiLineString") {
           const lines = g.type === "LineString" ? [g.coordinates] : g.coordinates;
           for (const line of lines) {
-            add({ polyline: { positions: line.map(at), width: Math.max(1, paint.width), material: fill, clampToGround: onGround } });
+            const path = paint.tube ? tubePath(line, c => heights.ground(c) + (onGround ? 0 : Number(c[2]) || 0) + offset + paint.tube.height / 2) : [];
+            if (path.length > 1) add({ polylineVolume: { positions: path, shape: tubeShape(paint.tube), material: surface, cornerType: C.CornerType.MITERED, shadows: C.ShadowMode.ENABLED } });
+            else add({ polyline: { positions: line.map(at), width: Math.max(1, paint.width), material: surface, clampToGround: onGround } });
           }
         } else if (g.type === "Polygon" || g.type === "MultiPolygon") {
           const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
@@ -1851,7 +2178,7 @@
             const base = onGround ? undefined : (Number(rings[0][0][2]) || 0) + offset;
             add({
               polygon: {
-                hierarchy, material: fill, outline: !!edge && !onGround, outlineColor: edge,
+                hierarchy, material: surface, outline: !!edge && !onGround, outlineColor: edge,
                 perPositionHeight: !onGround && !extruded && mode === "absolute-height",
                 height: extruded ? (onGround ? 0 : base) : (onGround ? undefined : base),
                 heightReference: extruded && onGround ? C.HeightReference.CLAMP_TO_GROUND : undefined,
@@ -1865,7 +2192,7 @@
               const ring = rings[0];
               const cx = ring.reduce((s, c) => s + c[0], 0) / ring.length;
               const cy = ring.reduce((s, c) => s + c[1], 0) / ring.length;
-              add({ position: C.Cartesian3.fromDegrees(cx, cy, extruded ? paint.extrude + 2 : 0), label: labelGraphics });
+              labelled(C.Cartesian3.fromDegrees(cx, cy, extruded ? paint.extrude + 2 : 0), extruded);
             }
           }
         }
@@ -1891,10 +2218,12 @@
         if (v._opacity !== opacity) {
           v._opacity = opacity;
           for (const e of v.source.entities.values) {
-            for (const kind of ["polygon", "polyline", "point", "box", "cylinder", "ellipsoid"]) {
+            for (const kind of ["polygon", "polyline", "polylineVolume", "point", "box", "cylinder", "ellipsoid", "model"]) {
               const g = e[kind];
               if (!g) continue;
-              const key = kind === "point" ? "color" : "material";
+              const key = kind === "point" || kind === "model" ? "color" : "material";
+              if (kind === "model" && !g.color) { if (opacity < 1) { e._gjsAlpha = 1; g.color = C.Color.WHITE.withAlpha(opacity); g.colorBlendMode = C.ColorBlendMode.HIGHLIGHT; } continue; }
+              if (g[key] && g[key]._gjsGlow) { if (e._gjsLight === undefined) e._gjsLight = g[key]; g[key] = e._gjsLight.withOpacity(opacity); continue; }
               const now = g[key] && g[key].getValue ? g[key].getValue(C.JulianDate.now()) : null;
               const base = now && (now.color || now);
               if (base && base.withAlpha) {
@@ -1905,7 +2234,50 @@
           }
         }
       }
+      this._applyGlow();
       this.engine.scene.requestRender();
+    }
+
+    /**
+     * Light of its own (`material.emissive`) needs colours brighter than white, which the scene keeps only while it draws
+     * in high dynamic range: turned on when a layer that is shown gives light, and off again when none does, so that a
+     * scene without such a layer is drawn as it always was. Around that light, the scene's glow (`lighting.glow`).
+     */
+    _applyGlow() {
+      const w = this.engine;
+      if (!w || !w.scene.highDynamicRangeSupported) return;
+      const shownAll = l => { for (let p = l; p; p = p.parent) if (p.visible === false) return false; return true; };
+      let lit = false;
+      for (const [layer] of this._views) if (!layer.layers && glows(layer.renderer) && shownAll(layer)) { lit = true; break; }
+      const glow = this.environment.lighting.glow;
+      w.scene.highDynamicRange = lit;
+      const halo = haloOf(w.scene);
+      const strength = lit && glow ? Number(glow.intensity) : 0;
+      if (halo) { halo.enabled = strength > 0; halo.uniforms.contrast = 0.5 + 3 * strength; halo.uniforms.stepSize = 1 + 2 * strength; }
+      this.glowing = lit;
+      w.scene.requestRender();
+    }
+
+    /**
+     * What a layer's shapes need before they are placed: each glTF model's own height, and, for tubes on the ground, the
+     * ground's height under them — a tube is a solid and is not laid on the ground by the engine, as a line is.
+     */
+    async _shapeHeights(features, renderer, onGround) {
+      const out = { models: new Map(), ground: () => 0 };
+      const layers = symbolsOf(renderer).map(s => (s.symbolLayers || [])[0]).filter(Boolean);
+      await Promise.all([...new Set(layers.filter(l => l.type === "Object" && l.resource && l.resource.href).map(l => l.resource.href))]
+        .map(async href => { out.models.set(href, await modelSize(href)); }));
+      if (!onGround || !layers.some(l => l.type === "Path") || this.engine.terrainProvider instanceof C.EllipsoidTerrainProvider) return out;
+      const key = c => `${c[0]},${c[1]}`;
+      const places = new Map();
+      for (const f of features) {
+        const g = f.geometry;
+        for (const line of !g ? [] : g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [])
+          for (const c of line) if (!places.has(key(c))) places.set(key(c), C.Cartographic.fromDegrees(c[0], c[1]));
+      }
+      try { await C.sampleTerrain(this.engine.terrainProvider, 11, [...places.values()]); } catch { return out; }
+      out.ground = c => { const p = places.get(key(c)); return p && Number.isFinite(p.height) ? p.height : 0; };
+      return out;
     }
 
     /** A graphics layer drawn again in place, its shapes as they are now. */
@@ -1936,6 +2308,8 @@
         const kept = {};
         if (e.polygon) { kept.polygon = e.polygon.material; e.polygon.material = cyan.withAlpha(0.55); }
         if (e.polyline) { kept.polyline = e.polyline.material; e.polyline.material = cyan; }
+        for (const kind of ["polylineVolume", "box", "cylinder", "ellipsoid"]) if (e[kind]) { kept[kind] = e[kind].material; e[kind].material = cyan.withAlpha(0.8); }
+        if (e.model) { kept.model = [e.model.color, e.model.colorBlendMode]; e.model.color = cyan; e.model.colorBlendMode = C.ColorBlendMode.MIX; }
         if (e.point) { kept.point = [e.point.outlineColor, e.point.outlineWidth]; e.point.outlineColor = cyan; e.point.outlineWidth = 3; }
         if (e.billboard) { kept.billboard = e.billboard.color; e.billboard.color = cyan; }
         lit.push([e, kept]);
@@ -1945,6 +2319,8 @@
         for (const [e, kept] of lit) {
           if (kept.polygon && e.polygon) e.polygon.material = kept.polygon;
           if (kept.polyline && e.polyline) e.polyline.material = kept.polyline;
+          for (const kind of ["polylineVolume", "box", "cylinder", "ellipsoid"]) if (kept[kind] && e[kind]) e[kind].material = kept[kind];
+          if (kept.model && e.model) { [e.model.color, e.model.colorBlendMode] = kept.model; }
           if (kept.point && e.point) { e.point.outlineColor = kept.point[0]; e.point.outlineWidth = kept.point[1]; }
           if (kept.billboard && e.billboard) e.billboard.color = kept.billboard;
         }
@@ -1976,6 +2352,7 @@
       if (v.source) w.dataSources.remove(v.source, true);
       if (layer.layers) for (const c of layer.layers) this._undraw(c);
       if (this.popup.layer === layer) this.popup.close();
+      this._applyGlow();
       w.scene.requestRender();
     }
 
@@ -2132,8 +2509,12 @@
       const picks = w.scene.drillPick(at, 5);
       const mapPoint = this.toMap(screen);
       const results = [];
+      const seen = new Set();
       for (const p of picks) {
         if (p && p.id && p.id._gjsLayer) {
+          // A feature drawn as several shapes — a marker seen faded behind a building, a label, two parts — is one answer.
+          if (p.id._gjsRow && seen.has(p.id._gjsRow)) continue;
+          seen.add(p.id._gjsRow);
           const props = p.id.properties ? p.id.properties.getValue(C.JulianDate.now()) : {};
           results.push(hitOf(p.id._gjsLayer, props || {}, mapPoint));
         } else if (p instanceof C.Cesium3DTileFeature || (p && p.content && p.content.tile && p.content.tile.i3sNode)) {
@@ -2152,7 +2533,9 @@
               const where = mapPoint && mapPoint.cartesian;
               const all = feature && node.getFieldsForFeature ? node.getFieldsForFeature(p.featureId)
                 : where && node.getFieldsForPickedPosition ? node.getFieldsForPickedPosition(where) : {};
-              Object.assign(attributes, all);
+              // I3S writes an empty integer as its type's smallest value, and Cesium hands that back as it is: shown as
+              // nothing, as ArcGIS shows it, not as -2147483648.
+              for (const [k, val] of Object.entries(all || {})) attributes[k] = val === -2147483648 || val === -32768 ? null : val;
             } catch { /* attributes this node does not have */ }
           }
           if (feature) for (const id of p.getPropertyIds ? p.getPropertyIds() : []) if (!(id in attributes)) attributes[id] = p.getProperty(id);
@@ -2238,6 +2621,12 @@
       this._weatherTick = () => { restore(); w.scene.requestRenderMode = true; };
     }
 
+    /**
+     * Whether left and right are the screen's in every language: a page whose own boxes are placed so — an experience or
+     * an app — says it with `data-corners="fixed"`, and the view's buttons then never come over them in Arabic.
+     */
+    _fixedCorners() { return !!this.container.closest('[data-corners="fixed"]'); }
+
     /** An element in one of the view's four corners — `top-left` by default — stacked in the order added. */
     _uiAdd(el, position) {
       if (!el) return;
@@ -2248,7 +2637,7 @@
         b.className = "gjsSceneUi";
         b.dataset.corner = corner;
         const [v, hz] = corner === "manual" ? ["top", "left"] : corner.split("-");
-        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 42}px;inset-inline-${hz === "left" ? "start" : "end"}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${hz === "left" ? "flex-start" : "flex-end"}`;
+        b.style.cssText = `position:absolute;inset-block-${v === "top" ? "start" : "end"}:${v === "top" ? 8 : 42}px;${this._fixedCorners() ? hz : `inset-inline-${hz === "left" ? "start" : "end"}`}:8px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:${(hz === "left") !== (this._fixedCorners() && getComputedStyle(this.container).direction === "rtl") ? "flex-start" : "flex-end"}`;
         if (getComputedStyle(this.container).position === "static") this.container.style.position = "relative";
         // Before the globe, whose credits would otherwise come between two corners in the tab order (ux round 93).
         const globe = this.container.querySelector(":scope > .cesium-widget");
@@ -2283,7 +2672,7 @@
   /** The label a layer shows: one field's value (graticula.js's reading), or null. */
   function labelOf(layer) {
     if (!layer.labelsVisible || !layer.labelingInfo) return null;
-    return G.labelOf ? G.labelOf(layer.labelingInfo) : null;
+    return G.labelOf(layer.labelingInfo);
   }
 
   /** A CSV layer's rows as GeoJSON points, from its latitude and longitude columns. */
@@ -2314,7 +2703,7 @@
       this.el.setAttribute("role", "dialog");
       this.el.setAttribute("aria-label", "Feature details");
       this.el.tabIndex = -1;
-      view.container.style.position = view.container.style.position || "relative";
+      if (getComputedStyle(view.container).position === "static") view.container.style.position = "relative";
       view.container.append(this.el);
       this.el.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(true); } });
       this.el.addEventListener("click", e => {
@@ -2356,7 +2745,7 @@
       // Beside the column of buttons in its corner, never over it (ux round 93).
       const side = corner => { const c = this.view.container.querySelector(`:scope > .gjsSceneUi[data-corner="${corner}"]`); return c && c.children.length ? c.offsetWidth + 16 : 0; };
       const end = side("top-right"), start = side("top-left");
-      this.el.style.insetInlineEnd = end ? `${end + 8}px` : "";
+      if (this.view._fixedCorners && this.view._fixedCorners()) { this.el.style.insetInlineEnd = "auto"; this.el.style.right = `${end + 8}px`; } else this.el.style.insetInlineEnd = end ? `${end + 8}px` : "";
       // Nor over the other corner's column, on a narrow view.
       this.el.style.maxWidth = end || start ? `min(360px, calc(100% - ${end + start + 16}px))` : "";
       this.el.hidden = false;
@@ -2376,6 +2765,7 @@
     const css = document.createElement("style");
     css.id = "gjs-scene-css";
     css.textContent = `
+.cesium-widget-credits :is(.cesium-credit-textContainer,.cesium-credit-expand-link){display:inline-block;unicode-bidi:isolate;margin-inline:4px}
 .gjsPopup{position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:5;max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;
   background:var(--surface,#fff);color:var(--text,#1f2933);border:1px solid var(--line,#c9d2cc);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px}
 .gjsPopup header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 10px;border-block-end:1px solid var(--line,#c9d2cc);position:sticky;top:0;background:inherit}

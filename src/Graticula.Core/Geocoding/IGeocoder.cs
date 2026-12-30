@@ -37,6 +37,7 @@ public interface IGeocoder
     /// <param name="latitude">Latitude, degrees.</param>
     /// <param name="radiusMeters">How far to look, or null for the engine's own default.</param>
     /// <param name="language">The language names should be in, or null for the engine's default.</param>
+    /// <param name="kinds">The kinds of place wanted, or null for what the engine answers of itself.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The place, or null.</returns>
     /// <exception cref="GeocoderUnavailableException">The engine could not be asked or did not answer.</exception>
@@ -45,6 +46,7 @@ public interface IGeocoder
         double latitude,
         double? radiusMeters,
         string? language,
+        IReadOnlySet<GeocodePlaceKind>? kinds,
         CancellationToken cancellationToken);
 }
 
@@ -68,7 +70,14 @@ public sealed record GeocodeSearch(
     GeocodeBox? Within = null,
     string? Language = null,
     IReadOnlySet<GeocodePlaceKind>? Kinds = null,
-    IReadOnlySet<string>? Countries = null);
+    IReadOnlySet<string>? Countries = null)
+{
+    /// <summary>Whether a number just past the end of a street's range is put at that end — ADR-380 §5.4, ArcGIS's <c>matchOutOfRange</c>.</summary>
+    public bool OutOfRange { get; init; } = true;
+
+    /// <summary>Whether a number missing among address points is put between its neighbours — ArcGIS's <c>interpolatePointAddress</c>.</summary>
+    public bool BetweenPoints { get; init; }
+}
 
 /// <summary>A box in longitude and latitude.</summary>
 /// <param name="West">Smallest longitude.</param>
@@ -100,6 +109,18 @@ public enum GeocodePlaceKind
     /// <c>Subaddress</c>.
     /// </summary>
     Subaddress,
+
+    /// <summary>A house number put along a street's address range (ADR-380).</summary>
+    StreetAddress,
+
+    /// <summary>A house number past the end of a street's address range, put at that end (ADR-380).</summary>
+    StreetAddressExt,
+
+    /// <summary>Where two streets meet (ADR-380).</summary>
+    StreetInt,
+
+    /// <summary>A house number put between the address points of its neighbours (ADR-380).</summary>
+    PointAddressInt,
 }
 
 /// <summary>One place an engine found.</summary>
@@ -120,6 +141,18 @@ public sealed record GeocodePlace(double Longitude, double Latitude, GeocodePlac
 
     /// <summary>The street.</summary>
     public string? Street { get; init; }
+
+    /// <summary>The street that crosses it, of an intersection (ADR-380).</summary>
+    public string? CrossStreet { get; init; }
+
+    /// <summary>The number where the range begins that a number was put on (ADR-380).</summary>
+    public string? AddNumFrom { get; init; }
+
+    /// <summary>The number where that range ends.</summary>
+    public string? AddNumTo { get; init; }
+
+    /// <summary>The side of the street, <c>L</c> or <c>R</c> of the line as it is drawn, when the range is of one side.</summary>
+    public string? Side { get; init; }
 
     /// <summary>The neighbourhood or locality.</summary>
     public string? Neighborhood { get; init; }

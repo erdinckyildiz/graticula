@@ -96,6 +96,10 @@ public sealed class OracleFeatureSourceTests
             .Skip(20).Take(10).Select(f => f.Id)];
 
         Assert.Equal(expected, page.Select(f => f.Id));
+
+        // ArcGIS Pro's own order for text, orderByFields=UPPER(AD) (ADR-083 §5.7).
+        Assert.Equal(10, (await AllAsync(
+            Places(), new FeatureQuery(10, fields: ["AD"], offset: 20, orderBy: [new SortKey("AD", Descending: true, TextFold.Upper)]))).Count);
     }
 
     /// <summary>The FeatureServer asks for the object id among the fields; Oracle refused that once (ORA-00960).</summary>
@@ -325,7 +329,7 @@ public sealed class OracleFeatureSourceTests
     }
 
     /// <summary>A projector for a test that never asks for another reference.</summary>
-    private sealed class StillProjector : IProjector
+    internal sealed class StillProjector : IProjector
     {
         public Task<(IReadOnlyList<Geometry> Projected, ProjectionProvenance Provenance)> ProjectAsync(
             IReadOnlyList<Geometry> geometries, int fromSrid, int toSrid, CancellationToken cancellationToken) =>

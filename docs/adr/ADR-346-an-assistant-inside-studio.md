@@ -203,7 +203,11 @@ None recorded.
 ## Conditions
 
 1. **A real Anthropic key drives the panel to make a form from one sentence**, in confirm mode, and the form takes an
-   answer.
+   answer. **DISCHARGED 2026-12-26** on dev.graticula.com with the owner's Anthropic key and `claude-haiku-5-5`: from
+   one sentence, in confirm mode, the panel proposed `create_form`, the card was approved, and the form *zz panel form
+   1226* was made, published from Studio and answered (`sign_damaged = yes`, read back from its layer). A second run
+   through `/content/assistant/turn` made and published *zz asst check 1226* the same way. The night's other real-model
+   turns (ADR-348 condition 1) found faults in the panel, recorded there.
 2. **The same with a real OpenAI key.**
 3. **ux-designer reviews the panel and the administrator's switch**, and its findings are fixed or answered. **DISCHARGED 2026-12-12** — four rounds on the
    local fixture at 1440, 1024, 390 and 320, light and dark. Round 1 said rework with ten findings: the decision buttons

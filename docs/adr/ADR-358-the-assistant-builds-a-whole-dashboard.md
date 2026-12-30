@@ -79,16 +79,24 @@ this cost.
 3. **A layout in rows when no neighbour is named.** Figures and controls (indicator, text and the three selectors)
    share a short row, four to a row. The other kinds go three to a row, and a map takes two places. A gauge goes with
    the tall kinds, because its arc was cut off in a short row on dev. Each widget goes into the first row of its kind
-   that has room, so a selector added after a chart still joins the short row above it. A short row is one third the
-   height of a tall one. A dashboard whose root runs across, as the designer writes it, keeps that root as its first
+   that has room, so a selector added after a chart still joins the short row above it. A short row is half the
+   height of a tall one. *(Amended 2026-12-26: it was one third, and in ArcGIS Dashboards at 1600 by 1000 that left an
+   indicator 58 px high with its caption under its number; at a half the caption read whole — measured on a production
+   ArcGIS Enterprise portal under condition 3.)* A dashboard whose root runs across, as the designer writes it, keeps that root as its first
    row. `nextTo` and `side` work as before.
 4. **Selectors are wired.** A selector filters every other widget whose dataset reads its layer, and every layer of a
    map in the dashboard that is drawn from that layer. The target keys are the designer's: `{widget id}#{dataset}` and
-   `{map id}#{layer id}`. A number selector's field is mapped as `filterField` (observed, 4.33.0). A date selector's
-   is mapped as `value`, as the designer writes it, and that name is not observed. A selector with nothing to filter
+   `{map id}#{layer id}`. A number selector's field is mapped as `filterField` (observed, 4.33.0), and so is a date
+   selector's. *(Amended 2026-12-26: it was mapped as `value`, unobserved, and ArcGIS Dashboards drew the date
+   selector but filtered nothing with it; its own editor showed no field for that name and, given the target field,
+   wrote `filterField` (ArcGIS Dashboards 5.0.0 on a production ArcGIS Enterprise portal). The designer writes it
+   too. A dashboard saved with `value` still filters in Studio, whose runtime takes a target's first mapping when the
+   source name is not found.)* A selector with nothing to filter
    says so in the notes.
 5. **A legend shows the dashboard's first map.** A gauge's end is the `max` that was sent, else the statistic over the
-   whole layer, so a filtered value is read against all of it. A number selector's limits are the field's minimum and
+   whole layer, so a filtered value is read against all of it. *(Amended 2026-12-26: that holds for a count and a sum.
+   An average, least or greatest value ends at the field's greatest value over the whole layer, because its own total
+   drew a full arc before any filter and ran past the end after one — an average capacity on dev was 100.5 of 100.5.)* A number selector's limits are the field's minimum and
    maximum.
 6. **The data is checked, and the answer says what was found.** A chart or category selector without `groupBy` gets
    the first text field with 2 to 25 values, where no value belongs to one feature only and the field is mostly filled.
@@ -98,7 +106,7 @@ this cost.
    A field that was named and is mostly empty is kept,
    with a note. A list whose bold first line is mostly empty gets a note. The tool's description tells the model to
    read `notes` before it reports.
-7. **`INFERRED`:** "mostly empty" means null or blank in at least half of the features, counted with two count
+7. **Confirmed by the owner 2026-12-26 (was `INFERRED`):** "mostly empty" means null or blank in at least half of the features, counted with two count
    queries. The grouped answer is not used for this, because a field with hundreds of values is answered in pages and
    its null group need not be on the first: on dev, `class` (null in 77%) passed with no note until this was changed. The owner did not name a
    threshold.
@@ -121,8 +129,31 @@ is told when the data it chose will draw badly.
 
 ## Conditions
 
-1. The owner confirms §5.7.
+1. The owner confirms §5.7. **DISCHARGED 2026-12-26** — confirmed as written, half the features null or blank
+   (*"Yarı kalsın"*, asked with the 25% and 75% alternatives).
 2. A test reads `dashboard-designer.js` `template` and fails when a kind's keys differ from `WidgetTemplate`'s, so
-   the two copies cannot drift apart unnoticed.
+   the two copies cannot drift apart unnoticed. **DISCHARGED 2026-12-26** —
+   [TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests](../../tests/Graticula.Host.Tests/TheDesignersWidgetTemplateAndTheMcpCopyAgreeTests.cs)
+   reads each `case` of `template` from the source and compares its top-level keys, `base` included, with what
+   `WidgetTemplate` writes for the same type, and checks that the two offer the same fourteen types (`WidgetType` is
+   `internal` for it). All fourteen agreed when it was written. As a control, renaming the table's
+   `editColumnPlacement` in the designer made it fail with both names, and the rename was reverted. It compares
+   top-level keys only: a nested key that differs, such as one inside a gauge's `chartConfig`, is not caught.
 3. A dashboard the assistant builds with one of each kind is opened in ArcGIS Dashboards, and every widget draws there
-   (the date selector's `value` field map is the unobserved part).
+   (the date selector's `value` field map is the unobserved part). **DISCHARGED 2026-12-26.** On dev the owner's key
+   with `claude-haiku-5-5` was asked for a dashboard of a 24-point layer with one widget of each kind. It called
+   `create_dashboard`, then `update_dashboard` with fourteen widgets. The dashboard, its web map and a link to the dev
+   layer were added to a production ArcGIS Enterprise portal as private items, by owner permission (*"Prod ortamında
+   test et"*), and deleted after the run, permanently; nothing else was written there. In headless Chrome every widget
+   drew in ArcGIS Dashboards from the dev server. Choosing *Clinic* in the category selector redrew the indicator as 6
+   and sent `kind='Clinic'`; a date range sent `opened BETWEEN timestamp …`. Studio's runtime and designer drew the
+   same dashboard. The run found four faults, all fixed the same night and measured again on a rebuilt dashboard:
+   (a) **the date selector filtered nothing in ArcGIS**: its editor showed no field for `value` and, given one, wrote
+   `filterField` (§5.4 amended; ADR-320 (s) refuted); (b) every chart and pie put a 400 in the console, because
+   ArcGIS Dashboards counts a chart's groups with `returnCountOnly` and `returnIdsOnly` beside `outStatistics`, which
+   this server refused — ArcGIS Server drops the statistics there, observed on three production layers, and now so
+   does this server (`FeatureServerQueryParameters`); (c) a gauge of an average ended at the average itself, a full
+   arc before any filter (§5.5 amended); (d) the short row left the indicator 58 px high in ArcGIS, its caption under
+   its number (§5.3 amended). Seen and not changed: ArcGIS drew a bar chart of four equal counts on an axis starting
+   at 4 or 5, its own automatic axis; and a widget the model gives no caption has none, except the indicator and gauge.
+   The screenshots stay outside the repository because they show Esri's application (`D:\temp\n1226-dash-prod`).

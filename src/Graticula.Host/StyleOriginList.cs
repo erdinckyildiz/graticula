@@ -34,10 +34,49 @@ namespace Graticula.Host;
 /// an origin removed from the list does anyway.
 /// </para>
 /// </remarks>
-internal sealed class StyleOriginList
+internal sealed class StyleOriginList : OriginList
 {
     /// <summary>The setting's name in the store.</summary>
     public const string Name = "style_origins";
+
+    /// <summary>Creates the reader.</summary>
+    /// <param name="store">Where the list is kept.</param>
+    /// <param name="clock">What now is.</param>
+    public StyleOriginList(IServerSettingStore store, TimeProvider clock)
+        : base(Name, store, clock)
+    {
+    }
+}
+
+/// <summary>
+/// The sites whose pages, pictures and videos a story, an experience or a dashboard may show inside itself — ADR-384 §5.4.
+/// </summary>
+/// <remarks>
+/// <b>Apart from the style list, because it widens something else.</b> A style source may be fetched by every page of the
+/// console; a content source may be framed, and only by the pages that draw what members wrote. An administrator who allows
+/// a video site has not allowed it to receive every page's requests, nor the reverse. Empty until somebody fills it, and
+/// then an embed is a link.
+/// </remarks>
+internal sealed class ContentOriginList : OriginList
+{
+    /// <summary>The setting's name in the store.</summary>
+    public const string Name = "content_origins";
+
+    /// <summary>Creates the reader.</summary>
+    /// <param name="store">Where the list is kept.</param>
+    /// <param name="clock">What now is.</param>
+    public ContentOriginList(IServerSettingStore store, TimeProvider clock)
+        : base(Name, store, clock)
+    {
+    }
+}
+
+/// <summary>
+/// A list of https origins kept as one named setting, held for thirty seconds — ADR-094, and ADR-384 for a second one.
+/// </summary>
+internal abstract class OriginList
+{
+    private readonly string _name;
 
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
 
@@ -48,10 +87,12 @@ internal sealed class StyleOriginList
     private (Reading Reading, DateTimeOffset At)? _held;
 
     /// <summary>Creates the reader.</summary>
+    /// <param name="name">The setting's name in the store.</param>
     /// <param name="store">Where the list is kept.</param>
     /// <param name="clock">What now is.</param>
-    public StyleOriginList(IServerSettingStore store, TimeProvider clock)
+    protected OriginList(string name, IServerSettingStore store, TimeProvider clock)
     {
+        _name = name;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
@@ -92,7 +133,7 @@ internal sealed class StyleOriginList
     /// <returns>The reading.</returns>
     public async Task<Reading> ReadAsync(CancellationToken cancellation)
     {
-        StoredSetting? stored = await _store.ReadAsync(Name, cancellation).ConfigureAwait(false);
+        StoredSetting? stored = await _store.ReadAsync(_name, cancellation).ConfigureAwait(false);
         Reading reading = new(Parse(stored?.Value), stored?.ChangedAt);
 
         lock (_gate)
@@ -115,7 +156,7 @@ internal sealed class StyleOriginList
 
         StoredSetting? before = await _store
             .WriteAsync(
-                Name,
+                _name,
                 origins.Count == 0 ? null : JsonSerializer.Serialize(origins.Select(o => o.Text)),
                 changedBy,
                 cancellation)

@@ -1213,6 +1213,7 @@ public sealed class GeoParquetFeatureSource
             return geometry;
         }
 
+        geometry = await WideFilters.WithinAsync(geometry, from, _layer.Srid, this, cancellationToken).ConfigureAwait(false);
         (IReadOnlyList<Geometry> projected, _) = await _projector
             .ProjectAsync([geometry], from, _layer.Srid, cancellationToken)
             .ConfigureAwait(false);
@@ -1357,13 +1358,13 @@ public sealed class GeoParquetFeatureSource
 
             foreach (SortKey key in query.OrderBy)
             {
-                sql.Append(", ").Append(GeoParquetFolder.Quote(key.Field)).Append(key.Descending ? " desc" : " asc");
+                sql.Append(", ").Append(key.Over(GeoParquetFolder.Quote(key.Field))).Append(key.Descending ? " desc" : " asc");
             }
         }
         else if (query.OrderBy.Count > 0)
         {
             sql.Append(" order by ").Append(string.Join(", ", query.OrderBy.Select(
-                k => GeoParquetFolder.Quote(k.Field) + (k.Descending ? " desc" : " asc"))));
+                k => k.Over(GeoParquetFolder.Quote(k.Field)) + (k.Descending ? " desc" : " asc"))));
 
             // D-21's tiebreak, for D-21's reason: an order on a column that is not unique is not a
             // total order, and paging over it repeats and skips rows.

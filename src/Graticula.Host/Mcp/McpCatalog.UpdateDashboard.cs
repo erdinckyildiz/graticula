@@ -104,7 +104,7 @@ internal static partial class McpCatalog
         Dictionary<string, string> form = F();
         form["text"] = document.ToJsonString();
         RestAnswer saved = await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/update", Form: form), t).ConfigureAwait(false);
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/update", Form: form), t).ConfigureAwait(false);
 
         if (saved.Refused || saved.Json?["success"]?.GetValueKind() == System.Text.Json.JsonValueKind.False)
         {
@@ -158,6 +158,23 @@ internal static partial class McpCatalog
     /// <summary>The kinds a widget spec names, in the order the tools' descriptions list them.</summary>
     internal const string WidgetKinds = "indicator, gauge, chart, list, table, details, map, legend, text, embed, categorySelector, numberSelector or dateSelector";
 
+    /// <summary>One widget, as <c>create_dashboard</c> and <c>update_dashboard</c> take it.</summary>
+    private static Schema WidgetShape() => new Schema()
+        .Text("type", "What kind it is.", true, "indicator", "gauge", "chart", "list", "table", "details", "map", "legend", "text", "embed", "categorySelector", "numberSelector", "dateSelector")
+        .Text("name", "Its name in the designer.")
+        .Text("caption", "The heading over it.")
+        .Text("layer", "Its data, as folder/name/{layer id}: every kind but map, legend, text and embed.")
+        .Text("statistic", "What an indicator, gauge or chart shows.", false, "count", "sum", "avg", "min", "max")
+        .Text("field", "The field a sum, average, minimum or maximum is of, or the field a number or date selector filters by.")
+        .Text("groupBy", "A chart's or category selector's field.")
+        .Text("chart", "A chart's kind. Default bar.", false, "bar", "pie")
+        .Texts("fields", "The fields a list or table shows; a list's first is its bold line.")
+        .Number("max", "A gauge's end. Default a count's or sum's total over the whole layer, or the field's greatest value for avg, min and max.")
+        .Text("mapItemId", "The web map a map widget shows.")
+        .Text("text", "What a text widget says; a blank line starts a new paragraph.")
+        .Text("url", "An embed's https address.")
+        .Text("content", "What an embed shows.", false, "image", "document", "video");
+
     /// <summary>
     /// Widgets that hold one figure or one control: they share a short band, four to a row (the grid's small kind). A
     /// gauge is not one: its arc was cut off in the short row (dev, 2026-12-16).
@@ -192,7 +209,7 @@ internal static partial class McpCatalog
     internal static string StatisticName(string type, string field) =>
         $"{(string.IsNullOrEmpty(type) ? "count" : type).ToUpperInvariant()}_{(string.IsNullOrEmpty(field) ? "OBJECTID" : field).ToUpperInvariant()}";
 
-    private static string WidgetType(string kind, string? chart) => kind.Trim() switch
+    internal static string WidgetType(string kind, string? chart) => kind.Trim() switch
     {
         "indicator" => "indicatorWidget",
         "list" => "listWidget",
@@ -413,7 +430,7 @@ internal static partial class McpCatalog
 
         foreach (JsonNode? node in specs ?? [])
         {
-            if (node is not JsonObject spec)
+            if (node.ObjectOrNull() is not { } spec)
             {
                 throw new McpArgumentException($"Each of '{argument}' is an object {{type, ...}}.");
             }
@@ -624,9 +641,14 @@ internal static partial class McpCatalog
                 {
                     widget["chartConfig"]!["series"]![0]!["x"] = statistic;
 
-                    // The arc's end: what was said, else the statistic over the whole layer, so a filtered value is
-                    // read against all of it. A gauge left at 0 to 100 showed a count of a million as a full arc.
-                    double? max = spec["max"] is JsonValue m && m.TryGetValue(out double said) ? said : await StatisticOfAsync(c, at, definition, t).ConfigureAwait(false);
+                    // The arc's end: what was said, else what the value can reach over the whole layer, so a filtered
+                    // value is read against all of it. A gauge left at 0 to 100 showed a count of a million as a full
+                    // arc. A count or a sum reaches its own total; an average, a least or a greatest value reaches the
+                    // field's greatest, and its own total would be a full arc before any filter and past the end after
+                    // one (an average capacity on dev, 2026-12-26: 100.5 of 100.5).
+                    JsonObject reach = statisticType is "count" or "sum" ? definition
+                        : new JsonObject { ["statisticType"] = "max", ["onStatisticField"] = statisticField, ["outStatisticFieldName"] = "high" };
+                    double? max = spec["max"] is JsonValue m && m.TryGetValue(out double said) ? said : await StatisticOfAsync(c, at, reach, t).ConfigureAwait(false);
 
                     if (max is > 0)
                     {
@@ -937,7 +959,10 @@ internal static partial class McpCatalog
             string itemId = by["itemId"]!.ToString();
             int layerId = by["layerId"]!.GetValue<int>();
             string field = by["field"]!.ToString();
-            string sourceName = selector["type"]?.ToString() == "numericSelectorWidget" ? "filterField" : "value";
+            // Both selectors' source name is `filterField`: the number selector's observed at 4.33.0, the date
+            // selector's on 2026-12-26, when ArcGIS Dashboards 5.0.0 wrote it and ignored the `value` written here
+            // before, so a date range filtered nothing there (ADR-358 condition 3).
+            const string sourceName = "filterField";
             bool needsField = selector["type"]?.ToString() is "numericSelectorWidget" or "dateSelectorWidget";
             JsonArray targets = [];
 
@@ -1356,11 +1381,12 @@ internal static partial class McpCatalog
             });
         }
 
-        // A short row a third of a tall one: the share each row has of the page.
+        // A short row half a tall one: the share each row has of the page. A third (until 2026-12-26) left an
+        // indicator 58 px in ArcGIS Dashboards at 1600 by 1000, its caption under its number; at a half it read whole.
         foreach (JsonObject r in elements.OfType<JsonObject>())
         {
             r["width"] = 1;
-            r["height"] = r["elements"] is JsonArray kids && kids.Count > 0 && RowIsSmall(root, kids) ? 1.0 : 3.0;
+            r["height"] = r["elements"] is JsonArray kids && kids.Count > 0 && RowIsSmall(root, kids) ? 1.0 : 2.0;
         }
 
         NormaliseFractions(root);

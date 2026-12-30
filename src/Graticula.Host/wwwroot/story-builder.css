@@ -1,0 +1,159 @@
+/*
+  Studio's story builder — ADR-384 §5.6: the bar, the panel, the dialogs and what marks a block as one that can be
+  changed. The page keeps the story's own colours (story.css); what is here keeps Studio's. Sizes and places are logical.
+*/
+/* TOKENS-FROM: console.css, which the story's theme covers on the page itself. */
+#stBuild, #sbTools, .sbDialog {
+  color-scheme: light;
+  --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3; --ink: #101826; --muted: #566275; --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+  --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --on-accent: #ffffff; --alert: #a5342a; --round: 5px;
+  --st-accent: #1257c2; font: 14px/1.45 var(--sans); color: var(--ink);
+}
+:root[data-theme="dark"] :is(#stBuild, #sbTools, .sbDialog) {
+  color-scheme: dark;
+  --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840; --ink: #e6ebf4; --muted: #9aa7bd; --rule: #1f2b40; --rule-strong: #2b3a55; --control-edge: #62739a;
+  --accent: #2563eb; --accent-soft: #11264a; --accent-ink: #6aa6ff; --on-accent: #ffffff; --alert: #f58a7f; --st-accent: #6aa6ff;
+}
+body.designing { --panel: 340px; padding-inline-end: var(--panel); }
+body.designing #stBar { display: none; }
+#stBuild button, .sbDialog button { background: var(--surface); border: 1px solid var(--control-edge); border-radius: var(--round); color: var(--ink); min-height: 32px; padding: 5px 12px; font: 500 13px/1.4 var(--sans); }
+#stBuild button:hover, .sbDialog button:hover { border-color: var(--accent); color: var(--accent-ink); }
+#stBuild button.primary, .sbDialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#stBuild button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+#stBuild button[aria-disabled="true"], .sbDialog button[aria-disabled="true"] { opacity: .5; cursor: default; }
+#stBuild a, .sbDialog a { color: var(--accent-ink); }
+#stBuild :is(input, select, textarea), .sbDialog :is(input, select, textarea) { background: var(--surface); color: var(--ink); border: 1px solid var(--control-edge); border-radius: var(--round); min-height: 34px; padding: 5px 9px; font: 14px/1.4 var(--sans); max-width: 100%; }
+#stBuild input:is([type=checkbox], [type=radio]), .sbDialog input:is([type=checkbox], [type=radio]) { min-height: 0; width: 17px; height: 17px; padding: 0; accent-color: var(--accent); flex: none; margin: 0; }
+#stBuild input[type=color], .sbDialog input[type=color] { padding: 2px; width: 56px; }
+#stBuild :is(input, textarea)[aria-invalid], .sbDialog :is(input, textarea)[aria-invalid] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+
+/* ---- the bar ---- */
+#sbBar { position: sticky; inset-block-start: 0; z-index: 45; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; margin-inline-end: calc(-1 * var(--panel)); background: var(--surface); border-block-end: 1px solid var(--rule-strong); }
+#stBuild { position: sticky; inset-block-start: 0; z-index: 45; }
+#sbHome { display: grid; place-items: center; min-width: 32px; min-height: 32px; font-size: 18px; text-decoration: none; border-radius: var(--round); }
+[dir="rtl"] #sbHome { transform: scaleX(-1); }
+#sbTitle { flex: 0 1 auto; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sbSays { flex: 1 1 0; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; max-height: 2.7em; overflow: hidden; }
+#sbSays.bad { color: var(--alert); font-weight: 600; max-height: none; }
+.sbBarEnd { display: flex; gap: 6px; margin-inline-start: auto; flex: none; }
+.sbCount:not([hidden]) { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: 12px; text-align: center; }
+#sbPanelShow, #sbMore { display: none; } #sbRest { display: contents; }
+#sbMore { font-size: 18px; }
+
+#sbHalt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 16px; margin-inline-end: calc(-1 * var(--panel)); background: var(--alert-soft); border-block-end: 1px solid var(--alert-line); font: 14px/1.45 var(--sans); } #sbHalt p { margin: 0; flex: 1 1 320px; color: var(--alert); font-weight: 600; } #sbHalt span { color: var(--ink); }
+body.halted :is(#sbPanel, .sbAdd, .sbHandle, #sbPublish, #sbUndo, #sbRest, #sbMore, #sbTools) { display: none; } body.halted { --panel: 0px; }
+
+/* ---- the panel ---- */
+#sbPanel { position: fixed; z-index: 44; inset-block: 48px 0; inset-inline-end: 0; width: var(--panel); overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--rule-strong); }
+.sbPanelIn { padding: 16px 16px 48px; } .sbPanelBar { display: none; }
+#sbPanel h2, .sbDialog h2 { margin: 0; font: 600 17px/1.35 var(--sans); }
+#sbPanel h2:focus-visible { outline-offset: 4px; }
+#sbPanel h3 { margin: 0 0 8px; font: 600 14px/1.4 var(--sans); }
+#sbPanel h4 { margin: 10px 0 0; font: 600 13px/1.4 var(--sans); }
+.sbGroup { margin-block-start: 18px; padding-block-start: 14px; border-block-start: 1px solid var(--rule); }
+.sbGroup > button { margin-block-end: 10px; }
+.sbTrail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-block-end: 4px; }
+#stBuild .sbLink { border: 0; background: none; padding: 4px 2px; min-height: 28px; color: var(--accent-ink); text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.sbActs, .sbRow, .sbInks, .sbTools3 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sbActs { margin-block-start: 10px; }
+.sbInks, .sbTools3, .sbGroup .sbRow { margin-block-end: 10px; }
+.sbInks .sbField { margin: 0; display: flex; align-items: center; gap: 6px; } .sbInks .sbField label { margin: 0; font-weight: 400; } .sbInks .sbWhy { display: none; }
+#stBuild .sbTools3 button { min-width: 34px; }
+#stBuild .sbInk { width: 32px; padding: 0; background: var(--ink-is); }
+.sbField { margin-block-end: 12px; } .sbField > label { display: block; margin-block-end: 4px; font-weight: 600; font-size: 13px; }
+.sbField > :is(input:not([type=color], [type=number]), select, textarea) { width: 100%; }
+.sbField.check > label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 14px; } .sbField.check > label input { margin-block-start: 2px; }
+.sbHint { margin: 8px 0 10px; color: var(--muted); font-size: 13px; }
+.sbWhy { margin: 8px 0 0; color: var(--alert); font-size: 13px; font-weight: 600; } .sbWhy:empty { display: none; }
+.sbCode { font-family: var(--mono) !important; font-size: 13px !important; }
+.sbList { margin: 0 0 12px; padding: 0; list-style: none; border: 1px solid var(--rule); border-radius: var(--round); } .sbList:empty { display: none; }
+.sbList > li { display: flex; align-items: center; gap: 4px; padding: 4px 8px; } .sbList > li + li { border-block-start: 1px solid var(--rule); }
+.sbList > li > .sbLink, .sbList > li > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; } .sbList > li.now { background: var(--accent-soft); }
+.sbList > li > .sbField { margin: 4px 0; min-width: 0; flex: 1; }
+.sbList.tall > li { display: grid; gap: 6px; padding: 10px; justify-items: start; } .sbList.tall > li > .sbField { width: 100%; margin: 0; } .sbList.tall .sbRow { margin: 0; }
+#stBuild .sbSmall { min-height: 28px; padding: 2px 7px; font-size: 12px; }
+.sbTag { padding: 1px 7px; border: 1px solid var(--rule-strong); border-radius: 9px; font-size: 12px; color: var(--muted); }
+.sbRight { display: flex; gap: 8px; align-items: center; }
+.sbThemes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; } .sbThemes legend, .sbTools2 legend, .sbLayers legend { padding: 0; margin-block-end: 6px; font-weight: 600; font-size: 13px; }
+.sbThemes label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--rule-strong); border-radius: var(--round); cursor: pointer; } .sbThemes label:has(:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sbThemes i { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 3px; background: var(--p); color: var(--i); font: 600 13px/1 var(--sans); border: 1px solid var(--rule-strong); border-block-end: 4px solid var(--a); }
+
+/* ---- blocks on the page ---- */
+#stMain :is([data-node], [data-entry]) { scroll-margin-block: 64px; }
+#stMain .stFlow { padding-block-end: 90px; }
+#stMain [data-node]:not(.stDeck, .stSlide):hover { outline: 1px dashed var(--st-muted); outline-offset: 4px; }
+#stMain [data-node]:focus-visible { outline: 3px solid var(--st-accent); outline-offset: 4px; }
+#stMain .sbChosen { outline: 2px solid var(--st-accent) !important; outline-offset: 4px; }
+#stMain .stSlide.sbChosen, #stMain .stSide.sbChosen, #stMain .stTour.sbChosen, #stMain .stCover.sbChosen { outline-offset: -3px !important; }
+#stMain [contenteditable=true] { cursor: text; min-height: 1.4em; }
+#stMain .sbEmpty { position: relative; } #stMain .sbEmpty::before { content: attr(data-empty); position: absolute; inset-inline: 0; color: var(--st-muted); pointer-events: none; font-weight: 400; font-style: normal; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* What an empty block says is the page's, so it runs the page's way. */
+[dir="rtl"] #stMain .sbEmpty::before { direction: rtl; text-align: start; }
+#stMain :is(ul, ol).sbEmpty::before { inset-inline-start: 1.5em; }
+.stCover :is(h1, .stSummary, .stByline):empty::before { opacity: .75; }
+.stCover h1:empty::before { content: "—"; }
+.stBlock[tabindex] { cursor: pointer; }
+.stEmpty { margin: 0; padding: 28px 16px; border: 1px dashed var(--st-muted); border-radius: 4px; text-align: center; color: var(--st-muted); }
+.sbAdd { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 36px; padding: 6px; border: 1px dashed var(--st-muted); border-radius: 4px; background: transparent; color: var(--st-muted); font: 14px/1.4 var(--sans); }
+.sbAdd:hover:not(:disabled) { border-color: var(--st-accent); color: var(--st-accent); border-style: solid; }
+.stStage { cursor: pointer; } .stStage::after { content: ""; position: absolute; inset: 0; z-index: 5; }
+.stNothing { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; z-index: 6; } .stNothing button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--st-muted); border-radius: 5px; background: var(--st-paper); color: var(--st-ink); font: 600 15px/1.4 var(--sans); }
+/* Words being written are not hidden behind the picture that a reader's phone keeps above them. */
+@media (max-width: 760px) { .stSide.docked .stStage, .stSide.docked.end .stStage, .stTour .stTourMap, .stTour.guided .stTourMap, .stTour.guided.end .stTourMap, .stTour.guided.media-focused .stTourMap { position: relative; inset-block-start: 0; } #stMain * { scroll-margin-block-start: 0 !important; } }
+#sbTools { position: absolute; z-index: 30; display: flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--control-edge); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
+#sbTools button { min-height: 28px; min-width: 30px; padding: 2px 6px; border: 0; border-radius: 4px; background: var(--surface); color: var(--ink); font: 600 16px/1 var(--sans); } #sbTools button:hover { background: var(--accent-soft); color: var(--accent-ink); }
+body.designing .stDeck { height: calc(100vh - 48px); }
+
+/* ---- the dialogs ---- */
+.sbDialog { width: min(480px, 100vw - 24px); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.sbDialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .sbDialog::backdrop { background: rgba(10, 16, 28, .5); }
+.sbDialog.wide { width: min(1080px, 100vw - 24px); }
+.sbDialog h2 { padding: 16px 20px 10px; } .sbDialog h3 { margin: 12px 0 6px; font: 600 14px/1.4 var(--sans); }
+.sbBody { padding: 4px 20px 16px; overflow-y: auto; min-height: 0; } .sbBody p { margin-block: 0 10px; }
+.sbFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px; border-block-start: 1px solid var(--rule); } .sbSays { flex: 1 1 160px; margin: 0; color: var(--muted); font-size: 13px; }
+.sbPalette ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sbPalette li, .sbItems li { display: grid; }
+.sbDialog .sbKind { display: grid; gap: 2px; align-content: start; padding: 10px 12px; text-align: start; } .sbKind span { color: var(--muted); font-weight: 400; font-size: 13px; }
+.sbItems { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sbDialog .sbItems button { display: grid; gap: 2px; align-content: start; padding: 0 0 10px; overflow: hidden; text-align: start; } .sbItems strong, .sbItems span:not(.sbThumb) { padding-inline: 10px; overflow-wrap: anywhere; } .sbItems span span { padding: 0 !important; } .sbItems button > span:last-child { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.sbThumb { display: block; aspect-ratio: 3 / 2; margin-block-end: 6px; background: var(--surface-3); } .sbThumb { display: grid; place-items: center; color: var(--muted); } .sbThumb .stMarkOf { width: 40px; height: 40px; color: inherit; } .sbThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbView { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.sbView > .stMapBox, .sbMap .stMapBox, .sbMap { height: min(460px, 52vh); } .sbMap { min-width: 0; }
+.sbLayers { margin: 0; padding: 0; border: 0; min-width: 0; max-height: min(460px, 52vh); overflow-y: auto; } .sbSide { max-height: min(460px, 52vh); overflow-y: auto; padding-inline-end: 4px; }
+.sbPair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 12px; } .sbPair input { width: 100%; }
+.sbTools2 { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; padding: 0; border: 0; } .sbTools2 label { display: flex; gap: 6px; align-items: center; min-height: 28px; }
+.sbDrawn { margin: 10px 0 0; padding: 0; list-style: none; } .sbDrawn > li { padding: 10px 0; border-block-start: 1px solid var(--rule); } .sbDrawn .sbRow { align-items: end; justify-content: space-between; } .sbDrawn .sbField { margin-block-end: 8px; }
+.sbCells { overflow: auto; max-height: 300px; margin-block-end: 8px; } .sbCells table { border-collapse: collapse; font-size: 14px; } .sbCells td { padding: 0; border: 1px solid var(--rule-strong); } .sbCells table { min-width: 100%; } .sbDialog .sbCells input { border: 0; border-radius: 0; width: 100%; min-width: 110px; } .sbCells tr:first-child input { font-weight: 600; background: var(--surface-2); } .sbCells input:focus-visible { outline-offset: -2px; }
+.sbChart { min-height: 220px; }
+/* A chart in a dialog is drawn in Studio's colours, not the story's. */
+.sbDialog .cplot text { fill: var(--muted); } .sbDialog .cplot :is(.caxis, .cbig) { fill: var(--ink); }
+
+@media (max-width: 1000px) {
+  body.designing { --panel: 0px; }
+  #sbPanel { width: auto; inset-inline: 0; inset-block: auto 0; max-height: 46vh; border-inline-start: 0; border-block-start: 2px solid var(--accent); box-shadow: 0 -8px 24px rgba(0, 0, 0, .18); }
+  #sbPanel.shut { display: none; }
+  body.designing:has(#sbPanel:not(.shut)) { padding-block-end: 46vh; }
+  /* What takes the focus is brought clear of the sheet, not left under it. */
+  html:has(#sbPanel:not(.shut)) { scroll-padding-block-end: calc(46vh + 12px); }
+  .sbPanelBar { position: sticky; inset-block-start: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 6px 12px; background: var(--surface); border-block-end: 1px solid var(--rule); }
+  .sbPanelIn { padding-block-start: 10px; }
+  /* Going back through the panel, what takes the focus stops short of the bar that stays at its top. */
+  #sbPanel { scroll-padding-block-start: 64px; }
+  body.designing .stDeck { height: calc(100vh - 48px); }
+  #sbPanelShow { display: inline-block; }
+  .sbView { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  /* One row that stays: the way back, the draft's state, Undo and Publish; the rest open from its last button. A failure takes a row of its own. */
+  #sbBar { gap: 6px; padding: 6px 8px; } #sbBar:has(#sbSays.bad) { flex-wrap: wrap; } #sbTitle { display: none; } #sbSays.bad { order: 9; flex: 1 1 100%; }
+  #sbMore { display: inline-block; } #sbRest { display: none; }
+  #sbBar.more #sbRest { display: grid; gap: 6px; position: absolute; inset-block-start: 100%; inset-inline-end: 0; min-width: min(260px, 100vw); max-height: calc(100vh - 60px); overflow-y: auto; padding: 10px; background: var(--surface); border: 1px solid var(--rule-strong); border-block-start: 0; box-shadow: 0 10px 24px rgba(0, 0, 0, .22); }
+  #sbBar.more #sbRest button { min-height: 40px; text-align: start; }
+}
+/* A low window has no room for the page beside its settings: they take the whole of it, with their own way out. */
+@media (max-width: 1000px) and (max-height: 480px) {
+  #sbPanel { inset: 0; max-height: none; z-index: 46; border: 0; box-shadow: none; }
+  #stBuild:has(#sbPanel:not(.shut)) { z-index: 46; }
+}
+@media (pointer: coarse) { #stBuild button, .sbDialog button, #stBuild .sbSmall, #sbTools button { min-height: 40px; min-width: 40px; } }
+@media (forced-colors: active) { #stMain .sbChosen { outline-color: Highlight !important; } #stBuild .sbInk { forced-color-adjust: none; } }

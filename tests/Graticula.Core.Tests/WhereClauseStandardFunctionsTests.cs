@@ -212,6 +212,21 @@ public sealed class WhereClauseStandardFunctionsTests
         Assert.Equal("\"founded\" < @w0", Ok("founded < CURRENT_TIME").Sql);
     }
 
+    // ArcGIS Pro looks a parcel record up by name so: both sides folded.
+    [Theory]
+    [InlineData("UPPER(name) = UPPER('Ankara')", "SAME AS UPPER(name) = 'ANKARA'")]
+    [InlineData("LOWER(name) <> lower( 'Ankara' )", "SAME AS LOWER(name) <> 'ankara'")]
+    [InlineData("UPPER(name) IN (UPPER('a'), 'B')", "SAME AS UPPER(name) IN ('A','B')")]
+    [InlineData("UPPER(name) LIKE UPPER('ank%')", "SAME AS UPPER(name) LIKE 'ANK%'")]
+    [InlineData("UPPER(name) = LOWER('Ankara')", "SAME AS UPPER(name) = 'ankara'")]
+    public void Both_sides_may_be_folded(string where, string same)
+    {
+        ParsedWhere asked = Ok(where);
+        ParsedWhere meant = Ok(same["SAME AS ".Length..]);
+        Assert.Equal(meant.Sql, asked.Sql);
+        Assert.Equal(meant.Parameters, asked.Parameters);
+    }
+
     [Fact]
     public void A_bare_upper_on_a_column_keeps_its_own_path()
     {

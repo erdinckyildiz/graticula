@@ -41,7 +41,7 @@ internal static class RasterAnalysisEndpoints
     /// <summary>Where the service is, under <c>/rest/services</c>.</summary>
     public const string ServicePath = "/rest/services/System/RasterAnalysisTools/GPServer";
 
-    /// <summary>The one task.</summary>
+    /// <summary>The task that runs a chain of raster functions; the others are <see cref="HostedTasks"/>'.</summary>
     public const string Task = "GenerateRaster";
 
     /// <summary>Its result parameter, as Esri's page names it.</summary>
@@ -73,7 +73,14 @@ internal static class RasterAnalysisEndpoints
     ];
 
     /// <summary>The tasks ArcGIS's Raster Analysis service has that this one does not, answered 404 by name.</summary>
-    private static readonly string[] Unbuilt = ["Classify", "CalculateDensity", "ConvertFeatureToRaster", "ConvertRasterToFeature"];
+    private static readonly Dictionary<string, string> Unbuilt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ConvertRasterFunctionTemplate"] = "The XML form of a raster function template is not published, so it is neither read nor written here; "
+            + "GenerateRaster takes the JSON form.",
+        ["PublishDeepLearningModel"] = "It reads a model from a file share this server has none of: add the .dlpk as an item, which every task here takes.",
+        ["ComputeSeamlines"] = "A mosaic here meets halfway between its images, with no seamlines of its own to compute.",
+        ["BuildFootprints"] = "An image's footprint here is its extent, known from the image itself.",
+    };
 
     /// <summary>Maps the routes.</summary>
     public static void Map(WebApplication app)
@@ -101,14 +108,16 @@ internal static class RasterAnalysisEndpoints
     /// <summary>The address <c>portals/self</c> names in <c>helperServices.rasterAnalytics.url</c>.</summary>
     internal static string Url(string origin) => origin + ServicePath;
 
+    private static string[] Tasks(HttpContext context) => [Task, .. HostedTaskEndpoints.Listed(context.RequestServices, "raster")];
+
     private static Task ServiceAsync(HttpContext context) =>
         AnalysisEndpoints.WriteAsync(context, new
         {
             currentVersion = 11.3,
             serviceDescription = "Raster analysis of this server's image services: a raster function chain written as a new "
-                + "hosted image service (ADR-325).",
-            tasks = new[] { Task },
-            taskNames = new[] { Task },
+                + "hosted image service (ADR-325), and tasks of terrain, distance, zones, imagery, time and learning (ADR-376).",
+            tasks = Tasks(context),
+            taskNames = Tasks(context),
             executionType = "esriExecutionTypeAsynchronous",
             resultMapServerName = string.Empty,
             maximumRecords = 1000,
@@ -117,6 +126,12 @@ internal static class RasterAnalysisEndpoints
 
     private static async Task TaskAsync(HttpContext context, string task)
     {
+        if (HostedTasks.Find("raster", task) is { } hosted)
+        {
+            await AnalysisEndpoints.WriteAsync(context, HostedTaskEndpoints.Describe(hosted)).ConfigureAwait(false);
+            return;
+        }
+
         if (await Refused404Async(context, task).ConfigureAwait(false))
         {
             return;
@@ -153,10 +168,9 @@ internal static class RasterAnalysisEndpoints
             return false;
         }
 
-        string unbuilt = Unbuilt.Contains(task, StringComparer.Ordinal)
-            ? $" ArcGIS's Raster Analysis service has '{task}'; this one has not built it."
-            : string.Empty;
-        await AnalysisEndpoints.RefuseAsync(context, 404, $"There is no task '{task}' here; the task is {Task}.{unbuilt}").ConfigureAwait(false);
+        await AnalysisEndpoints.RefuseAsync(context, 404, Unbuilt.TryGetValue(task, out string? why)
+            ? $"ArcGIS's Raster Analysis service has '{task}'; this one does not. {why}"
+            : $"There is no task '{task}' here. The tasks are {string.Join(", ", Tasks(context))}.").ConfigureAwait(false);
         return true;
     }
 
@@ -174,7 +188,7 @@ internal static class RasterAnalysisEndpoints
     /// parameter, keeps the reason in front of them (INFERRED: a client written so is written against servers that answer
     /// so). A submission with no identity keeps its 401, which nothing resends.
     /// </remarks>
-    private static Task RefuseSignedInAsync(HttpContext context, int code, string message) =>
+    internal static Task RefuseSignedInAsync(HttpContext context, int code, string message) =>
         Results.Json(new { error = new { code, message, details = new[] { message } } }).ExecuteAsync(context);
 
     private static async Task SubmitAsync(
@@ -186,6 +200,12 @@ internal static class RasterAnalysisEndpoints
         IAuditLog audit,
         CancellationToken cancellation)
     {
+        if (HostedTasks.Find("raster", task) is { } hosted)
+        {
+            await HostedTaskEndpoints.SubmitAsync(context, hosted, cancellation).ConfigureAwait(false);
+            return;
+        }
+
         if (await Refused404Async(context, task).ConfigureAwait(false))
         {
             return;
@@ -718,7 +738,7 @@ internal static class RasterAnalysisEndpoints
     }
 
     /// <summary>One of this server's image services the caller may read, named by <c>url</c> or <c>itemId</c>.</summary>
-    private static async Task<(PublishedCoverage? Found, string Said, IReadOnlyList<PublishedCoverage>? All)> ReadableAsync(
+    internal static async Task<(PublishedCoverage? Found, string Said, IReadOnlyList<PublishedCoverage>? All)> ReadableAsync(
         ICoverageCatalog coverages, JsonObject reference, string named, RequestPrincipal current, IReadOnlyList<PublishedCoverage>? all,
         CancellationToken cancellation)
     {
@@ -726,6 +746,7 @@ internal static class RasterAnalysisEndpoints
 
         if (reference["url"]?.GetValue<string>() is { } url)
         {
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
 
@@ -752,8 +773,14 @@ internal static class RasterAnalysisEndpoints
     }
 
     /// <summary>The output's name and folder from <c>outputName</c>, or why it is refused — ADR-325 §5.2.</summary>
-    private static async Task<(string? Name, Guid? Folder, string? Reservation, string? Why)> OutputAsync(
-        IServiceProvider services, string? sent, RequestPrincipal current, CancellationToken cancellation)
+    /// <param name="services">The server's services.</param>
+    /// <param name="sent">What was sent.</param>
+    /// <param name="current">The caller.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <param name="task">The task that writes it, for the words of a refusal.</param>
+    /// <param name="layer">Whether the result is features or a table (ADR-376): its name is checked against layers by its own rule.</param>
+    internal static async Task<(string? Name, Guid? Folder, string? Reservation, string? Why)> OutputAsync(
+        IServiceProvider services, string? sent, RequestPrincipal current, CancellationToken cancellation, string task = Task, bool layer = false)
     {
         if (string.IsNullOrWhiteSpace(sent))
         {
@@ -769,8 +796,8 @@ internal static class RasterAnalysisEndpoints
         {
             switch (JsonNode.Parse(sent))
             {
-                case JsonObject o when (o.ContainsKey("itemId") || o.ContainsKey("url")) && !o.ContainsKey("serviceProperties"):
-                    return (null, null, null, "outputName names an existing item or service to write into; GenerateRaster here writes a new "
+                case JsonObject o when !layer && (o.ContainsKey("itemId") || o.ContainsKey("url")) && !o.ContainsKey("serviceProperties"):
+                    return (null, null, null, $"outputName names an existing item or service to write into; {task} here writes a new "
                         + "image service only. Give {\"serviceProperties\": {\"name\": \"<name>\"}}.");
 
                 case JsonObject o:
@@ -805,7 +832,7 @@ internal static class RasterAnalysisEndpoints
             return (null, null, null, $"'{name}' cannot name an image service: letters, digits, _ and -, up to 40, starting with a letter or digit.");
         }
 
-        if (await services.GetRequiredService<ICoverageCatalog>().FindAsync("hosted", name, cancellation).ConfigureAwait(false) is not null)
+        if (!layer && await services.GetRequiredService<ICoverageCatalog>().FindAsync("hosted", name, cancellation).ConfigureAwait(false) is not null)
         {
             return (null, null, null, $"An image service named '{name}' already exists. Choose another output name.");
         }
@@ -813,13 +840,13 @@ internal static class RasterAnalysisEndpoints
         Guid? folder = null;
 
         // ADR-325 §5.12: the item the portal's createService promised this member for this name, and its folder.
-        if (!string.IsNullOrWhiteSpace(promised))
+        if (!layer && !string.IsNullOrWhiteSpace(promised))
         {
             if (services.GetRequiredService<RasterOutputReservations>().Find(promised, current.Principal.Id) is not { Made: null } held
                 || !string.Equals(held.Name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return (null, null, null, $"itemProperties.itemId '{promised}' is not an image service the portal's createService promised you "
-                    + $"for '{name}', or the promise has lapsed. GenerateRaster here writes a new image service: give its name alone, "
+                    + $"for '{name}', or the promise has lapsed. {task} here writes a new image service: give its name alone, "
                     + "or ask createService again.");
             }
 
@@ -838,7 +865,7 @@ internal static class RasterAnalysisEndpoints
             folder = id;
         }
 
-        return (name, folder, string.IsNullOrWhiteSpace(promised) ? null : promised, null);
+        return (name, folder, layer || string.IsNullOrWhiteSpace(promised) ? null : promised, null);
     }
 
     private static bool IsEmpty(string text)
@@ -971,5 +998,6 @@ internal static class RasterAnalysisEndpoints
     }
 
     /// <summary>The task a job route names, when it is this service's: another name finds no job.</summary>
-    private static string? TaskOf(string task) => string.Equals(task, Task, StringComparison.Ordinal) ? Task : null;
+    private static string? TaskOf(string task) =>
+        string.Equals(task, Task, StringComparison.Ordinal) ? Task : HostedTasks.Find("raster", task)?.Name;
 }

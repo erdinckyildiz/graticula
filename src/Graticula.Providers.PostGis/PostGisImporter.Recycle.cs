@@ -45,7 +45,15 @@ public sealed partial class PostGisImporter
         List<(string, string, string, string)> moved = [];
         string[] relations = view
             ? [table, attachments, attachments + PostGisAttachmentStore.ChunkSuffix]
-            : [table, attachments, attachments + PostGisAttachmentStore.ChunkSuffix, table + PostGisFeatureHistory.Suffix];
+            : [table, attachments, attachments + PostGisAttachmentStore.ChunkSuffix, table + PostGisFeatureHistory.Suffix,
+                table + PostGisBranchVersions.Suffix, table + PostGisAttachmentStore.BranchSuffix,
+                table + PostGisAttachmentStore.BranchSuffix + PostGisAttachmentStore.ChunkSuffix];
+
+        // The views its versions are read through name the table where it is; they are made again when it is back (ADR-369).
+        if (!view)
+        {
+            await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, table, cancellationToken).ConfigureAwait(false);
+        }
 
         foreach (string name in relations)
         {
@@ -64,11 +72,15 @@ public sealed partial class PostGisImporter
             moved.Add((HostedSchema, name, waiting, kind));
         }
 
-        // The history's trigger function is the table's own (ADR-078); it moves so the trigger keeps working when restored.
-        string function = table + PostGisFeatureHistory.FunctionSuffix;
-
-        if (!view && await FunctionExistsAsync(connection, transaction, function, cancellationToken).ConfigureAwait(false))
+        // The history's trigger function is the table's own (ADR-078); it moves so the trigger keeps working when restored. So
+        // is its versions' (ADR-369).
+        foreach (string function in (string[])[table + PostGisFeatureHistory.FunctionSuffix, table + PostGisBranchVersions.FunctionSuffix])
         {
+            if (view || !await FunctionExistsAsync(connection, transaction, function, cancellationToken).ConfigureAwait(false))
+            {
+                continue;
+            }
+
             string waiting = $"r{key}_{moved.Count}";
             await ExecuteAsync(connection, transaction,
                 $"alter function {Qualified(function)}() set schema {LayerDefinition.Quote(RecycleSchema)}", cancellationToken).ConfigureAwait(false);

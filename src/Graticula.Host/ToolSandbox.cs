@@ -106,7 +106,7 @@ internal static class ToolSandbox
     internal static readonly string[] TemporaryVariables = ["SQLITE_TMPDIR", "TMPDIR", "TEMP", "TMP", "CPL_TMPDIR"];
 
     /// <summary>The runner's process as it is started: the command, and the only environment it is given.</summary>
-    internal static ProcessStartInfo StartInfo(string directory, ToolSettings settings)
+    internal static ProcessStartInfo StartInfo(string directory, ToolSettings settings, string module = "runner")
     {
         string grapy = settings.Grapy.Replace("\\", "/", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
         string folder = directory.Replace("\\", "/", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
@@ -120,7 +120,7 @@ internal static class ToolSandbox
         };
         start.ArgumentList.Add("-I");
         start.ArgumentList.Add("-c");
-        start.ArgumentList.Add($"import sys; sys.path.insert(0, '{grapy}'); from grapy.runner import main; sys.exit(main('{folder}'))");
+        start.ArgumentList.Add($"import sys; sys.path.insert(0, '{grapy}'); from grapy.{module} import main; sys.exit(main('{folder}'))");
 
         // A clean environment: only what an interpreter needs, nothing of the server's.
         start.Environment.Clear();

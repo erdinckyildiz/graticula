@@ -451,6 +451,8 @@ public sealed class PostgresJobStore : IJobStore
         JobKind.FeatureExport => "feature.export",
         JobKind.Analysis => "analysis.run",
         JobKind.Tool => "tool.run",
+        JobKind.GroupPackage => "group.package",
+        JobKind.Notebook => "notebook.run",
 
         // enum-default-is-deliberate: refused rather than defaulted. A kind this build does not know
         // has no check-constraint value, so guessing one would write a row the schema rejects — and
@@ -501,6 +503,8 @@ public sealed class PostgresJobStore : IJobStore
         "feature.export" => JobKind.FeatureExport,
         "analysis.run" => JobKind.Analysis,
         "tool.run" => JobKind.Tool,
+        "group.package" => JobKind.GroupPackage,
+        "notebook.run" => JobKind.Notebook,
 
         _ => throw new InvalidOperationException(
             $"'{stored}' is not a job kind this build knows. The schema's check constraint should "

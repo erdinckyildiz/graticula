@@ -49,6 +49,15 @@ public sealed record RasterCalculatorStep(
     public override int Reach => Rasters.Max(r => r.Reach);
 }
 
+/// <summary>A registered function over the rasters it takes — ADR-395.</summary>
+/// <param name="Function">The function, with its arguments.</param>
+/// <param name="Rasters">The rasters, in the order of its <see cref="ICustomRasterFunction.Rasters"/>.</param>
+public sealed record RasterCustomStep(ICustomRasterFunction Function, IReadOnlyList<RasterStep> Rasters) : RasterStep
+{
+    /// <inheritdoc/>
+    public override int Reach => Function.Margin + Rasters.Max(r => r.Reach);
+}
+
 /// <summary>
 /// Where the chain's result lies: the first input's grid, at full resolution, trimmed to a window of it — ADR-325 §5.4.
 /// </summary>
@@ -144,6 +153,10 @@ public sealed class RasterChain
                         break;
                     case RasterCalculatorStep c:
                         names.Add("RasterCalculator");
+                        foreach (RasterStep r in c.Rasters) Walk(r);
+                        break;
+                    case RasterCustomStep c:
+                        names.Add(c.Function.Name);
                         foreach (RasterStep r in c.Rasters) Walk(r);
                         break;
                 }
@@ -296,6 +309,23 @@ public sealed class RasterChain
                     return f.Function.ResultBandsFor(under);
                 }
 
+                case RasterCustomStep c:
+                {
+                    IReadOnlyList<BandInfo>[] under = new IReadOnlyList<BandInfo>[c.Rasters.Count];
+
+                    for (int i = 0; i < under.Length; i++)
+                    {
+                        if (Fit(c.Rasters[i]) is not { } fitted)
+                        {
+                            return null;
+                        }
+
+                        under[i] = fitted;
+                    }
+
+                    return c.Function.Describe(under, out why);
+                }
+
                 case RasterCalculatorStep c:
                 {
                     for (int i = 0; i < c.Rasters.Count; i++)
@@ -382,16 +412,36 @@ public sealed class RasterChain
                 return (await source.ReadAsync(x, y, width, height, cancellationToken).ConfigureAwait(false), source.Bands);
             }
 
+            case RasterCustomStep c:
+            {
+                (int left, int top, int right, int bottom) = Widened(c.Function.Margin, domain, x, y, width, height);
+                CustomRasterInput[] inputs = new CustomRasterInput[c.Rasters.Count];
+
+                for (int i = 0; i < inputs.Length; i++)
+                {
+                    (CoverageWindow read, IReadOnlyList<BandInfo> held) = await StepAsync(
+                        c.Rasters[i], sources, grid, domain, x - left, y - top, width + left + right, height + top + bottom, cancellationToken)
+                        .ConfigureAwait(false);
+                    inputs[i] = new CustomRasterInput(read, held);
+                }
+
+                CoverageWindow computed = await c.Function.ComputeAsync(
+                    inputs,
+                    new CustomRasterPlace(
+                        grid.Left + ((x - left) * grid.PixelWidth), grid.Top - ((y - top) * grid.PixelHeight), grid.PixelWidth, grid.PixelHeight,
+                        grid.Srid, left, top, right, bottom),
+                    cancellationToken).ConfigureAwait(false);
+
+                return (Cut(computed, left, top, width, height),
+                    c.Function.Describe([.. inputs.Select(i => i.Bands)], out _) ?? RasterFunction.ResultBands);
+            }
+
             case RasterFunctionStep f:
             {
                 RasterFunction function = f.Function;
-                int margin = function.Margin;
 
                 // Widened by the function's margin, as far as the first image goes.
-                int left = Math.Max(0, Math.Min(margin, x - domain.Left));
-                int top = Math.Max(0, Math.Min(margin, y - domain.Top));
-                int right = Math.Max(0, Math.Min(margin, domain.Right - (x + width)));
-                int bottom = Math.Max(0, Math.Min(margin, domain.Bottom - (y + height)));
+                (int left, int top, int right, int bottom) = Widened(function.Margin, domain, x, y, width, height);
                 int wideX = x - left, wideY = y - top, wideWidth = width + left + right, wideHeight = height + top + bottom;
 
                 (CoverageWindow under, IReadOnlyList<BandInfo> bands) = await StepAsync(
@@ -446,6 +496,14 @@ public sealed class RasterChain
                 throw new InvalidOperationException("A step of no known kind.");
         }
     }
+
+    /// <summary>How far a block may be read beyond its sides for a margin: no further than the first image goes.</summary>
+    private static (int Left, int Top, int Right, int Bottom) Widened(
+        int margin, (int Left, int Top, int Right, int Bottom) domain, int x, int y, int width, int height) =>
+        (Math.Max(0, Math.Min(margin, x - domain.Left)),
+            Math.Max(0, Math.Min(margin, y - domain.Top)),
+            Math.Max(0, Math.Min(margin, domain.Right - (x + width))),
+            Math.Max(0, Math.Min(margin, domain.Bottom - (y + height))));
 
     /// <summary>The part of a window that starts <paramref name="left"/> across and <paramref name="top"/> down.</summary>
     private static CoverageWindow Cut(CoverageWindow window, int left, int top, int width, int height)
@@ -606,6 +664,32 @@ public sealed class RasterChain
             if (name.Equals("RasterCalculator", StringComparison.OrdinalIgnoreCase))
             {
                 return Calculator(arguments, out error);
+            }
+
+            // ADR-395: one somebody registered, whose rasters have the names it gives them.
+            if (!RasterFunction.IsTaken(name) && CustomRasterFunctions.Current is { } registry)
+            {
+                if (registry.Bind(name, arguments, out error) is { } registered)
+                {
+                    List<RasterStep> steps = [];
+
+                    foreach (CustomRasterArgument one in registered.Rasters)
+                    {
+                        if (Step(one.Given ?? JsonValue.Create("$$"), out error) is not { } taken)
+                        {
+                            return null;
+                        }
+
+                        steps.Add(taken);
+                    }
+
+                    return new RasterCustomStep(registered, steps);
+                }
+
+                if (error is not null)
+                {
+                    return null;
+                }
             }
 
             // The function's own arguments, read by the image service's own parser with the input taken out.

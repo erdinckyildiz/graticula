@@ -84,7 +84,7 @@
    * The body `POST /content/streams` takes. `latest`, when given, is `{ service, layer }` — the hosted layer that keeps
    * each track's latest observation (ADR-324 §5.9).
    */
-  function definition({ title, schema, trackIdField, wkid = 4326, latest = null }) {
+  function definition({ title, schema, trackIdField, wkid = schema.wkid || 4326, latest = null }) {
     const body = {
       title: String(title || "").trim(),
       geometryType: schema.geometryType,
@@ -259,9 +259,18 @@
   /** "1 observation" / "12 observations". */
   const count = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+  /** A schema from what an address answered (`POST /content/streams/try-feed`): a field that names a track may not be empty. */
+  function fromFeed(got) {
+    return { geometryType: got.geometryType, wkid: got.wkid, left: [], trackIdField: got.trackIdField, startTimeField: got.startTimeField,
+      fields: got.fields.map(f => ({ name: f.name, type: f.type, alias: f.from.slice(0, 64), nullable: true })) };
+  }
+
+  /** Which value goes in which field, for the fields whose names are not their values' own. */
+  const feedMap = got => Object.fromEntries(got.fields.filter(f => f.name !== f.from).map(f => [f.name, f.from]));
+
   const api = {
     FIELD_TYPES, GEOMETRY_TYPES, TEMPLATES,
-    fromLayer, guessTrack, trackChoices, definition, problems,
+    fromLayer, fromFeed, feedMap, guessTrack, trackChoices, definition, problems,
     sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, listRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, askAfterClose, afterGoingAway, nextDelay,
   };
 

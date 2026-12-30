@@ -263,7 +263,7 @@
     svPending = true;
     setTimeout(() => {
       svPending = false;
-      $("svCounts").textContent = `${S.count(svObservations, "observation", "observations")} from ${S.count(svLast.size, "track", "tracks")}.`;
+      $("svCounts").textContent = `Observations: ${svObservations}. Tracks: ${svLast.size}.`;
       svDrawList();
       svSaySelected();
       if (!svFitted && svSource.getFeatures().length) {
@@ -400,6 +400,11 @@
     });
     svDrawMap();
     svConnect(service);
+    // What the stream does with what it receives, for who may see it (ADR-381, stream-rules.js).
+    document.addEventListener("graticula-stream-changed", async () => {
+      try { $("svCurl").textContent = S.curl(ingest, await svService()); } catch { /* the sample stays as it was */ }
+    });
+    document.dispatchEvent(new CustomEvent("graticula-stream-ready"));
     // A track goes quiet without a message saying so; the list looks again every five seconds.
     setInterval(() => { if (svLast.size) svDrawList(); }, 5000);
   }

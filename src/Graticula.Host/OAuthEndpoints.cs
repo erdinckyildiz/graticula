@@ -479,9 +479,10 @@ internal static partial class OAuthEndpoints
         // endpoint, or that registered itself, gets the exact match (and RFC 8252's any-port for a loopback address).
         bool exact = request.Resource is not null || app.Kind != OAuthClientKind.Registered;
 
-        if (!app.RedirectUris.Any(registered => exact
-                ? OAuthRules.RedirectMatchesExactly(registered, request.RedirectUri)
-                : SameRedirect(registered, request.RedirectUri)))
+        // A desktop app that shipped registered gets RFC 8252's any-port too (ADR-391): it takes whatever port is free.
+        if (!app.RedirectUris.Any(registered =>
+                ((exact || app.Builtin) && OAuthRules.RedirectMatchesExactly(registered, request.RedirectUri))
+                || (!exact && SameRedirect(registered, request.RedirectUri))))
         {
             await ErrorPageAsync(context, 400,
                 $"'{app.Title}' is not registered to receive sign-ins at '{request.RedirectUri}', so this server will not send one there.")

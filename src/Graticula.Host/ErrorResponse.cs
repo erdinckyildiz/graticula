@@ -464,6 +464,12 @@ internal static class ErrorResponse
 
     internal static Refusal Explain(Exception exception) => exception switch
     {
+        // ADR-395: what somebody's raster function said, or that it took too long: the function's own words, with no path in them.
+        RasterFunctions.RasterFunctionException other => new(StatusCodes.Status400BadRequest, other.Message, other.Message),
+
+        // D-104: the caller's own choice of name, whichever of the ten publishing doors it came through.
+        Graticula.Platform.Admin.ServiceOfAnotherException other => new(StatusCodes.Status403Forbidden, other.Message, other.Message),
+
         // <b>The server's own bound, and it must not read as the database's.</b> ADR-007 §4.8's
         // connection budget refuses when this worker already has its full complement of requests in
         // flight — the database is fine, and telling the caller it is *unreachable* would send an
@@ -587,6 +593,20 @@ internal static class ErrorResponse
             "This write refers to a row that is not there — most often a feature that was deleted or "
             + "never existed. The database is healthy; it refused a reference to nothing.",
             "This write refers to something that is not there. Check the id it names."),
+
+        // <b>A value the expression cannot convert is the caller's, and it was answered as an outage —
+        // 2026-12-26.</b> Class 22 is the database's data exception: `CAST(nufus AS INTEGER)` over a text
+        // column holding "" raises 22P02, a division by zero 22012, a date that is not one 22007. Each fell
+        // to the general branch and the caller was told *a database this server depends on is
+        // unreachable* while /healthz/ready said ready, which sends whoever reads it to a database that is
+        // fine. The database's own sentence names the value it could not read, which the caller sent.
+        PostgresException data when data.SqlState.StartsWith("22", StringComparison.Ordinal) => new(
+            StatusCodes.Status400BadRequest,
+            $"The database could not evaluate this request: {data.MessageText}. The database is healthy; a value "
+            + "the where clause or expression compares or converts is not of the type it is used as. Check the "
+            + "field's type in the layer's document, or skip the rows that hold no number.",
+            $"The request could not be evaluated: {data.MessageText}. Check the where clause or expression: a value "
+            + "is not of the type it is used as."),
 
         PostgresException { SqlState: "23505" } => new(
             StatusCodes.Status409Conflict,

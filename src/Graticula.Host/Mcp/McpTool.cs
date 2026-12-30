@@ -31,7 +31,8 @@ internal enum McpTiers
 /// <param name="Machine">Whether the caller is a service account (ADR-200).</param>
 /// <param name="Name">The caller's qualified name, or null.</param>
 /// <param name="Authorization">What the caller holds.</param>
-internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Authorization Authorization)
+/// <param name="Connector">Whether a remote connector signed them in through OAuth: never offered, and never run, an administration tool (ADR-342 §5.5).</param>
+internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Authorization Authorization, bool Connector = false)
 {
     /// <summary>An anonymous caller holding nothing.</summary>
     public static McpCaller Nobody { get; } = new(true, false, null, Authorization.Nothing);
@@ -46,7 +47,8 @@ internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Aut
                 principal.Principal.IsAnonymous,
                 principal.Principal.Kind == PrincipalKind.Service,
                 principal.Principal.IsAnonymous ? null : principal.QualifiedName,
-                principal.Authorization);
+                principal.Authorization,
+                principal.IsConnector);
 
     /// <summary>Whether the caller holds any of these.</summary>
     /// <param name="privileges">The privileges.</param>
@@ -231,14 +233,46 @@ internal sealed class Schema
             ["description"] = description,
         }, required);
 
-    /// <summary>Any JSON value — an object or array passed on to REST as it is.</summary>
+    /// <summary>An array of integers.</summary>
     /// <param name="name">Its name.</param>
     /// <param name="description">What it is.</param>
-    /// <param name="type">The JSON Schema type.</param>
     /// <param name="required">Whether it must be sent.</param>
     /// <returns>This.</returns>
-    public Schema Json(string name, string description, string type, bool required = false) =>
-        Add(name, new JsonObject { ["type"] = type, ["description"] = description }, required);
+    public Schema Integers(string name, string description, bool required = false) =>
+        Add(name, new JsonObject
+        {
+            ["type"] = "array",
+            ["items"] = new JsonObject { ["type"] = "integer" },
+            ["description"] = description,
+        }, required);
+
+    /// <summary>
+    /// A list of objects, with the shape of one. An array that does not say what it holds is read as a list of strings
+    /// by ChatGPT's desktop agent, which then sent each question as text and was refused (seen 2026-12-27, ADR-345
+    /// condition 2), so there is no way here to declare an array without its items.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="item">The properties of one object, or null when it is another specification's object.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <returns>This.</returns>
+    public Schema Objects(string name, string description, Schema? item = null, bool required = false)
+    {
+        JsonObject items = item?.Build() ?? new JsonObject { ["type"] = "object" };
+
+        // What the server reads is wider than what is listed (a choice may be a plain string), so a client is not told to refuse the rest.
+        items.Remove("additionalProperties");
+
+        return Add(name, new JsonObject { ["type"] = "array", ["items"] = items, ["description"] = description }, required);
+    }
+
+    /// <summary>An object passed on to REST as it is.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <returns>This.</returns>
+    public Schema Json(string name, string description, bool required = false) =>
+        Add(name, new JsonObject { ["type"] = "object", ["description"] = description }, required);
 
     /// <summary>The schema.</summary>
     /// <returns>The object.</returns>
@@ -348,6 +382,28 @@ internal static class Arguments
             _ => throw new McpArgumentException($"'{name}' must be a list of strings."),
         };
 
+    /// <summary>
+    /// One element of a list of objects: the object, or the object a client wrote as JSON text; null for anything else.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The object, or null.</returns>
+    public static JsonObject? ObjectOrNull(this JsonNode? element)
+    {
+        if (element is JsonValue v && v.TryGetValue(out string? text) && text.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal))
+        {
+            try
+            {
+                return JsonNode.Parse(text) as JsonObject;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        return element as JsonObject;
+    }
+
     /// <summary>An optional JSON value, as compact text for REST.</summary>
     /// <param name="arguments">The arguments.</param>
     /// <param name="name">The name.</param>
@@ -357,6 +413,7 @@ internal static class Arguments
         {
             null => null,
             JsonValue v when v.TryGetValue(out string? s) => s,
+            JsonArray a => new JsonArray([.. a.Select(e => e.ObjectOrNull()?.DeepClone() ?? e?.DeepClone())]).ToJsonString(),
             JsonNode n => n.ToJsonString(),
         };
 }

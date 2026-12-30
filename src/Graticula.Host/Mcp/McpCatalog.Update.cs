@@ -60,11 +60,11 @@ internal static partial class McpCatalog
                 .Number("opacity", "That layer's opacity, 0 (clear) to 1 (opaque).")
                 .Text("layerTitle", "That layer's title in this map.")
                 .Text("filter", "A where clause the layer is drawn with, e.g. \"status = 'open'\"; an empty string clears it.")
-                .Json("renderer", "That layer's renderer, the object drawingInfo.renderer holds: {type: \"simple\", symbol} or {type: \"uniqueValue\", field1, uniqueValueInfos} or {type: \"classBreaks\", field, classBreakInfos}.", "object")
-                .Json("popupInfo", "That layer's pop-up, as ArcGIS's popupInfo.", "object")
-                .Json("labelingInfo", "That layer's labels, as ArcGIS's labelingInfo (a list); an empty list removes them.", "array")
+                .Json("renderer", "That layer's renderer, the object drawingInfo.renderer holds: {type: \"simple\", symbol} or {type: \"uniqueValue\", field1, uniqueValueInfos} or {type: \"classBreaks\", field, classBreakInfos}.")
+                .Json("popupInfo", "That layer's pop-up, as ArcGIS's popupInfo.")
+                .Objects("labelingInfo", "That layer's labels, as ArcGIS's labelingInfo; an empty list removes them.")
                 .Text("basemap", "The basemap.", false, "osm", "none")
-                .Json("document", "The whole web map document, replacing what is there; send it alone.", "object")
+                .Json("document", "The whole web map document, replacing what is there; send it alone.")
                 .Build(),
             c => !c.Anonymous, UpdateWebMapAsync),
 
@@ -75,11 +75,16 @@ internal static partial class McpCatalog
             McpTiers.Edit, new McpAnnotations(false, false, false),
             new Schema()
                 .Text("id", "The form's item id.", required: true)
-                .Json("addQuestions", "Questions to add, each {type, name, label, required?, hint?, choices?} as create_form's; a name already in the form is refused.", "array")
+                .Objects("addQuestions", "Questions to add; a name already in the form is refused.", QuestionShape())
                 .Text("after", "The name of the question the added ones follow. Default: the end of the form.")
                 .Texts("removeQuestions", "Names of the questions to remove (and their choice lists when no other question uses them).")
-                .Json("changeQuestions", "Questions to change, each {name, label?, required?, hint?, choices?}; choices replaces a select question's choices.", "array")
-                .Json("model", "The whole form as {format: \"xlsform/1\", sheets: [...]}, replacing what is there; send it alone.", "object")
+                .Objects("changeQuestions", "Questions to change; what is not sent is kept.", new Schema()
+                    .Text("name", "The question's name.", required: true)
+                    .Text("label", "What it asks.")
+                    .Flag("required", "Whether it must be answered.")
+                    .Text("hint", "A hint under it.")
+                    .Objects("choices", "What replaces a select question's choices.", ChoiceShape()))
+                .Json("model", "The whole form as {format: \"xlsform/1\", sheets: [...]}, replacing what is there; send it alone.")
                 .Build(),
             c => !c.Anonymous, UpdateFormAsync),
 
@@ -91,18 +96,28 @@ internal static partial class McpCatalog
             McpTiers.Edit, new McpAnnotations(false, false, false),
             new Schema()
                 .Text("id", "The dashboard's item id.", required: true)
-                .Json("addWidgets", "Widgets to add, each {type: indicator|gauge|chart|list|table|details|map|legend|text|embed|categorySelector|numberSelector|dateSelector, name?, caption?, "
-                    + "layer?: \"folder/name/{layer id}\" (the data of every kind but map, legend, text and embed), statistic?: count|sum|avg|min|max (indicator, gauge, chart), "
-                    + "field?: the field a sum, average, minimum or maximum is of, or the field a number or date selector filters by, groupBy?: a chart's or category selector's field, chart?: \"bar\"|\"pie\", "
-                    + "fields?: [field names] a list or table shows (a list's first is its bold line), max?: a gauge's end (else the statistic over the whole layer), mapItemId?: the web map a map widget shows, "
-                    + "text?: what a text widget says, url?: an embed's https address, content?: image|document|video, nextTo?: a widget's id, side?: left|right|above|below}.", "array")
+                .Objects("addWidgets", "Widgets to add.", WidgetShape()
+                    .Text("nextTo", "The id of a widget to put it beside.")
+                    .Text("side", "Which side of it. Default right.", false, "left", "right", "above", "below"))
                 .Texts("removeWidgets", "Ids of the widgets to remove (they are in the dashboard's document).")
-                .Json("document", "The whole dashboard document, replacing what is there; send it alone.", "object")
+                .Json("document", "The whole dashboard document, replacing what is there; send it alone.")
                 .Build(),
             c => !c.Anonymous, UpdateDashboardAsync),
     ];
 
     // ------------------------------------------------------------------------------------------------------- item
+
+    /// <summary>
+    /// The account an item write is sent through: the owner's, as ArcGIS builds these paths, unless the item names the
+    /// product as its owner. An item's <c>owner</c> names a member only to that member and the product otherwise (Q-127),
+    /// so a path built from it named <c>graticula</c>, nobody, and a member trying an item not theirs was told <i>User
+    /// does not exist or is inaccessible</i> (seen on dev 2026-12-26); an administrator acting on a member's form or
+    /// dashboard met the same. The route decides by the caller's rights over the item (<c>Manages</c>, which honours an
+    /// administrator's) whichever account the path names, so the caller's own path then refuses the same people by the
+    /// right reason, <i>'…' is not yours to change</i>, and lets an administrator through.
+    /// </summary>
+    internal static string WritesAs(McpToolContext c, string owner) =>
+        string.Equals(owner, "graticula", StringComparison.Ordinal) && c.Caller.Name is { Length: > 0 } me ? me : owner;
 
     private static async Task<McpToolResult> UpdateItemAsync(McpToolContext c, CancellationToken t)
     {
@@ -169,7 +184,7 @@ internal static partial class McpCatalog
         }
 
         RestAnswer sent = await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/update", Form: form), t).ConfigureAwait(false);
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/update", Form: form), t).ConfigureAwait(false);
 
         if (sent.Refused || sent.Json?["success"]?.GetValueKind() == JsonValueKind.False)
         {

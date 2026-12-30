@@ -205,6 +205,11 @@ internal static partial class AdminEndpoints
                 + "(ADR-066).";
         }
 
+        if (layer.Definition.Geodatabase is not null)
+        {
+            return "An attachment is an edit of its feature, and this layer has none: " + GeodatabaseSources.ReadOnly + ".";
+        }
+
         if (layer.Definition.IntegerIdentityColumn is null)
         {
             return "This layer has no integer object id, so an attachment could not name the feature it belongs to.";

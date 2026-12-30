@@ -168,7 +168,11 @@ internal sealed class RequestDeadline : IDisposable
             ArgumentNullException.ThrowIfNull(context);
 
             // ADR-324 §5.5: a stream's WebSocket lasts as long as its subscriber wants it; a deadline would cut every one.
-            if (_default <= TimeSpan.Zero || context.WebSockets.IsWebSocketRequest)
+            // ADR-372 §5.4: a collaboration's package is as large as its workspace allows and is written as it arrives; the
+            // server that sent it is what waits, and it ends the request when it stops.
+            if (_default <= TimeSpan.Zero || context.WebSockets.IsWebSocketRequest
+                || (context.Request.Path.StartsWithSegments("/sharing/rest/collaborations", StringComparison.OrdinalIgnoreCase)
+                    && context.Request.Headers.ContainsKey(Collaboration.CollaborationSignatures.Header)))
             {
                 // Nought means no bound, which a deployment may choose and which this
                 // records by doing nothing rather than by a flag somewhere else.

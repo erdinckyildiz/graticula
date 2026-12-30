@@ -995,7 +995,7 @@ public sealed class MySqlFeatureSource : IFeatureSource, IFeatureSummaries, IFea
         // the other filters keep.
         string order = top.OrderBy.Count == 0
             ? Id
-            : string.Join(", ", top.OrderBy.Select(k => Ordered(LayerDefinition.Quote(k.Field), k.Descending, Nullable(table, k.Field))));
+            : string.Join(", ", top.OrderBy.Select(k => Ordered(k.Over(LayerDefinition.Quote(k.Field)), k.Descending, Nullable(table, k.Field))));
 
         StringBuilder ranked = new StringBuilder("select ").Append(Id).Append(" as i, row_number() over (");
 
@@ -1262,6 +1262,7 @@ public sealed class MySqlFeatureSource : IFeatureSource, IFeatureSummaries, IFea
             return geometry;
         }
 
+        geometry = await WideFilters.WithinAsync(geometry, from, _layer.Srid, this, cancellationToken).ConfigureAwait(false);
         (IReadOnlyList<Geometry> projected, _) = await _projector.ProjectAsync([geometry], from, _layer.Srid, cancellationToken).ConfigureAwait(false);
         return projected[0];
     }
@@ -1361,7 +1362,7 @@ public sealed class MySqlFeatureSource : IFeatureSource, IFeatureSummaries, IFea
         }
         else if (query.OrderBy.Count > 0)
         {
-            sql.Append(" order by ").Append(string.Join(", ", query.OrderBy.Select(k => Ordered(LayerDefinition.Quote(k.Field), k.Descending, Nullable(table, k.Field)))));
+            sql.Append(" order by ").Append(string.Join(", ", query.OrderBy.Select(k => Ordered(k.Over(LayerDefinition.Quote(k.Field)), k.Descending, Nullable(table, k.Field)))));
 
             if (!query.OrderBy.Any(k => string.Equals(k.Field, _layer.IdentityColumn, StringComparison.Ordinal)))
             {

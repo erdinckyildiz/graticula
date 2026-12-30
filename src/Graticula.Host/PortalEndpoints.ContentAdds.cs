@@ -4,10 +4,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
+using Graticula.Catalog;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Identity;
@@ -60,7 +62,7 @@ internal static partial class PortalEndpoints
     /// Office file or a picture (ADR-188).
     /// </summary>
     internal static bool IsFileItemType(string? itemType) =>
-        Documents.Accepted.Concat(Documents.Data)
+        Documents.Accepted.Concat(Documents.Data).Concat(Documents.Analysis).Concat(Documents.Exports)
             .Any(kind => string.Equals(kind.ArcGisType, itemType?.Trim(), StringComparison.OrdinalIgnoreCase))
         // ADR-269: Pro adds a scene layer package as "Scene Package"; it is kept as the scene service it serves.
         || string.Equals(itemType?.Trim(), Documents.ScenePackageType, StringComparison.OrdinalIgnoreCase);
@@ -166,7 +168,7 @@ internal static partial class PortalEndpoints
         }
 
         // ADR-264: an app or a link is added with its text, its address, or both, and no file.
-        if (Documents.AppOfType(type) is { } app && form.Files.GetFile("file") is null)
+        if (Documents.AppOfType(type) is { } app)
         {
             return await AddAppItemAsync(context, current, form, app, folder, cancellation).ConfigureAwait(false);
         }
@@ -346,12 +348,12 @@ internal static partial class PortalEndpoints
     /// <summary>What a <c>publishParameters</c> document asks of a data item's publish.</summary>
     internal sealed record DataPublish(
         string? Name, string? LocationType, string? X, string? Y, int? Srid,
-        string? AddressTemplate = null, string? AddressFields = null, string? SourceCountry = null);
+        string? AddressTemplate = null, string? AddressFields = null, string? SourceCountry = null, string? FieldTypes = null);
 
     /// <summary>
     /// Reads <c>publishParameters</c>: the service <c>name</c>, the CSV's <c>locationType</c> and its
-    /// <c>longitudeFieldName</c> and <c>latitudeFieldName</c>, and <c>sourceSR</c> — the rest is ArcGIS's own
-    /// presentation and is passed over (INFERRED, ADR-257 §5).
+    /// <c>longitudeFieldName</c> and <c>latitudeFieldName</c>, <c>sourceSR</c>, and the types in <c>layerInfo.fields</c>
+    /// (ADR-390) — the rest is ArcGIS's own presentation and is passed over (INFERRED, ADR-257 §5).
     /// </summary>
     internal static DataPublish? PublishParametersOf(string? json, out string? error)
     {
@@ -391,7 +393,11 @@ internal static partial class PortalEndpoints
 
             return new DataPublish(
                 Text(root, "name"), Text(root, "locationType"), Text(root, "longitudeFieldName"), Text(root, "latitudeFieldName"), srid,
-                Text(root, "addressTemplate"), fields, Text(root, "sourceCountry"));
+                Text(root, "addressTemplate"), fields, Text(root, "sourceCountry"),
+                root.TryGetProperty("layerInfo", out JsonElement layer) && layer.ValueKind == JsonValueKind.Object
+                && layer.TryGetProperty("fields", out JsonElement types) && types.ValueKind == JsonValueKind.Array
+                    ? types.GetRawText()
+                    : null);
         }
         catch (JsonException bad)
         {
@@ -475,6 +481,11 @@ internal static partial class PortalEndpoints
         if (asked.Srid is { } srid)
         {
             fields["srid"] = srid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (asked.FieldTypes is { } types)
+        {
+            fields["fieldTypes"] = types;
         }
 
         if (asked.LocationType is { } located && located.Equals("address", StringComparison.OrdinalIgnoreCase))
@@ -742,7 +753,7 @@ internal static partial class PortalEndpoints
     /// <summary>The keys of an ArcGIS layer definition a designed layer is made from.</summary>
     private static readonly HashSet<string> DesignedLayerKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "name", "type", "geometryType", "fields", "id", "hasZ", "hasM", "extent", "spatialReference",
+        "name", "type", "geometryType", "fields", "id", "hasZ", "hasM", "extent", "spatialReference", "orientedImageryInfo",
     };
 
     /// <summary>
@@ -803,16 +814,12 @@ internal static partial class PortalEndpoints
                 continue;
             }
 
-            if (property.Name.Equals("hasAttachments", StringComparison.OrdinalIgnoreCase))
+            // A hosted layer takes attachments from its first day, so a definition that asks for them asks for what it gets.
+            // This refused `true` and named a switch that hosted layers do not have.
+            if (property.Name.Equals("hasAttachments", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
             {
-                if (property.Value.ValueKind == JsonValueKind.False)
-                {
-                    continue;
-                }
-
-                error = $"Layer '{layerName}' asks for attachments, which are turned on after it exists — on its Settings page in "
-                    + "Studio. Nothing was created: send it with hasAttachments false.";
-                return false;
+                continue;
             }
 
             error = property.Name.Equals("drawingInfo", StringComparison.OrdinalIgnoreCase)
@@ -860,6 +867,24 @@ internal static partial class PortalEndpoints
             return false;
         }
 
+        // ADR-374: refused before the layer exists, so that a definition with a wrong property leaves nothing behind.
+        if (OrientedImageryOf(layer) is { } imagery)
+        {
+            if (!designed.StartsWith("Point", StringComparison.Ordinal))
+            {
+                error = $"Layer '{layerName}' is an oriented imagery layer, which is a layer of points: each point is where a "
+                    + "camera stood. Nothing was created.";
+                return false;
+            }
+
+            if (OrientedImageryProperties.Read(
+                imagery, field => fields.Any(one => string.Equals(one.Name, field, StringComparison.OrdinalIgnoreCase)), out string? refusal) is null)
+            {
+                error = $"Layer '{layerName}': {refusal} Nothing was created.";
+                return false;
+            }
+        }
+
         int? srid = SridOf(layer, "spatialReference")
             ?? (layer.TryGetProperty("extent", out JsonElement extent) && extent.ValueKind == JsonValueKind.Object
                 ? SridOf(extent, "spatialReference")
@@ -868,6 +893,19 @@ internal static partial class PortalEndpoints
 
         design = new HostedDataEndpoints.LayerDesign(layerName, designed, fields, null, serviceName, Srid: table ? null : srid);
         return true;
+    }
+
+    /// <summary>What a definition says of its images when it is an oriented imagery layer's (ADR-374), or null.</summary>
+    private static JsonNode? OrientedImageryOf(JsonElement layer)
+    {
+        bool said = layer.TryGetProperty("orientedImageryInfo", out JsonElement info) && info.ValueKind == JsonValueKind.Object;
+
+        return !said && !(layer.TryGetProperty("type", out JsonElement type) && type.ValueKind == JsonValueKind.String
+                && type.ValueEquals(FeatureServerMetadataWriter.OrientedImageryLayerType))
+            ? null
+            : said && info.TryGetProperty("orientedImageryProperties", out JsonElement properties) && properties.ValueKind != JsonValueKind.Null
+                ? OrientedImageryProperties.Said(JsonNode.Parse(info.GetRawText()))
+                : new JsonObject();
     }
 
     /// <summary>The EPSG code a <c>spatialReference</c> property names, 102100 read as 3857; or null.</summary>
@@ -1201,6 +1239,21 @@ internal static partial class PortalEndpoints
             }
 
             made.Add(design.Name!);
+        }
+
+        // ADR-374: a layer defined as an oriented imagery layer is one, whichever door it came by.
+        if (layers.Any(layer => OrientedImageryOf(layer) is not null)
+            && await services.GetRequiredService<PostgresLayerCatalog>()
+                .FindServiceAsync(FeatureServerMetadataWriter.HostedFolder, serviceName, cancellation).ConfigureAwait(false) is { } filled)
+        {
+            foreach ((JsonElement layer, HostedDataEndpoints.LayerDesign design) in layers.Zip(designs))
+            {
+                if (OrientedImageryOf(layer) is { } imagery
+                    && filled.Layers.FirstOrDefault(one => one.Definition.Name == design.Name) is { } camera)
+                {
+                    await OrientedImagery.OrientedImageryEndpoints.KeepAsync(context, camera, imagery, cancellation).ConfigureAwait(false);
+                }
+            }
         }
 
         return (200, null, made);

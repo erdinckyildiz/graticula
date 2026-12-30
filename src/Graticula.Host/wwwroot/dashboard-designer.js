@@ -2499,8 +2499,9 @@
       const key = c.dataset.target;
       const t = { targetId: key, by: "whereClause", requiresSelection: false };
       const pick = panel.querySelector(`[data-target-field="${CSS.escape(key)}"]`);
-      // The number selector's source name is `filterField` (observed, 4.33.0); the date selector's is not observed.
-      if (pick && pick.value) t.fieldMap = [{ sourceName: w.type === "numericSelectorWidget" ? "filterField" : "value", targetName: pick.value }];
+      // Both selectors' source name is `filterField`: the number selector's observed at 4.33.0, the date selector's
+      // when ArcGIS Dashboards 5.0.0 wrote it (2026-12-26); the `value` written before filtered nothing there.
+      if (pick && pick.value) t.fieldMap = [{ sourceName: "filterField", targetName: pick.value }];
       return t;
     });
     setAction(w, "filter", targets);
@@ -2525,6 +2526,7 @@
   // --------------------------------------------------------------------------------------------- saving
 
   /** Saves the JSON through the item's own `update`, as ArcGIS's designer does (ADR-320 §5.11). */
+  let over = false;       // whether the author was told somebody else changed it, and may write over that
   async function save() {
     const button = $("ddSave");
     if (button && button.getAttribute("aria-busy") === "true") return;
@@ -2550,8 +2552,19 @@
     }
     try {
       const owner = page.state.item.owner;
+      // Two people, or two tabs: the second to save is told before the first one's work is written over.
+      if (!over && page.state.read) {
+        const now = await page.api(`/sharing/rest/content/items/${encodeURIComponent(page.itemId)}/data`, { f: "json" });
+        if (now && typeof now === "object" && !page.same(now, page.state.read)) {
+          over = true;
+          tell("Not saved: this dashboard was changed in another tab or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.", true);
+          return;
+        }
+      }
       await page.api(`/sharing/rest/content/users/${encodeURIComponent(owner)}/items/${encodeURIComponent(page.itemId)}/update`,
         { f: "json", text: JSON.stringify(raw) }, { method: "POST" });
+      over = false;
+      page.state.read = JSON.parse(JSON.stringify(raw));
       dirty = false;
       typed = false;
       showSaveState();

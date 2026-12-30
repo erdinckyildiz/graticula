@@ -100,9 +100,10 @@ public static class StyleOrigins
 
         if (!entry.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            error = $"'{entry}' is not an https origin. Write it as https://host or https://host:port; a "
-                  + "plain-http source can be replaced by anybody between the viewer and the host, and the "
-                  + "style is handed to every viewer.";
+            // One cause each: somebody who typed a name is not helped by the reason http is refused.
+            error = entry.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                ? $"'{entry}' starts with http, and what it sends could be changed on its way to a reader. Write it as https://host."
+                : $"'{entry}' is not a site address. Write it as https://host.";
             return false;
         }
 
@@ -117,14 +118,13 @@ public static class StyleOrigins
 
         if (authority.IndexOfAny(['/', '?', '#']) >= 0)
         {
-            error = $"'{entry}' has a path. An allowed origin is a scheme, a host and a port — the unit a "
-                  + "browser enforces — so write it as https://host.";
+            error = $"'{entry}' has more than a site in it. Leave out what comes after the host: https://host.";
             return false;
         }
 
         if (!TryAuthority(authority, allowWildcard: true, out string host, out int port, out bool subdomains, out error))
         {
-            error = $"'{entry}': {error}";
+            error = $"'{entry}' cannot be used: {error}.";
             return false;
         }
 
@@ -356,8 +356,8 @@ public static class StyleOrigins
 
             if (IsPrivate(address))
             {
-                error = $"{name} is a private, loopback, link-local or reserved address. A style is fetched "
-                      + "by every viewer's browser, from inside their network";
+                error = $"{name} is a private, loopback, link-local or reserved address. An allowed "
+                      + "origin is asked by every viewer's browser, from inside their network";
                 return false;
             }
         }

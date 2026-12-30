@@ -53,7 +53,7 @@ public sealed class EmbedOriginsTests
     public void A_forms_page_keeps_its_own_policy_when_framed()
     {
         string framable = SecurityHeaders.Framable(SecurityHeaders.FormsPolicy, ["https://maps.example.org"]);
-        Assert.Contains("frame-ancestors https://maps.example.org;", framable, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'self' https://maps.example.org;", framable, StringComparison.Ordinal);
         Assert.Contains("worker-src 'self'", framable, StringComparison.Ordinal);
         Assert.Contains("script-src 'self';", framable, StringComparison.Ordinal);
     }
@@ -74,15 +74,38 @@ public sealed class EmbedOriginsTests
     }
 
     [Fact]
-    public void Only_frame_ancestors_is_widened_and_nothing_when_no_site_is_named()
+    public void Only_frame_ancestors_is_widened_and_to_this_origin_alone_when_no_site_is_named()
     {
         string policy = SecurityHeaders.ConsolePolicyFor([]);
 
-        Assert.Equal(policy, SecurityHeaders.Framable(policy, []));
+        // This origin, since ADR-384: a story shows a scene in a frame of the embed view.
+        Assert.Equal(policy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal), SecurityHeaders.Framable(policy, []));
         string framable = SecurityHeaders.Framable(policy, ["https://maps.example.org", "https://b.example"]);
-        Assert.Contains("frame-ancestors https://maps.example.org https://b.example;", framable, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'self' https://maps.example.org https://b.example;", framable, StringComparison.Ordinal);
         Assert.DoesNotContain("frame-ancestors 'none'", framable, StringComparison.Ordinal);
         Assert.Equal(policy.Replace("frame-ancestors 'none'", string.Empty, StringComparison.Ordinal),
-            framable.Replace("frame-ancestors https://maps.example.org https://b.example", string.Empty, StringComparison.Ordinal));
+            framable.Replace("frame-ancestors 'self' https://maps.example.org https://b.example", string.Empty, StringComparison.Ordinal));
+    }
+
+    /// <summary>ADR-384 §5.4: the pages that draw what members wrote, and only those, may show the allowed sites.</summary>
+    [Fact]
+    public void A_content_page_shows_the_allowed_sites_in_frames_pictures_and_videos_and_asks_them_nothing()
+    {
+        Assert.True(SecurityHeaders.IsContentPage("/studio/story.html"));
+        Assert.True(SecurityHeaders.IsContentPage("/studio/site.html"));
+        Assert.True(SecurityHeaders.IsContentPage("/studio/experience.html"));
+        Assert.False(SecurityHeaders.IsContentPage("/studio/index.html"));
+        Assert.False(SecurityHeaders.IsContentPage("/server/story.html"));
+
+        string policy = SecurityHeaders.ConsolePolicyFor([]);
+        string wide = SecurityHeaders.ContentPagePolicy(policy, ["https://video.example"]);
+        Assert.Contains("frame-src 'self' https://video.example;", wide, StringComparison.Ordinal);
+        Assert.Contains("img-src 'self' https://video.example ", wide, StringComparison.Ordinal);
+        Assert.Contains("media-src 'self' https://video.example ", wide, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'self';", wide, StringComparison.Ordinal);
+        Assert.Equal(3, wide.Split("https://video.example").Length - 1);
+
+        string none = SecurityHeaders.ContentPagePolicy(policy, []);
+        Assert.Equal(policy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal), none);
     }
 }

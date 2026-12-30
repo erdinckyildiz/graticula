@@ -94,6 +94,18 @@ public enum JobKind
     /// results and messages are kept where an analysis's are; the kind is what keeps the two runners apart.
     /// </summary>
     Tool,
+
+    /// <summary>
+    /// Packing a group's items into one file, or putting the items of such a file into a group —
+    /// <see href="../../../docs/adr/ADR-383-a-group-s-content-can-be-carried-to-another-deployment.md">ADR-383</see>.
+    /// </summary>
+    GroupPackage,
+
+    /// <summary>
+    /// A notebook's Python process, held while its cells are run —
+    /// <see href="../../../docs/adr/ADR-385-studio-runs-notebooks.md">ADR-385</see>.
+    /// </summary>
+    Notebook,
 }
 
 /// <summary>Where a job has got to.</summary>

@@ -473,14 +473,20 @@ internal static class ShapefileViaReader
     /// so — a z-bearing shapefile publishes as its flat equivalent, with the warning the
     /// endpoint already emits.
     /// </remarks>
-    private static GeometryKind? KindOf(string? ogr) => ogr switch
+    private static GeometryKind? KindOf(string? ogr)
     {
-        "wkbPoint" or "wkbPoint25D" => GeometryKind.Point,
-        "wkbMultiPoint" or "wkbMultiPoint25D" => GeometryKind.MultiPoint,
-        "wkbLineString" or "wkbLineString25D" => GeometryKind.LineString,
-        "wkbMultiLineString" or "wkbMultiLineString25D" => GeometryKind.MultiLineString,
-        "wkbPolygon" or "wkbPolygon25D" => GeometryKind.Polygon,
-        "wkbMultiPolygon" or "wkbMultiPolygon25D" => GeometryKind.MultiPolygon,
-        _ => null,
-    };
+        string name = (ogr ?? string.Empty).Replace("25D", string.Empty, StringComparison.Ordinal);
+
+        // A route or a track carries measures, and GDAL says so in the name: wkbMultiLineStringM, wkbPointZM.
+        return (name.EndsWith("ZM", StringComparison.Ordinal) ? name[..^2] : name.EndsWith('M') || name.EndsWith('Z') ? name[..^1] : name) switch
+        {
+            "wkbPoint" => GeometryKind.Point,
+            "wkbMultiPoint" => GeometryKind.MultiPoint,
+            "wkbLineString" => GeometryKind.LineString,
+            "wkbMultiLineString" => GeometryKind.MultiLineString,
+            "wkbPolygon" => GeometryKind.Polygon,
+            "wkbMultiPolygon" => GeometryKind.MultiPolygon,
+            _ => null,
+        };
+    }
 }

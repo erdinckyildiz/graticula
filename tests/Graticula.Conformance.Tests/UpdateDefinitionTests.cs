@@ -387,4 +387,99 @@ public sealed class UpdateDefinitionTests : ArcGisClient
             await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token, json: null);
         }
     }
+
+    /// <summary>
+    /// ADR-377: a layer's <c>updateDefinition</c> stores a <c>drawingInfo</c>, which the layer document then serves. What
+    /// did not survive is named beside <c>success</c>; a second key, or a <c>drawingInfo</c> with no renderer, is refused
+    /// and changes nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_layers_drawing_is_changed_through_update_definition_and_served_by_the_layer()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        string name = "zz_draw_" + Guid.NewGuid().ToString("N")[..8];
+
+        (HttpStatusCode defined, string design) = await RequestAsync(
+            HttpMethod.Post, $"{root}/admin/hosted/define", token,
+            JsonSerializer.Serialize(new
+            {
+                name,
+                geometryType = "Point",
+                fields = new[] { new { name = "label", type = "text", nullable = true } },
+                sharing = "private",
+            }));
+
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string admin = $"/rest/admin/services/{parts[2]}/{parts[3]}/FeatureServer/0/updateDefinition";
+        string layer = $"/rest/services/{parts[2]}/{parts[3]}/FeatureServer/0";
+
+        const string Renderer =
+            """
+            {"type":"uniqueValue","field1":"label","uniqueValueInfos":[{"value":"a","label":"A","symbol":
+            {"type":"esriSMS","style":"esriSMSCircle","color":[200,30,40,255],"size":9,"outline":{"type":"esriSLS","style":"esriSLSSolid","color":[0,0,0,255],"width":1}}}]}
+            """;
+
+        try
+        {
+            (HttpStatusCode drawn, string said) = await PostAsync(admin, new()
+            {
+                ["updateDefinition"] = $$"""{"drawingInfo":{"transparency":0,"renderer":{{Renderer}} } }""",
+                ["f"] = "json",
+            });
+
+            Assert.True(drawn == HttpStatusCode.OK, said);
+            Assert.True(JsonDocument.Parse(said).RootElement.GetProperty("success").GetBoolean(), said);
+
+            JsonElement served = (await GetJsonAsync(layer)).GetProperty("drawingInfo").GetProperty("renderer");
+            Assert.Equal("uniqueValue", served.GetProperty("type").GetString());
+            Assert.Equal("label", served.GetProperty("field1").GetString());
+            JsonElement symbol = served.GetProperty("uniqueValueInfos")[0].GetProperty("symbol");
+            Assert.Equal([200, 30, 40, 255], symbol.GetProperty("color").EnumerateArray().Select(c => c.GetInt32()));
+
+            string before = served.GetRawText();
+            string[] refused =
+            [
+                $$"""{"drawingInfo":{"renderer":{{Renderer}} },"displayField":"label"}""",
+                """{"drawingInfo":{"transparency":50}}""",
+                """{"drawingInfo":null}""",
+                """{"drawingInfo":{"renderer":{"type":"noSuchRenderer"}}}""",
+            ];
+
+            foreach (string definition in refused)
+            {
+                (HttpStatusCode status, string body) = await PostAsync(
+                    admin, new() { ["updateDefinition"] = definition, ["f"] = "json" });
+
+                Assert.True(status == HttpStatusCode.BadRequest, $"{definition} answered {(int)status}: {body}");
+            }
+
+            Assert.Equal(before, (await GetJsonAsync(layer)).GetProperty("drawingInfo").GetProperty("renderer").GetRawText());
+
+            // A label that is one field's value is kept and served; another is named rather than only `success` (ADR-379).
+            (HttpStatusCode labelled, string losses) = await PostAsync(admin, new()
+            {
+                ["updateDefinition"] =
+                    $$"""{"drawingInfo":{"renderer":{{Renderer}},"labelingInfo":[{"labelExpression":"[label]"},{"labelExpression":"[label]","where":"1=1"}] } }""",
+                ["f"] = "json",
+            });
+
+            Assert.True(labelled == HttpStatusCode.OK, losses);
+            Assert.Contains("1=1", JsonDocument.Parse(losses).RootElement.GetProperty("losses").ToString(), StringComparison.Ordinal);
+
+            foreach (string face in (string[])[layer, layer.Replace("/FeatureServer/", "/MapServer/", StringComparison.Ordinal)])
+            {
+                JsonElement labels = (await GetJsonAsync(face)).GetProperty("drawingInfo").GetProperty("labelingInfo");
+                Assert.Equal("$feature[\"label\"]", Assert.Single(labels.EnumerateArray())
+                    .GetProperty("labelExpressionInfo").GetProperty("expression").GetString());
+            }
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token, json: null);
+        }
+    }
 }

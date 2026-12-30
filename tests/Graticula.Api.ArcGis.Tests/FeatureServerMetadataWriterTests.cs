@@ -93,7 +93,12 @@ public sealed class FeatureServerMetadataWriterTests
         // MapServer/{id}/query is the same handler and answers the moment too, so its document says so.
         JsonElement map = Json(MapServerMetadataWriter.Layer(
             OneLayer(), [], null, null, 1000,
-            archivingInfo: FeatureServerMetadataWriter.ArchivingInfo(Description() with { ArchivedSince = since })));
+            archivingInfo: FeatureServerMetadataWriter.ArchivingInfo(Description() with { ArchivedSince = since }),
+            ordinates: GeometryOrdinates.Z));
+
+        // A client that is not told asks for a measure, and GeoJSON with one is refused (ADR-379).
+        Assert.True(map.GetProperty("hasZ").GetBoolean());
+        Assert.False(map.GetProperty("hasM").GetBoolean());
 
         Assert.True(map.GetProperty("isDataArchived").GetBoolean());
         Assert.Equal(since.ToUnixTimeMilliseconds(), map.GetProperty("archivingInfo").GetProperty("startArchivingMoment").GetInt64());

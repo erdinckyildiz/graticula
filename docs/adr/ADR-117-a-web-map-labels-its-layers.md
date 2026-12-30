@@ -28,6 +28,8 @@ Map's own fields, the viewer draws them, and every ArcGIS client that opens the 
 
 ### Alternative B — A layer default served in the layer document's `labelingInfo`
 
+> Built 2026-12-29 by [ADR-379](ADR-379-a-layer-keeps-its-labels.md).
+
 **Argument against, for now.** It is the next step, as *Save as layer default* was for styles; maps are where labels
 are set first.
 

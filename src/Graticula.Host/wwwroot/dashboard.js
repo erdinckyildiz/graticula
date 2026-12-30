@@ -50,6 +50,9 @@
     }).catch(() => { el.src = "data:,"; });
   }
 
+  /** A vector tile's bytes, asked with this tab's token: a private service refuses the browser's own request. */
+  const tileBytes = async url => (await api(url, null, { blob: true })).arrayBuffer();
+
   /**
    * A request to this server, answering the parsed body or throwing an Error carrying the server's sentence and status.
    * ArcGIS refusals arrive inside a 200 as `{ error }`, so both shapes fail here. A long query goes as a POST.
@@ -176,21 +179,41 @@
     return map.get(key);
   };
 
+  /** The titles of the items, of those named, that fewer people can open than something shared at `access`. */
+  async function lessShared(ids, access) {
+    const rank = a => ({ public: 3, org: 2, account: 2, shared: 1 }[a] || 0), wide = rank(access);
+    if (!wide) return [];
+    const all = await Promise.all([...new Set(ids)].filter(id => /^[A-Za-z0-9_-]{1,64}$/.test(id || "")).slice(0, 60).map(id => api(`/sharing/rest/content/items/${encodeURIComponent(id)}`, { f: "json" }).catch(() => null)));
+    return all.filter(i => i && rank(i.access) < wide).map(i => i.title || i.id);
+  }
   const itemOf = id => cached(items, id, () => api(`/sharing/rest/content/items/${encodeURIComponent(id)}`, { f: "json" }));
   const webmapOf = id => cached(webmaps, id, () => api(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`, { f: "json" }));
+  /** The other sites whose pages may be shown here (ADR-384 §5.4), read once; `mayShow` answers for one address. */
+  let sites = [], sitesRead = null;
+  const readSites = () => (sitesRead = sitesRead || api("/studio/content-origins.json").then(r => { sites = (r && r.origins) || []; return sites; }).catch(() => []));
+  const mayShow = url => D.siteAllowed(sites, url, location.href);
+  /** A page of this server, or of a site that may be shown, in a frame; another site's runs apart from this page. */
+  function framed(url, title) {
+    const f = document.createElement("iframe"), own = new URL(url, location.href).origin === location.origin;
+    f.src = url; f.title = title; f.allow = "fullscreen";
+    f.referrerPolicy = own ? "same-origin" : "strict-origin-when-cross-origin";
+    if (!own) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation");
+    return f;
+  }
   const layerInfoOf = url => cached(layerInfos, url, () => api(url, { f: "json" }));
 
   /** Every operational layer of a web map, group layers opened, with their ids. */
   function operationalLayers(webmap) {
     const out = [];
-    const walk = layers => {
+    // A hidden group hides what is in it: its layers were drawn as if it were on until ADR-384.
+    const walk = (layers, hidden) => {
       for (const l of layers || []) {
         if (!l || typeof l !== "object") continue;
-        if (Array.isArray(l.layers) && l.layerType === "GroupLayer") walk(l.layers);
-        else out.push(l);
+        if (Array.isArray(l.layers) && l.layerType === "GroupLayer") walk(l.layers, hidden || l.visibility === false);
+        else out.push(hidden && l.visibility !== false ? { ...l, visibility: false } : l);
       }
     };
-    walk(webmap && webmap.operationalLayers);
+    walk(webmap && webmap.operationalLayers, false);
     return out;
   }
 
@@ -448,8 +471,70 @@
     p.classList.toggle("bad", !!bad);
   }
 
+  /**
+   * A page that cannot be opened — a dashboard, a story, an experience or an app — says why in its middle, with what to
+   * do next: a heading, a sentence, and Sign in, which comes back here, or Try again. A line at the foot of an empty
+   * page was read by nobody (ux review, ADR-384 condition 1).
+   */
+  function closed({ title, words = "", act = "" }, host = document.body) {
+    if (!document.getElementById("gwall-css")) {
+      const css = document.createElement("style");
+      css.id = "gwall-css";
+      css.textContent = `.gwall{box-sizing:border-box;min-height:min(100%,100dvh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px 20px;text-align:center;font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;background:#fff;color:#101826}
+body>.gwall,#xbApp>.gwall{min-height:100dvh}
+.gwall h1{font-weight:600;font-size:24px;line-height:1.3;margin:0;max-width:32ch;overflow-wrap:anywhere}.gwall p{margin:0;max-width:52ch;color:#4a5567;overflow-wrap:anywhere}
+.gwall :is(a,button){font:inherit;font-weight:600;display:inline-flex;align-items:center;min-height:44px;padding:4px 22px;border:0;border-radius:5px;background:#1257c2;color:#fff !important;text-decoration:none;cursor:pointer;margin-block-start:8px}
+.gwall :is(a,button):focus-visible{outline:2px solid #101826;outline-offset:2px}
+:root[data-theme=dark] .gwall{background:#0a1120;color:#e6ebf4}:root[data-theme=dark] .gwall p{color:#9aa7bd}:root[data-theme=dark] .gwall :is(a,button):focus-visible{outline-color:#e6ebf4}`;
+      document.head.append(css);
+    }
+    const main = document.createElement(host.closest("main") ? "div" : "main"), head = document.createElement("h1"), says = document.createElement("p");
+    main.className = "gwall";
+    head.tabIndex = -1;
+    head.style.outline = "none";
+    head.textContent = title;
+    // Until now the page had the name of what it opens; a page that opens nothing is named by why.
+    if (host === document.body || host.id === "xbApp") document.title = `${window.GraticulaI18n ? window.GraticulaI18n.t(title) : title} · Graticula`;
+    says.textContent = words;
+    main.append(head);
+    if (words) main.append(says);
+    if (act === "signin") {
+      const a = document.createElement("a");
+      a.href = `/rest/login?return=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
+      a.textContent = "Sign in";
+      main.append(a);
+    } else if (act === "again") {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Try again";
+      b.addEventListener("click", () => location.reload());
+      main.append(b);
+    }
+    host.replaceChildren(main);
+    // Read by a screen reader once the page is there; inside another page the focus stays where its reader is.
+    if (window.top === window.self) head.focus({ preventScroll: true });
+    return main;
+  }
+  /** What `closed` says of an item that could not be read: not shared, not here, or something that may pass. */
+  function closedFor(e, me) {
+    const known = !!(me && me.authenticated);
+    if ([401, 403, 498, 499].includes(e.status)) return known
+      ? { title: "This page is not shared with you", words: "Ask its owner to share it with you, or with a group you are in." }
+      : { title: "Sign in to open this page", words: "It was deleted, or it is not shared publicly.", act: "signin" };
+    if ([400, 404].includes(e.status)) return known
+      ? { title: "There is nothing at this address", words: "It was deleted, it is not shared with you, or its address is not complete." }
+      : { title: "There is nothing at this address", words: "It was deleted, it is not shared publicly, or its address is not complete.", act: "signin" };
+    return { title: "This page could not be opened", words: e.status ? `The server answered: ${e.message}` : "The server did not answer. Check your connection.", act: "again" };
+  }
+
   /** Why a request failed, as a sentence for the widget it failed in. */
   function why(error) {
+    // In a story the reader has no widgets and no dashboard: a map they may not open is said to be that.
+    if (error && document.body.classList.contains("story")) {
+      if (error.elsewhere) return `A layer of this map is on another server (${error.elsewhere}), which this page does not read.`;
+      if (error.status === 401 || error.status === 498 || error.status === 499) return "Sign in to see this map: it is not shared with everyone.";
+      if (error.status === 403 || /does not exist or is inaccessible/i.test(error.message || "")) return "This map is not shared with you.";
+    }
     // The page connects only to this server (its connect-src), so a layer on another one, an ArcGIS Online layer for
     // one, is never asked. Saying "sign in" or "not shared" there sent people looking for a permission that is not it.
     if (error && error.elsewhere) return `Its layer is on another server (${error.elsewhere}), and this dashboard reads layers only from this server.`;
@@ -485,6 +570,8 @@
   }
 
   async function start() {
+    // Inside another page the dashboard is shown alone: Studio's bar belongs to the page around it.
+    if (window.top !== window.self) document.documentElement.dataset.framed = "true";
     if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
       say("This page opens a dashboard: its address needs ?id= and the dashboard item's id.", true);
       return;
@@ -496,9 +583,9 @@
     try {
       state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
     } catch (e) {
-      say(e.status === 403 || e.status === 401 || e.status === 498
-        ? (state.me && state.me.authenticated ? "This dashboard is not shared with you." : "This dashboard is not shared publicly. Sign in to Studio to open it.")
-        : e.status === 404 ? "There is no dashboard with this id." : `The dashboard could not be read: ${e.message}`, true);
+      say("");
+      $("dbHead").style.display = "none";
+      closed(closedFor(e, state.me), $("dbMain"));
       return;
     }
     if (state.item.type !== "Dashboard") {
@@ -516,6 +603,8 @@
       return;
     }
     if (!state.raw || typeof state.raw !== "object") state.raw = D.blankDashboard(state.item.title);
+    // As it was read, so that a saving can tell whether somebody else wrote it since.
+    state.read = JSON.parse(JSON.stringify(state.raw));
 
     try {
       const doc = await api(`/content/documents/${encodeURIComponent(ITEM_ID)}`);
@@ -1072,8 +1161,10 @@
       await redrawTargets(id);
     }
     const names = sources.map(id => { const w = D.sourceOf(state.model, id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
-    say(`${names.length === 1 ? `The selection in ${names[0]} was` : `The selections in ${names.join(", ")} were`} cleared${
-      sources.some(id => defaults[id]) ? " back to their defaults" : ""}.`);
+    const held = sources.some(id => defaults[id]), listed = names.join(", ");
+    say(names.length === 1
+      ? held ? `The selection in ${listed} is back to its default.` : `The selection in ${listed} was cleared.`
+      : held ? `The selections in ${listed} are back to their defaults.` : `The selections in ${listed} were cleared.`);
     const again = frame && frame.querySelector(".dbFilterNote:not([hidden]) button");
     if (again) again.focus({ preventScroll: true });
   }
@@ -2002,7 +2093,7 @@
    * class's label, which names it where the symbol's colour alone would (ux round 92, finding 10); null for none.
    */
   function rowSymbol(info, row) {
-    const r = info && info.drawingInfo && info.drawingInfo.renderer;
+    const r = SYM.whole(info && info.drawingInfo && info.drawingInfo.renderer);
     if (!r) return null;
     const other = r.defaultSymbol ? { symbol: r.defaultSymbol, label: String(r.defaultLabel || "") } : null;
     // A simple renderer has no classes: its label is the layer's name, which names no category (ux round 93).
@@ -2426,9 +2517,19 @@
       fill(body, `<div class="dbEmbed"><img src="${h(parsed.href)}" alt="${h(widget.name || "Embedded image")}"></div>`);
       return;
     }
-    // Another site is never framed here (ADR-320 §5.3): it is a link that opens in its own tab.
-    fill(body, `<p class="dbState">${h(widget.raw.contentType === "image" ? "An image from another site" : widget.raw.contentType === "video" ? "A video" : "A page")}
-      is embedded here. <a href="${h(parsed ? parsed.href : url)}" target="_blank" rel="noopener noreferrer">Open it in a new tab</a>${parsed && !own ? ` (${h(parsed.host)})` : ""}.</p>`);
+    // This server's own page, or one of a site the administrator allows (ADR-384 §5.4), is shown in its place.
+    await readSites();
+    if (parsed && /^https?:$/.test(parsed.protocol) && mayShow(parsed.href) && (widget.raw.contentType !== "video" || own)) {
+      if (widget.raw.contentType === "image") { fill(body, `<div class="dbEmbed"><img src="${h(parsed.href)}" alt="${h(widget.name || "Embedded image")}" referrerpolicy="no-referrer"></div>`); return; }
+      const box = document.createElement("div");
+      box.className = "dbEmbed";
+      box.append(framed(parsed.href, widget.name || "Embedded content"));
+      body.replaceChildren(box);
+      return;
+    }
+    // Any other site is a link that opens in its own tab (ADR-320 §5.3).
+    fill(body, `<p class="dbState"><span>${h(widget.raw.contentType === "image" ? "A picture is embedded here." : widget.raw.contentType === "video" ? "A video is embedded here." : "A page is embedded here.")}</span>
+      <a href="${h(parsed ? parsed.href : url)}" target="_blank" rel="noopener noreferrer">Open it in a new tab</a>${parsed && !own ? ` <span translate="no" dir="ltr">(${h(parsed.host)})</span>` : ""}</p>`);
   };
 
   // ---- selectors
@@ -2702,16 +2803,49 @@
       // layers, OpenStreetMap when it names it, and — since D-605 — its vector tile layers drawn by their own style
       // through vector-tiles.js, the viewer's code. A basemap of another kind only is drawn as OpenStreetMap, as before.
       // The rule is graticula.js basemapLayers's since 2026-12-25 (ADR-366 item 7); it was written out here and twice more.
-      const baseNow = window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) });
+      const baseNow = window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url), fetchTile: tileBytes });
       const map = new ol.Map({ target, layers: baseNow, view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
       }
+      if (window.GraticulaCim) window.GraticulaCim.playControl(ol, map);
       const layers = new Map();
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
-      const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
+      // A story turns a map's layers on and off as it is read (ADR-384), so its map keeps the hidden ones, unread until
+      // they are shown.
+      const every = widget.raw.allLayers === true;
+      const ops = operationalLayers(webmap).filter(l => (l.url || l.styleUrl) && (every || l.visibility !== false));
+      const keep = (op, held) => {
+        layers.set(op.id, held);
+        if (!held.layer) return;
+        held.layer.setVisible(op.visibility !== false);
+        held.layer.on("change:visible", () => { if (held.unread && held.layer.getVisible()) ctx.refilter(held); });
+      };
       for (const [i, op] of ops.entries()) {
+        // Tiles and pictures of a whole map service: drawn since ADR-384, where before they were passed over. Neither has
+        // features here, so neither has a `source`.
+        if (op.layerType === "VectorTileLayer" || /\/VectorTileServer\/?$/i.test(op.url || "")) {
+          const [made] = window.GraticulaVectorTiles ? window.GraticulaVectorTiles.basemapLayers(ol, [{ ...op, layerType: "VectorTileLayer", visibility: true }], {
+            fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin,
+            fetchTile: tileBytes }) : [];
+          if (!made) { layers.set(op.id, { op, url: op.url || op.styleUrl, skipped: true }); continue; }
+          if (Number.isFinite(op.opacity)) made.layer.setOpacity(op.opacity);
+          map.addLayer(made.layer);
+          keep(op, { op, url: op.url || op.styleUrl, layer: made.layer });
+          continue;
+        }
+        if (/^ArcGIS(Tiled)?MapServiceLayer$/.test(op.layerType || "") && /\/MapServer\/?$/i.test(op.url)) {
+          const url = op.url.replace(/\/+$/, "");
+          const shown = Array.isArray(op.visibleLayers) ? op.visibleLayers : null;
+          const image = new ol.source.ImageArcGISRest({ url, ratio: 1, params: { FORMAT: "png32", TRANSPARENT: true, ...(shown ? { LAYERS: `show:${shown.join(",")}` } : {}) } });
+          image.setImageLoadFunction(imageThroughApi);
+          const layer = new ol.layer.Image({ source: image, opacity: Number.isFinite(op.opacity) ? op.opacity : 1 });
+          map.addLayer(layer);
+          keep(op, { op, url, layer });
+          continue;
+        }
+        if (!op.url) { layers.set(op.id, { op, url: "", skipped: true }); continue; }
         // An image service: a picture from its own exportImage, as the Map Viewer draws one (webmap.js), with the web
         // map's rendering and mosaic rules. It was passed over until ADR-361 §5.35 step 85, which works on it: an
         // experience's imagery widgets change `image`'s parameters. It has no features, so no `source`.
@@ -2724,19 +2858,19 @@
           image.setImageLoadFunction(imageThroughApi);
           const layer = new ol.layer.Image({ source: image, opacity: Number.isFinite(op.opacity) ? op.opacity : 1 });
           map.addLayer(layer);
-          layers.set(op.id, { op, url, layer, image });
+          keep(op, { op, url, layer, image });
           continue;
         }
         const url = layerUrl(op.url, op.layerId);
         let info = null;
         try { info = await layerInfoOf(url); } catch (e) { layers.set(op.id, { op, url, error: e }); continue; }
-        if (!info || !/Feature Layer|Table/i.test(info.type || "Feature Layer") || !info.geometryType) { layers.set(op.id, { op, url, info, skipped: true }); continue; }
+        if (!info || !/Feature Layer|Oriented Imagery Layer|Table/i.test(info.type || "Feature Layer") || !info.geometryType) { layers.set(op.id, { op, url, info, skipped: true }); continue; }
         const drawingInfo = (op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo;
         const look = rendererStyle(drawingInfo, colours[i % colours.length]);
         const source = new ol.source.Vector();
         const layer = new ol.layer.Vector({ source, style: look.style });
         map.addLayer(layer);
-        layers.set(op.id, { op, url, info, layer, source, legend: look.legend });
+        keep(op, { op, url, info, layer, source, legend: look.legend });
       }
       const flashLayer = new ol.layer.Vector({ source: new ol.source.Vector(), style: new ol.style.Style({
         image: new ol.style.Circle({ radius: 11, stroke: new ol.style.Stroke({ color: "#ff00ff", width: 3 }) }),
@@ -2744,10 +2878,13 @@
       map.addLayer(flashLayer);
 
       const ctx = { widget, map, layers, webmap, baseNow,
-        async refilter() {
+        /** Every layer read again, or the one just turned on. A layer that is off is read when it is shown. */
+        async refilter(only = null) {
           const filters = D.mapLayerConditions(state.model, widget.id, state.selections, { wiring: state.wiring });
           let refused = 0;
-          await Promise.all([...layers.values()].filter(l => l.source).map(async l => {
+          await Promise.all((only ? [only] : [...layers.values()]).filter(l => l.source).map(async l => {
+            l.unread = !l.layer.getVisible();
+            if (l.unread) return;
             // A time an experience's Timeline shows, for the layers it filters (ADR-361 §5.35 step 3); none elsewhere.
             const timed = typeof state.layerTime === "function" ? state.layerTime(widget.id, l) || "" : "";
             const where = D.and(D.and((l.op.layerDefinition || {}).definitionExpression || "", filters[l.op.id] || ""), timed);
@@ -3249,7 +3386,7 @@
    */
   function legendRows(ctx) {
     const sw = r => SYM.swatchHtml(r.symbol, r.colour);
-    return [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
+    return [...ctx.layers.values()].filter(l => l.legend && l.layer.getVisible()).map(l => l.legend.length === 1 && !l.legend[0].label
       ? `<li class="dbLegRow">${sw(l.legend[0])} <b translate="no">${h(l.op.title || l.info.name || "")}</b></li>`
       : `<li><b translate="no">${h(l.op.title || l.info.name || "")}</b>
       <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} <span translate="no">${h(r.label || l.op.title || "")}</span></li>`).join("")}</ul></li>`);
@@ -3446,7 +3583,7 @@
       // is not drawn beside them, as before (ADR-366 item 7 moved the rule, it did not change it).
       else if (choice.baseMap) {
         const own = (choice.baseMap.baseMapLayers || []).filter(l => l && l.layerType !== "OpenStreetMap");
-        fresh = window.Graticula.basemapLayers(ol, { baseMapLayers: own }, { fetchJson: url => api(url) });
+        fresh = window.Graticula.basemapLayers(ol, { baseMapLayers: own }, { fetchJson: url => api(url), fetchTile: tileBytes });
         if (!fresh.length) fresh = [window.Graticula.osmLayer(ol)];
       }
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
@@ -3521,7 +3658,7 @@
   function searchPanel(ctx, panel) {
     const id = `dbSearch-${Math.random().toString(36).slice(2, 8)}`;
     panel.innerHTML = `<form class="dbSearch" role="search"><label for="${id}">Find in this map</label>
-      <div class="dbSearchRow"><input id="${id}" type="search" autocomplete="off"><button type="submit">Search</button></div></form>
+      <div class="dbSearchRow"><input id="${id}" type="search" autocomplete="off"${document.querySelector(".giApp") ? ' placeholder="Find in this map"' : ""}><button type="submit">Search</button></div></form>
       <p class="dbToolNote" role="status" aria-live="polite"></p><ul class="dbList dbResults"></ul>`;
     const note = panel.querySelector(".dbToolNote");
     const out = panel.querySelector(".dbResults");
@@ -3582,7 +3719,7 @@
     panel.innerHTML = `<div class="dbMeasure${bar ? " toolbar" : ""}" role="group" aria-label="Measure">
       ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false"${bar ? ` title="${o[1]}"` : ""}>${face(o[0], o[1])}</button>`).join("")}
       <button type="button" data-measure="clear"${bar ? ' title="Clear"' : ""}>${face("clear", "Clear")}</button></div>
-      <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
+      <p class="dbMeasureUnit"><label for="${uid}">Units</label> <select id="${uid}"></select></p>
       <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
       <button type="button" data-measure-key="finish">Finish</button></p>
       <p class="dbToolNote" role="status" aria-live="polite">${offers.length > 1 ? "Choose Distance or Area, then click on the map; double-click to finish." : offers.length && offers[0][0] === "Polygon" ? "Choose Area, then click on the map; double-click to finish." : offers.length ? "Choose Distance, then click on the map; double-click to finish." : ""}</p>`;
@@ -3851,6 +3988,26 @@
     return frame;
   }
 
+  /**
+   * One more map for an embedded page that finds its maps as it is read (a story, ADR-384): `raw` is a map widget's JSON
+   * with an id of its own. What is drawn already stays as it is.
+   */
+  function addMap(raw) {
+    const view = state.raw.desktopView || (state.raw.desktopView = { widgets: [] });
+    view.widgets = [...(view.widgets || []).filter(w => w.id !== raw.id), { events: [], ...raw, type: "mapWidget" }];
+    state.model = D.read(state.raw, { mobile: false });
+    state.wiring = D.wiring(state.model);
+  }
+
+  /** A map that has left the page, let go with what it held. */
+  async function dropMap(id) {
+    const held = state.maps.get(id);
+    state.maps.delete(id);
+    state.drawn.delete(id);
+    const ctx = await held;
+    if (ctx) ctx.map.setTarget(null);
+  }
+
   /** A map tool's panel drawn into `host` for a map drawn here: legend, layers, bookmarks or search (ADR-361 §5.4). */
   async function drawPanel(kind, mapId, host, options = {}) {
     const ctx = await state.maps.get(mapId);
@@ -3886,14 +4043,14 @@
     const webmap = await webmapOf(itemId);
     const added = [];
     const title = webmap.title || (await itemOf(itemId).catch(() => ({}))).title || "";
-    for (const layer of window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url) }))
+    for (const layer of window.Graticula.basemapLayers(ol, webmap.baseMap, { fetchJson: url => api(url), fetchTile: tileBytes }))
       added.push({ layer, title: "", base: true });
     const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
     for (const [i, op] of operationalLayers(webmap).filter(l => l.url && l.visibility !== false).entries()) {
       const url = layerUrl(op.url, op.layerId);
       let info = null;
       try { info = await layerInfoOf(url); } catch { continue; }
-      if (!info || !/Feature Layer/i.test(info.type || "Feature Layer") || !info.geometryType) continue;
+      if (!info || !/Feature Layer|Oriented Imagery Layer/i.test(info.type || "Feature Layer") || !info.geometryType) continue;
       const look = rendererStyle((op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo, colours[i % colours.length]);
       const source = new ol.source.Vector();
       const layer = new ol.layer.Vector({ source, style: look.style });
@@ -3926,10 +4083,11 @@
   }
 
   const page = {
-    state, api, render, say, layerFor, refreshLayer, otherWebMap, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
-    embed, drawInto, drawPanel, fitMap, select, rendererStyle, recordsOf, loadGallery, putPageData, pageData,
+    state, api, same: D.same, render, say, layerFor, refreshLayer, otherWebMap, itemOf, lessShared, locate, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable, displayValue,
+    embed, drawInto, drawPanel, fitMap, addMap, dropMap, tileBytes, exchangeSession, fileUrl, readSites, mayShow, framed, select, rendererStyle, recordsOf, loadGallery, putPageData, pageData,
     get itemId() { return ITEM_ID; },
   };
+  Object.assign(page, { closed, closedFor });
   window.GraticulaDashboardPage = page;
 
   if (!EMBEDDED) start();

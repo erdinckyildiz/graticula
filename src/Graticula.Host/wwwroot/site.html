@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-dashboard-embed>
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's sites — ADR-386. A site or a page drawn from its own document: `?id=` names the item, `?site=` a site by its
+  name, and what follows the # is a place in it — `#/pages/{address}`, `#/search?q=…`, `#/content/{item}`. `#mode=edit` with
+  `?id=` opens the builder over the same page. Its maps are the dashboard runtime's and its frames are the story's.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="webmap-popup.css">
+<link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="story site">
+<a class="stSkip" href="#stMain">Skip to the content</a>
+<nav id="shStudio" aria-label="Graticula Studio" hidden>
+  <a href="/studio/sites">Sites in Studio</a>
+  <a id="stItem" href="/studio/content" hidden>Item page</a>
+  <a id="stEdit" href="#mode=edit" hidden>Edit site</a>
+</nav>
+<div id="stBuild" hidden></div>
+<header id="shHead"></header>
+<p id="stSays" role="status" aria-live="polite">Loading the site&hellip;</p>
+<p id="stHeard" class="vh" aria-live="polite"></p>
+<main id="stMain" tabindex="-1"></main>
+<footer id="shFoot"></footer>
+<script src="arcade.js" defer></script>
+<script src="arcade-featureset.js" defer></script>
+<script src="number-text.js" defer></script>
+<script src="form-info.js" defer></script>
+<script src="popup-arcade.js" defer></script>
+<script src="popup-elements.js" defer></script>
+<script src="popup-card.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
+<script src="chart-core.js" defer></script>
+<script src="dashboard.js" defer></script>
+<script src="story-core.js" defer></script>
+<script src="site-core.js" defer></script>
+<script src="site-builder.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

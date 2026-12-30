@@ -58,6 +58,8 @@ public static class TilePipeline
     /// <b>4 on 2026-10-15, D-297</b>: a registered table's <c>numeric</c> column is written into a tile as a double,
     /// where a version-3 tile held its text, and a style classifying on it drew nothing. Raising this is what makes
     /// those cached tiles unreachable rather than leaving them to expire.
+    /// <b>5 on 2026-12-28</b>: a tile of the first levels over a layer in a projection of a small area, a state plane
+    /// or a national grid, holds the layer's features, where a version-4 tile of the same address was empty.
     /// </remarks>
-    public const int Version = 4;
+    public const int Version = 5;
 }

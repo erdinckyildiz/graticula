@@ -883,6 +883,27 @@ public sealed class PostgresMemberDirectory : IMemberDirectory
             await documents.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // <b>Their versions of somebody else's service become its owner's</b> (ADR-369 §5.2): the row would cascade, and with
+        // it whatever they had changed and not posted. A name the owner already has gets the version's number after it.
+        await using (NpgsqlCommand versions = connection.CreateCommand())
+        {
+            versions.Transaction = transaction;
+            versions.CommandText = """
+                update branch_version v
+                   set owner_principal_id = i.owner_principal_id,
+                       name = case when exists (select 1 from branch_version o
+                                                 where o.service_id = v.service_id and o.owner_principal_id = i.owner_principal_id
+                                                   and lower(o.name) = lower(v.name))
+                                   then left(v.name, 40) || ' ' || v.number else v.name end
+                  from item i
+                 where i.service_id = v.service_id and i.owner_principal_id is not null
+                   and v.owner_principal_id = (select id from principal where id = graticula_principal_named(@name))
+                   and i.owner_principal_id <> v.owner_principal_id
+                """;
+            versions.Parameters.AddWithValue("name", name);
+            await versions.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await ForgetInRecycleBinAsync(connection, transaction, name, cancellationToken).ConfigureAwait(false);
 
         await using NpgsqlCommand command = connection.CreateCommand();

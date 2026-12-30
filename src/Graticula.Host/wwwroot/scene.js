@@ -91,6 +91,7 @@ const SCN = window.Graticula && window.Graticula.scene;
 function scKind(layer) {
   // A scene layer is 3D objects or points (D-386); the web scene gives both the layer type of a scene layer.
   if (layer.type === "scene" && layer.geometryType === "point") return "Points";
+  if (layer.orientedImagery) return "Oriented imagery";
   return ({ "feature": "Features", "scene": "3D objects", "point-cloud": "Point cloud", "building-scene": "Buildings",
     "integrated-mesh": "Mesh", "imagery": "Imagery", "imagery-tile": "Imagery", "map-image": "Map image",
     "vector-tile": "Vector tiles", "elevation": "Elevation", "voxel": "Voxels", "csv": "CSV points", "geojson": "GeoJSON",
@@ -128,6 +129,12 @@ const SC_PHONE = window.matchMedia("(max-width: 760px)");
 function scOpenPanel(open) {
   document.body.classList.toggle("lclosed", !open);
   document.body.classList.toggle("sheet", open && SC_PHONE.matches);
+}
+
+/** The scene's name at the head of the page: a name somebody gave is not translated, the words for no name are. */
+function scNameHead(name) {
+  sc$("title").translate = !name;
+  sc$("title").textContent = name || "New scene";
 }
 
 function scShowTab(name) {
@@ -570,7 +577,7 @@ function scFillLayerDetails() {
 function scReadStyle(layer) {
   const geometry = scGeometry(layer);
   const style = { shape: scDefaultShape(geometry), color: "#3a7bd5", size: geometry === "point" ? 10 : 2,
-    sizeField: "", sizeScale: 1, colorBy: "single", colorField: "", groups: 0, own: false };
+    sizeField: "", sizeScale: 1, colorBy: "single", colorField: "", groups: 0, own: false, glow: 0, behind: scLabelBehind(layer) || "visible" };
   const renderer = layer.renderer;
   if (!renderer) return style;
   // Read from the renderer as the web scene keeps it: `uniqueValue` and `classBreaks`, symbol layers in an array, colours
@@ -595,6 +602,10 @@ function scReadStyle(layer) {
     || (kind === "object" && symbolLayer.resource && symbolLayer.resource.href && scGalleryModel(symbolLayer.resource.href)
       ? `model:${scGalleryModel(symbolLayer.resource.href).name}`
       : kind === "object" ? (symbolLayer.resource && symbolLayer.resource.primitive) || "sphere" : style.shape);
+  // ADR-375: light of its own, 0 to 1 (more, where another program wrote it), and how a marker is seen behind objects.
+  const light = Number(((symbolLayer.material || {}).emissive || {}).strength);
+  if (light > 0) style.glow = light;
+  if (kind === "icon") style.behind = (symbolLayer.occludedVisibility || {}).mode || "visible";
   if (symbolLayer.size) style.size = symbolLayer.size;
   if (symbolLayer.width) style.size = symbolLayer.width;
   if (symbolLayer.height && kind === "object") style.size = symbolLayer.height;
@@ -608,6 +619,24 @@ function scReadStyle(layer) {
   }
   return style;
 }
+
+/** How a layer's labels are seen behind objects, or null when it has none or they do not say. */
+function scLabelBehind(layer) {
+  const symbol = ((layer.labelingInfo || [])[0] || {}).symbol || {};
+  return ((((symbol.symbolLayers || [])[0]) || {}).occludedVisibility || {}).mode || null;
+}
+
+/** A label's symbol as a scene keeps one, with how it is seen behind objects said in it. */
+function scLabelSeen(info, mode) {
+  const symbol = info.symbol || {};
+  const text = (symbol.symbolLayers || [])[0] || { type: "Text", material: { color: symbol.color || [31, 41, 51, 255] }, size: (symbol.font || {}).size || 10,
+    ...(symbol.font ? { font: { family: symbol.font.family || "sans-serif", weight: symbol.font.weight || "normal" } } : {}),
+    ...(Number(symbol.haloSize) > 0 ? { halo: { color: symbol.haloColor || [255, 255, 255, 255], size: symbol.haloSize } } : {}) };
+  return { ...info, symbol: { ...(symbol.symbolLayers ? symbol : {}), type: "LabelSymbol3D", symbolLayers: [{ ...text, occludedVisibility: { mode } }] } };
+}
+
+/** Whether a shape is a solid or a surface, which can give light; a marker and a line drawn in pixels are not. */
+const scCanGlow = (geometry, shape) => shape !== "icon" && !!geometry;
 
 function scDefaultShape(geometry) {
   return ({ polygon: "flat", point: "icon", polyline: "line", mesh: "mesh" })[geometry] || "flat";
@@ -655,7 +684,7 @@ function scStyleForm(layer) {
     <label class="field" for="cb-${id}">Colour by</label>
     <select data-style="colorBy" id="cb-${id}">${SC_COLOR_BY.map(([v, t]) => {
       const none = v !== "single" && !scColorFieldOptions(layer, v);
-      return `<option value="${v}" ${none ? "disabled" : ""}>${scEscape(t)}${none ? (v === "unique" ? " (no text fields)" : " (no number fields)") : ""}</option>`;
+      return `<option value="${v}" ${none ? "disabled" : ""}>${scEscape(none ? SC_COLOR_NONE[v] : t)}</option>`;
     }).join("")}</select>
     <div data-part="colorField" ${style.colorBy === "single" ? "hidden" : ""}>
       <label class="field" for="cf-${id}">By field</label>
@@ -673,12 +702,30 @@ function scStyleForm(layer) {
       <span class="hint" style="margin:0">×</span>
       <input type="number" data-style="sizeScale" min="0" step="any" value="${scEscape(style.sizeScale)}" style="width:70px" aria-label="Metres per unit">
     </div>` : ""}
+    <div data-part="glow" ${scCanGlow(geometry, style.shape) ? "" : "hidden"}>
+      <label class="field" for="gl-${id}">Glow <span data-says="glow" aria-hidden="true">${Math.round(style.glow * 100)}%</span></label>
+      <input type="range" data-style="glow" id="gl-${id}" aria-label="Glow" aria-valuetext="${Math.round(style.glow * 100)}%" min="0" max="${Math.max(100, Math.round(style.glow * 100))}" step="5" value="${Math.round(style.glow * 100)}">
+      <div class="sc-ends" aria-hidden="true"><span>None</span><span>High</span></div>
+      <p class="hint" data-says="glowOn" hidden>The scene’s glow effect was turned on with it; it is under Light & weather.</p></div>
+    <div data-part="behind" ${style.shape === "icon" || (layer.labelingInfo || []).length ? "" : "hidden"}>
+      <label class="field" for="bh-${id}">Visibility behind objects</label>
+      <select data-style="behind" id="bh-${id}"><option value="visible">Always visible</option><option value="adaptive">Faded behind objects</option><option value="hidden">Hidden behind objects</option></select>
+      <p class="hint" data-part="behindSays">${scBehindSays(layer, style.shape)}</p></div>
     `;
+}
+
+/** What the choice of visibility behind objects is about, for a shape. */
+function scBehindSays(layer, shape) {
+  const labels = (layer.labelingInfo || []).length > 0;
+  return shape === "icon" ? (labels ? "For the markers and their labels." : "For the markers.") : "For the labels.";
 }
 
 /** How a layer is coloured: Scene Viewer's styles that colour by a field, beside one colour (ADR-270 §5.15). */
 const SC_COLOR_BY = [["single", "One colour"], ["ramp", "A ramp by a number field"], ["classes", "Classes of a number field"],
   ["unique", "A colour for each value"]];
+
+/** The same, where the layer has no field for it: whole sentences, so that each is translated as one. */
+const SC_COLOR_NONE = { ramp: "A ramp by a number field (no number fields)", classes: "Classes of a number field (no number fields)", unique: "A colour for each value (no text fields)" };
 
 /** The fields a colouring can use: numbers for a ramp or classes, and text or whole numbers for a colour each. */
 function scColorFieldOptions(layer, colorBy) {
@@ -707,7 +754,13 @@ function scBlend(from, to, share) {
 scOnLayers("change", event => {
   if (!event.target.matches("[data-style=shape]")) return;
   const model = SC_GALLERY.find(m => `model:${m.name}` === event.target.value);
-  const size = event.target.closest("[data-detail]")?.querySelector("[data-style=size]");
+  const detail = event.target.closest("[data-detail]"), layer = scLayerOf(event.target);
+  if (detail && layer) {
+    detail.querySelector("[data-part=glow]").hidden = !scCanGlow(scGeometry(layer), event.target.value);
+    detail.querySelector("[data-part=behind]").hidden = event.target.value !== "icon" && !(layer.labelingInfo || []).length;
+    detail.querySelector("[data-part=behindSays]").textContent = scBehindSays(layer, event.target.value);
+  }
+  const size = detail?.querySelector("[data-style=size]");
   if (model && size) size.value = String(model.height);
 }, true);
 
@@ -741,6 +794,7 @@ function scFormStyle(detail) {
   const read = key => { const c = detail.querySelector(`[data-style=${key}]`); return c ? c.value : ""; };
   const colorBy = read("colorBy") || "single";
   return { shape: read("shape"), color: read("color") || "#3a7bd5", size: Number(read("size")) || 0,
+    glow: (Number(read("glow")) || 0) / 100, behind: read("behind") || "visible",
     sizeField: read("sizeField"), sizeScale: Number(read("sizeScale")) || 1, colorBy,
     colorField: colorBy === "single" ? "" : read("colorField"),
     groups: Math.min(10, Math.max(2, Math.round(Number(read("groups")) || (colorBy === "unique" ? 10 : 5)))) };
@@ -749,7 +803,8 @@ function scFormStyle(detail) {
 /** The renderer a style asks for, in the short form the library turns into the web scene's (graticula-scene.js). */
 async function scRendererFor(layer, style) {
   const geometry = scGeometry(layer);
-  const symbolOf = color => scSymbolFor(geometry, style, { color });
+  const light = style.glow > 0 && scCanGlow(geometry, style.shape) ? { emissive: { strength: style.glow, source: "color" } } : {};
+  const symbolOf = color => scSymbolFor(geometry, style, { color, ...light });
   const symbol = symbolOf(style.color);
   const visualVariables = await scSizeVariables(layer, style, geometry);
 
@@ -793,9 +848,10 @@ function scSymbolFor(geometry, style, material) {
     symbol = { type: "point-3d", symbolLayers: [model
       // A model keeps its own colours under one colour, and is tinted when the layer is coloured by a field.
       ? { type: "object", resource: { href: SC_GALLERY_BASE + model.href }, height: style.size || model.height, anchor: "bottom",
-        ...(style.colorBy && style.colorBy !== "single" ? { material } : {}) }
+        ...(style.colorBy && style.colorBy !== "single" ? { material } : material.emissive ? { material: { emissive: material.emissive } } : {}) }
       : style.shape === "icon"
-      ? { type: "icon", resource: { primitive: "circle" }, material, size: style.size || 10, outline: { color: "white", size: 1 } }
+      ? { type: "icon", resource: { primitive: "circle" }, material, size: style.size || 10, outline: { color: "white", size: 1 },
+        ...(style.behind && style.behind !== "visible" ? { occludedVisibility: { mode: style.behind } } : {}) }
       : { type: "object", resource: { primitive: style.shape }, material, width: style.size || 10, depth: style.size || 10,
         height: style.size || 10, anchor: "bottom" }] };
   } else if (geometry === "polyline") {
@@ -1069,9 +1125,18 @@ function scApplySoon(layer, detail, what) {
   scApplyTimers.set(layer.id + what, setTimeout(async () => {
     try {
       if (what === "style") {
-        layer.renderer = await scRendererFor(layer, scFormStyle(detail));
+        const style = scFormStyle(detail), had = scReadStyle(layer).glow;
+        layer.renderer = await scRendererFor(layer, style);
+        if ((layer.labelingInfo || []).length && (scLabelBehind(layer) || "visible") !== style.behind) layer.labelingInfo = layer.labelingInfo.map(i => scLabelSeen(i, style.behind));
         scMarkDirty();
-        scSay(`The look of ${layer.title || "the layer"} was set.`);
+        // The first light in a scene spreads, as the reader expects of a glow: the scene's own effect is turned on with it.
+        const env = scState.view && scState.view.environment;
+        if (style.glow > 0 && !had && env && !env.lighting.glow && scCanGlow(scGeometry(layer), style.shape)) {
+          env.lighting.glow = { intensity: 0.5 };
+          env.apply();
+          detail.querySelector("[data-says=glowOn]").hidden = false;
+          scSay(`The look of ${layer.title || "the layer"} was set. The scene’s glow effect was turned on; it is under Light & weather.`);
+        } else scSay(`The look of ${layer.title || "the layer"} was set.`);
       } else {
         await scApplyPopup(layer, detail);
       }
@@ -1209,7 +1274,7 @@ async function scAddUrl(url, title, itemId, kind) {
     } else {
       scSaySummary();
       // One sentence, as the map says it (confirming review): what was added, then how many and whether saved.
-      scSay(`${layer.title || "The layer"} was added — ${sc$("status").textContent.replace(/\.$/, "").replace(/^(\d)/, "$1")}.`);
+      scSay(scT("{0} was added — {1}", layer.title || scT("The layer"), scCount()));
     }
     scDrawAddItems();
     // Framed at an angle: a scene seen from straight above looks like a map (design: the point of a scene is height).
@@ -1236,7 +1301,17 @@ function scSaySummary() {
   // A new, empty scene says what to do first (design review: Save was off with no reason given).
   // The Add panel says where to start; the header does not say it again (confirming review).
   if (scState.groundWarning) { scSay(scState.groundWarning, "warn"); return; }
-  scSay(!scState.id && count === 0 ? "" : `${count === 0 ? "No layers" : count === 1 ? "1 layer" : `${count} layers`}${scState.id ? "" : ", not saved yet"}.`);
+  scSay(!scState.id && count === 0 ? "" : scCount());
+}
+
+/** A sentence in the reader's language, for one put together from another. */
+const scT = (key, ...values) => (window.GraticulaI18n ? window.GraticulaI18n.t(key, ...values) : String(key).replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? "")));
+
+/** How many layers the scene has, and whether it is saved, as one sentence. */
+function scCount() {
+  const count = scState.scene.layers.length;
+  return scState.id ? (count === 0 ? scT("No layers.") : count === 1 ? scT("1 layer.") : scT("{0} layers.", count))
+    : count === 0 ? scT("No layers, not saved yet.") : count === 1 ? scT("1 layer, not saved yet.") : scT("{0} layers, not saved yet.", count);
 }
 
 sc$("addUrlButton").addEventListener("click", () => {
@@ -1396,12 +1471,13 @@ function scAnalysable() {
   const hosted = url => {
     try {
       const parsed = new URL(url, location.href);
-      return parsed.origin === location.origin && /\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(parsed.pathname);
+      return parsed.origin === location.origin
+        && (/\/rest\/services\/hosted\/[^/]+\/FeatureServer\/\d+$/.test(parsed.pathname) || /\/rest\/services\/.+\/ImageServer\/?$/.test(parsed.pathname));
     } catch { return false; }
   };
   const found = [];
   for (const layer of scLeaves()) {
-    const source = layer.type === "feature" ? layer : layer.type === "scene" ? (layer.associatedLayer || layer.scSource || null) : null;
+    const source = layer.type === "feature" || layer.type === "imagery" || layer.type === "imagery-tile" ? layer : layer.type === "scene" ? (layer.associatedLayer || layer.scSource || null) : null;
     const url = scFeatureAddress(source);
     if (url && hosted(url) && !found.some(f => f.url === url)) {
       found.push({ url: new URL(url, location.href).href, title: layer.title || "Untitled layer",
@@ -1420,7 +1496,7 @@ function scDrawAnalysis() {
     sc$("analyzeBody").innerHTML = "";
     sc$("analyzeFoot").innerHTML = "";
     sc$("azNone").hidden = false;
-    sc$("azNone").innerHTML = `Analysis runs on hosted feature layers from this server. Add one, or a scene layer published from one, on the <button type="button" class="linkish" id="azToAdd">Add tab</button>.`;
+    sc$("azNone").innerHTML = `Analysis runs on hosted feature layers and images from this server. Add one, or a scene layer published from one, on the <button type="button" class="linkish" id="azToAdd">Add tab</button>.`;
     scState.analysisOpen = false;
     return;
   }
@@ -1442,15 +1518,28 @@ function scOpenAnalysis() {
     notify: (text, tone) => scSay(text, tone === false),
     body: sc$("analyzeBody"),
     foot: sc$("analyzeFoot"),
-    lead: name => `Runs on <b>${name}</b>. The result is a new hosted layer of yours, private until you share it, and is added to this scene.`,
+    lead: name => `Runs on ${name}. The result is a new hosted layer of yours, private until you share it, and is added to this scene.`,
     focus: false,
+    // ADR-376: a run may be kept to what the scene shows.
+    extent: () => {
+      const { xmin, ymin, xmax, ymax, spatialReference } = scState.view.extent;
+      return { xmin, ymin, xmax, ymax, spatialReference: { wkid: spatialReference.wkid } };
+    },
     // Cancel starts the questions again; the tab stays where the reader is.
     close: () => { scOpenAnalysis(); sc$("azLayer").focus(); },
     succeeded: async (run, value, open) => {
       const url = value.url ? `${String(value.url).replace(/\/+$/, "")}${/FeatureServer$/i.test(value.url) ? "/0" : ""}`
         : `${location.origin}/rest/services/hosted/${run.name}/FeatureServer/0`;
+      // ADR-376: everything the run kept that draws is added, the first last so that it lies on top; a table or a file is
+      // in Content only.
+      for (const one of (value.all || []).slice(1).reverse()) {
+        if (one.kind === "layer" || one.kind === "raster") await scAddUrl(one.url, one.label || run.name, one.itemId, one.kind === "raster" ? "Image Service" : "Feature Service");
+      }
+      if (value.kind && value.kind !== "layer" && value.kind !== "raster") {
+        return open ? { html: `Done: ${scEscape(run.name)} is not drawn in a scene. <a href="/studio/#/item/${scEscape(value.itemId || "")}" id="analyzeResult">Open it in Content</a>.`, focus: "analyzeResult" } : {};
+      }
       const before = scState.scene.layers.length;
-      await scAddUrl(url, run.name, value.itemId, "Feature Service");
+      await scAddUrl(url, run.name, value.itemId, value.kind === "raster" ? "Image Service" : "Feature Service");
       const layer = scState.scene.layers.length > before ? scState.scene.layers.getItemAt(scState.scene.layers.length - 1) : null;
       // Added and drawn: a layer that cannot be drawn is not "added to the scene" for the reader (design review).
       const added = !!layer && await (layer.__drawable || Promise.resolve(true));
@@ -2278,6 +2367,18 @@ function scDrawLayerTools() {
   }
 }
 
+/** The organisation's locators on this server, as `[{ name, url }]`: another server's would be sent the reader's places. */
+async function scGeocoders() {
+  const helpers = (scState.helpers || {}).geocode, out = [];
+  for (const g of Array.isArray(helpers) ? helpers : []) {
+    try {
+      const url = new URL(String(g.url || "").replace(/\/+$/, ""), location.origin);
+      if (url.origin === location.origin && /\/GeocodeServer$/i.test(url.pathname)) out.push({ url: url.href, name: g.name || decodeURIComponent(url.pathname.split("/").slice(-2)[0]) });
+    } catch { /* not an address */ }
+  }
+  return out;
+}
+
 async function scToggleTool(key, options = {}) {
   const opening = scState.tool !== key;
   // A tool still loading when another is chosen must not arrive afterwards and stay in the scene with nothing to
@@ -2353,6 +2454,13 @@ async function scToggleTool(key, options = {}) {
           displayField: layer.displayField || text[0] || layer.objectIdField, exactMatch: false, outFields: ["*"],
           name: layer.title, placeholder: `Search ${layer.title || "the layer"}` };
       });
+    }
+    if (key === "location") {
+      // ADR-375: the organisation's locators on this server, and the pictures of the scene's oriented imagery.
+      options.geocoders = scGeocoders;
+      options.ask = scFetch;
+      options.imagery = window.GraticulaSceneImagery ? GraticulaSceneImagery.create({ view: scState.view, layers: () => scLeaves().filter(l => l.orientedImagery && l.visible),
+        json: scFetch, token: () => scToken, wide: on => document.body.classList.toggle("scwide", on) }) : null;
     }
     if (key === "edit") {
       // ADR-276 §5.4: a scene layer made here is edited through the layer it was made from, added for the editor.
@@ -2637,7 +2745,7 @@ sc$("embedCopy").addEventListener("click", async () => {
 // Saving.
 
 sc$("sceneTitle").addEventListener("input", () => {
-  sc$("title").textContent = sc$("sceneTitle").value.trim() || "New scene";
+  scNameHead(sc$("sceneTitle").value.trim());
   scMarkDirty();
 });
 
@@ -2674,13 +2782,38 @@ async function scSave() {
     }
     scState.dirty = false;
     scDrawEmbed();
+    scweKeep(scState.id);
     scSay(`Saved as “${title}”.`);
+    scPictureItem(owner);
   } catch (e) {
     scSay(`Not saved: ${e.message}`, true);
   } finally {
     scState.saving = false;
     scDrawSaved();
   }
+}
+
+/**
+ * The item's picture, taken of the scene as it is saved, as ArcGIS takes one. An item whose picture somebody chose keeps
+ * it: only one this page took, or none, is replaced. A failure costs the picture and not the save, so it is not said.
+ */
+async function scPictureItem(owner) {
+  try {
+    const item = await scPortal(`/content/items/${encodeURIComponent(scState.id)}`);
+    if (item.thumbnail && !scState.pictured) return;
+    const shot = await scState.view.takeScreenshot({ width: 600, height: 400 });
+    const canvas = document.createElement("canvas"), img = new Image();
+    img.src = shot.dataUrl;
+    await img.decode();
+    canvas.width = 600; canvas.height = 400;
+    const k = Math.max(600 / img.width, 400 / img.height);
+    canvas.getContext("2d").drawImage(img, (600 - img.width * k) / 2, (400 - img.height * k) / 2, img.width * k, img.height * k);
+    const form = new FormData();
+    form.append("f", "json");
+    form.append("thumbnail", await new Promise(done => canvas.toBlob(done, "image/png")), "thumbnail.png");
+    const answer = await fetch(`${SC_REST}/content/users/${owner}/items/${encodeURIComponent(scState.id)}/update`, { method: "POST", body: form, credentials: "same-origin", headers: scToken ? { Authorization: `Bearer ${scToken}` } : {} });
+    scState.pictured = answer.ok;
+  } catch (e) { console.warn("The scene's picture was not taken", e); }
 }
 
 sc$("headSave").addEventListener("click", scSave);
@@ -2709,6 +2842,7 @@ async function scStart() {
     scPortal("/portals/self").catch(() => ({})),
     scPortal("/community/self").catch(() => null),
   ]);
+  scState.helpers = self.helperServices || {};
   scState.user = me && me.username ? me.username : null;
   // ADR-270 §5.22: whose layers the Add list shows — the reader's favourites and groups, as Scene Viewer's Browse does.
   scState.me = me;
@@ -2750,7 +2884,7 @@ async function scStart() {
 
   const item = scState.scene.portalItem;
   if (item) {
-    sc$("title").textContent = item.title || "Scene";
+    scNameHead(item.title);
     sc$("sceneTitle").value = item.title || "";
     scState.owner = item.owner;
     scState.manages = !!scState.user && item.owner === scState.user;
@@ -2795,6 +2929,13 @@ async function scStart() {
   });
   try {
     await scState.view.when();
+    // A new scene begins at noon where its camera looks: the hour it is here may be night there (UX review 2026-12-28).
+    if (!scState.id && scState.view.camera) {
+      const at = scState.view.camera.position, day = new Date();
+      day.setUTCHours(12, 0, 0, 0);
+      scState.view.environment.lighting.date = new Date(day.getTime() - Math.round(Number(at.longitude ?? at.x) / 15 || 0) * 3600e3);
+      scState.view.environment.apply();
+    }
   } catch (e) {
     // A browser without WebGL cannot draw a scene at all; said, rather than left on "Loading" (ADR-269).
     scSay(`This browser cannot draw a 3D scene: ${e.message || "WebGL is not available"}. The scene itself is unharmed.`, true);
@@ -2832,7 +2973,7 @@ async function scStart() {
   if (start && !scState.id) {
     if (!sc$("sceneTitle").value) {
       sc$("sceneTitle").value = scQuery.get("title") || "";
-      sc$("title").textContent = sc$("sceneTitle").value || "New scene";
+      scNameHead(sc$("sceneTitle").value);
     }
     const own = /\/rest\/services\/hosted\/([0-9a-f]{32})\/SceneServer/i.exec(start);
     if (/\/ImageServer\/?$/i.test(start)) {
@@ -2860,6 +3001,34 @@ async function scStart() {
 
   // A new scene with nothing in it starts on the Add tab: there is nothing else to do with it yet (first-run state).
   if (!scState.id && scState.scene.layers.length === 0 && scCanEdit()) scShowTab("add");
+  // Chosen on the welcome, which reloads the page for a scene of the other kind: the focus goes where Begin puts it.
+  if (scQuery.get("begun") && !scState.id) (document.querySelector("#tabs [aria-selected=true]") || sc$("viewDiv")).focus();
+  // ADR-375: over it, the welcome — unless the page was opened to begin a scene of a kind, or to add a layer.
+  if (scState.id) scweKeep(scState.id);
+  else if (!SC_EMBED && !start && scState.scene.layers.length === 0 && !scQuery.get("begun") && !scQuery.get("wkid")) {
+    scweOpen();
+    scState.scene.layers.on("change", () => scweShut());
+  }
+}
+
+/**
+ * A story's hold on the scene it frames (ADR-384): the page of this origin around the embed view gives it a place — a
+ * viewpoint as ArcGIS writes one — and turns its layers on and off, now or once the scene is open.
+ */
+if (SC_EMBED) {
+  const wait = () => (scState.opened ? Promise.resolve() : new Promise(done => { const at = setInterval(() => { if (scState.opened) { clearInterval(at); done(); } }, 100); }));
+  let turn = 0;
+  const apply = async (asked, animate) => {
+    const mine = ++turn;
+    await wait();
+    if (mine !== turn) return;
+    const said = new Map((asked.layers || []).map(l => [String(l.id), l.visible !== false]));
+    if (said.size) for (const l of scState.scene.allLayers.toArray()) if (said.has(String(l.id))) l.visible = said.get(String(l.id));
+    if (asked.viewpoint) await scState.view.goTo(SCN.viewpoint(asked.viewpoint), { animate: animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches }).catch(() => {});
+  };
+  /** Where the reader of this frame is, and its layers as they are on or off: what a story's builder keeps. */
+  const read = () => (scState.opened ? { viewpoint: scState.view.viewpoint.toJSON(), layers: scState.scene.allLayers.toArray().map(l => ({ id: String(l.id), title: l.title || "", visible: l.visible !== false })) } : null);
+  window.GraticulaSceneFrame = { start: v => apply(v, false), apply: v => apply(v, true), read, opened: wait };
 }
 
 scStart();

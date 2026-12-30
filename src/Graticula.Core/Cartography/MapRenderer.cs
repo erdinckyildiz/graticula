@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Graticula.Features;
 using Graticula.Geometries;
 
@@ -156,6 +157,7 @@ public sealed class MapRenderer
             StyleExpression.Context context = new(_renderer._attributes, _renderer._zoom);
 
             bool painted = false;
+            _renderer._reach = 0;
 
             foreach (PlanLayer layer in _layers)
             {
@@ -417,6 +419,9 @@ public sealed class MapRenderer
         return _labels.Draw(_canvas);
     }
 
+    /// <summary>How far this feature's marker reaches from its point, in pixels. Its label is the last thing applied.</summary>
+    private double _reach;
+
     private bool Apply(PlanLayer layer, Geometry geometry, in StyleExpression.Context context)
     {
         // <b>Before `Resolve`, because a heat layer has nothing to resolve.</b> A pixel's colour
@@ -467,9 +472,11 @@ public sealed class MapRenderer
                 return true;
 
             case MapSymbol.Marker marker:
+                _reach = Math.Max(_reach, marker.Radius + (marker.OutlineWidth / 2));
                 return Markers(geometry, marker);
 
             case MapSymbol.Picture picture:
+                _reach = Math.Max(_reach, Math.Max(picture.Width, picture.Height) / 2);
                 return Pictures(geometry, picture);
 
             case MapSymbol.Label label:
@@ -494,15 +501,49 @@ public sealed class MapRenderer
             return false;
         }
 
-        if (GeometryMeasures.LabelPoint(geometry) is not { } anchor)
+        if (Anchor(geometry) is not { } anchor)
         {
             return false;
         }
 
         _labels.Offer(new LabelCandidate(
-            content, symbol, _transform.X(anchor.X), _transform.Y(anchor.Y)));
+            content,
+            symbol,
+            _transform.X(anchor.X) + (text.Offset.Across * symbol.Size),
+            _transform.Y(anchor.Y) + (text.Offset.Down * symbol.Size))
+        {
+            Side = text.Side,
+            Clearance = text.ClearsMarker ? _reach : 0,
+        });
 
         return true;
+    }
+
+    /// <summary>
+    /// Where a feature's name goes: at a point, halfway along the longest line, inside the largest area — ADR-392.
+    /// </summary>
+    /// <remarks>
+    /// Only the area had a place until 2026-12-29, so a point's or a line's name was read from the style and never drawn.
+    /// </remarks>
+    private static Graticula.Geometries.Point? Anchor(Geometry geometry)
+    {
+        switch (geometry)
+        {
+            case Graticula.Geometries.Point point:
+                return point;
+
+            case MultiPoint { Parts: [{ } first, ..] }:
+                return first;
+
+            case LineString line:
+                return GeometryMeasures.Halfway(line);
+
+            case MultiLineString { Parts.Count: > 0 } lines:
+                return GeometryMeasures.Halfway(lines.Parts.MaxBy(GeometryMeasures.Length)!);
+
+            default:
+                return GeometryMeasures.LabelPoint(geometry);
+        }
     }
 
     private bool Markers(Geometry geometry, MapSymbol.Marker symbol)

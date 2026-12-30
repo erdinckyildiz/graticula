@@ -66,6 +66,40 @@ public sealed class FeatureServerQueryParametersTests
         return error!;
     }
 
+    /// <summary>A field is the same field however the client writes it: ArcGIS Pro asks a utility network for <c>Status</c>.</summary>
+    [Fact]
+    public void A_field_is_found_whatever_its_case_and_answered_by_its_own_name()
+    {
+        FeatureQuery query = Parse(("where", "1=1"), ("outFields", "OBJECTID,Name,HEIGHT,name"), ("orderByFields", "Name DESC,ObjectId"));
+
+        Assert.Equal(["objectid", "name", "height"], query.Fields);
+        Assert.Equal([new SortKey("name", true), new SortKey("objectid", false)], query.OrderBy);
+        Assert.Equal(["name"], Parse(("where", "1=1"), ("outFields", "NAME"), ("returnDistinctValues", "true"), ("returnGeometry", "false")).Fields);
+    }
+
+    /// <summary>ArcGIS Pro orders parcels by <c>UPPER(name)</c>.</summary>
+    [Fact]
+    public void Text_may_be_ordered_without_its_case_and_nothing_else_may()
+    {
+        SortKey[] keys = [.. Parse(("where", "1=1"), ("orderByFields", "UPPER(Name) DESC, lower(name)")).OrderBy];
+        Assert.Equal([new SortKey("name", true, TextFold.Upper), new SortKey("name", false, TextFold.Lower)], keys);
+        Assert.Equal("upper(\"name\")", keys[0].Over("\"name\""));
+
+        foreach (string other in new[] { "UPPER(height)", "UPPER(nope)", "UPPER(name) x", "TRIM(name)", "UPPER(name", "UPPER(LOWER(name))", "UPPER(name);--" })
+        {
+            _ = Refuse(("where", "1=1"), ("orderByFields", other));
+        }
+    }
+
+    [Theory]
+    [InlineData("kod", "kod")]
+    [InlineData("Kod", "Kod")]
+    [InlineData("KOD", null)]
+    [InlineData("AD", "ad")]
+    [InlineData("yok", null)]
+    public void Two_columns_that_differ_only_in_case_are_told_apart(string asked, string? found) =>
+        Assert.Equal(found, FeatureServerQueryParameters.Named(["kod", "Kod", "ad"], asked));
+
     // ---------- refusals ----------
 
     [Theory]
@@ -840,8 +874,7 @@ public sealed class FeatureServerQueryParametersTests
 
     [Theory]
     [InlineData("returnIdsOnly", "returnExtentOnly")]
-    [InlineData("returnCountOnly", "outStatistics")]
-    [InlineData("returnIdsOnly", "outStatistics")]
+    [InlineData("returnExtentOnly", "outStatistics")]
     public void Shapes_the_specification_does_not_rank_are_still_refused(string first, string second)
     {
         // Guessing a precedence means answering one question and silently dropping the other.
@@ -854,6 +887,36 @@ public sealed class FeatureServerQueryParametersTests
             "objectid", Srid, Fields, out _, out _, out string? error));
 
         Assert.Contains("Ask for one", error!, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, "Count")]
+    [InlineData(false, true, "Ids")]
+    [InlineData(true, true, "Count")]
+    public void Statistics_give_way_to_a_count_or_ids_as_ArcGIS_Servers_do(bool count, bool ids, string expected)
+    {
+        // ArcGIS Dashboards' count of a chart's groups (observed 2026-12-26), which a production ArcGIS Server
+        // answered with the count of distinct values, dropping the statistics, the grouping and their order.
+        List<(string, string)> asked =
+        [
+            ("outStatistics", "[{\"statisticType\":\"count\",\"onStatisticField\":\"objectid\",\"outStatisticFieldName\":\"COUNT_OBJECTID\"}]"),
+            ("groupByFieldsForStatistics", "name"),
+            ("orderByFields", "COUNT_OBJECTID DESC"),
+            ("outFields", "name"),
+            ("returnDistinctValues", "true"),
+            ("returnGeometry", "false"),
+        ];
+        if (count) { asked.Add(("returnCountOnly", "true")); }
+        if (ids) { asked.Add(("returnIdsOnly", "true")); }
+
+        Assert.True(FeatureServerQueryParameters.TryParse(
+            Query([.. asked]), "objectid", Srid, Fields, out FeatureQuery? query, out QueryShape shape, out string? error), error);
+
+        Assert.Equal(expected, shape.ToString());
+        Assert.Empty(query!.Statistics);
+        Assert.Empty(query.GroupBy);
+        Assert.Empty(query.OrderBy);
+        Assert.True(query.Distinct);
     }
 
     private static QueryShape Shape(params (string Key, string Value)[] parameters)

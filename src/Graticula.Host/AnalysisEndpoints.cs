@@ -311,14 +311,21 @@ internal static partial class AnalysisEndpoints
     private static TaskInfo? TaskNamed(string name) =>
         Tasks.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The tasks run over the database, then those the server computes in a process of its own (ADR-376).</summary>
+    private static string[] Listed(HttpContext context) =>
+        [.. Tasks.Select(t => t.Name), .. HostedTaskEndpoints.Listed(context.RequestServices, "feature")];
+
+    /// <summary>The name a run of a task is kept under, whichever of the two kinds it is.</summary>
+    private static string? RunNameOf(string task) => TaskNamed(task)?.Name ?? HostedTasks.Find("feature", task)?.Name;
+
     private static async Task ServiceAsync(HttpContext context)
     {
         await WriteAsync(context, new
         {
             currentVersion = 11.3,
-            serviceDescription = "Analysis tools of this server, run over its hosted feature layers (ADR-222).",
-            tasks = Tasks.Select(t => t.Name).ToArray(),
-            taskNames = Tasks.Select(t => t.Name).ToArray(),
+            serviceDescription = "Analysis tools of this server, run over its hosted feature layers (ADR-222, ADR-376).",
+            tasks = Listed(context),
+            taskNames = Listed(context),
             executionType = "esriExecutionTypeAsynchronous",
             resultMapServerName = string.Empty,
             maximumRecords = 1000,
@@ -328,9 +335,15 @@ internal static partial class AnalysisEndpoints
 
     private static async Task TaskAsync(HttpContext context, string task)
     {
+        if (HostedTasks.Find("feature", task) is { } hosted)
+        {
+            await WriteAsync(context, HostedTaskEndpoints.Describe(hosted)).ConfigureAwait(false);
+            return;
+        }
+
         if (TaskNamed(task) is not { } info)
         {
-            await RefuseAsync(context, 404, $"There is no task '{task}' here. The tasks are {string.Join(", ", Tasks.Select(t => t.Name))}.").ConfigureAwait(false);
+            await RefuseAsync(context, 404, $"There is no task '{task}' here. The tasks are {string.Join(", ", Listed(context))}.").ConfigureAwait(false);
             return;
         }
 
@@ -374,6 +387,12 @@ internal static partial class AnalysisEndpoints
         IAuditLog audit,
         CancellationToken cancellation)
     {
+        if (HostedTasks.Find("feature", task) is { } hosted)
+        {
+            await HostedTaskEndpoints.SubmitAsync(context, hosted, cancellation).ConfigureAwait(false);
+            return;
+        }
+
         if (TaskNamed(task) is not { } info)
         {
             await RefuseAsync(context, 404, $"There is no task '{task}' here.").ConfigureAwait(false);
@@ -506,7 +525,7 @@ internal static partial class AnalysisEndpoints
         }
         else if (!string.IsNullOrWhiteSpace(asked("outputName")))
         {
-            (output, string? badName) = await OutputNameAsync(asked("outputName"), catalog, layers, cancellation).ConfigureAwait(false);
+            (output, string? badName) = await OutputNameAsync(asked("outputName"), catalog, layers, cancellation, current).ConfigureAwait(false);
 
             if (output is null)
             {
@@ -1396,7 +1415,12 @@ internal static partial class AnalysisEndpoints
 
         try
         {
-            JsonNode? node = JsonNode.Parse(sent);
+            JsonNode? node = AnalysisCollections.Unwrapped(JsonNode.Parse(sent), out string? wrapped);
+
+            if (wrapped is not null)
+            {
+                return (null, null, $"{parameter} {wrapped}", null, null);
+            }
 
             if (node is JsonObject named && named["url"] is JsonValue address)
             {
@@ -1416,7 +1440,8 @@ internal static partial class AnalysisEndpoints
             }
             else
             {
-                return (null, null, $"{parameter} is {{\"url\": \"<layer url>\"}}, optionally with a \"filter\", or a feature collection.", null, null);
+                return (null, null, $"{parameter} is {{\"url\": \"<layer url>\"}}, optionally with a \"filter\", or a feature collection: "
+                    + "{\"layerDefinition\": {...}, \"featureSet\": {\"geometryType\": \"esriGeometryPoint\", \"features\": [...]}}.", null, null);
             }
         }
         catch (JsonException)
@@ -1425,6 +1450,7 @@ internal static partial class AnalysisEndpoints
             url = sent.Trim();
         }
 
+        url = ArcGisAddresses.Hosted(url);
         int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
         string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
         int face = Array.FindIndex(path, p => p is "FeatureServer" or "MapServer");
@@ -1470,7 +1496,7 @@ internal static partial class AnalysisEndpoints
     /// "overwrite": true}}</c>, as ArcGIS documents it, or <c>serviceProperties.name</c> beside an <c>overwrite</c> —
     /// or null when it asks for a new layer.
     /// </summary>
-    private static JsonObject? Overwrites(string? sent)
+    internal static JsonObject? Overwrites(string? sent)
     {
         try
         {
@@ -1504,7 +1530,7 @@ internal static partial class AnalysisEndpoints
     /// The hosted service an overwrite names, found by item id, address or name — and refused unless it is one layer,
     /// the caller's or theirs to administer, and not protected.
     /// </summary>
-    private static async Task<(PublishedService? Service, string? Why)> OverwrittenAsync(
+    internal static async Task<(PublishedService? Service, string? Why)> OverwrittenAsync(
         JsonObject named, RequestPrincipal current, PostgresLayerCatalog layers, CancellationToken cancellation)
     {
         PublishedService? service = null;
@@ -1516,6 +1542,7 @@ internal static partial class AnalysisEndpoints
         }
         else if (named["serviceURL"]?.GetValue<string>() is { Length: > 0 } url)
         {
+            url = ArcGisAddresses.Hosted(url);
             int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
             string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
             int face = Array.IndexOf(path, "FeatureServer");
@@ -1549,8 +1576,8 @@ internal static partial class AnalysisEndpoints
     }
 
     /// <summary>The service name the result is written under, free and valid — or why not.</summary>
-    private static async Task<(string? Name, string? Why)> OutputNameAsync(
-        string? sent, IAdminCatalog catalog, PostgresLayerCatalog layers, CancellationToken cancellation)
+    internal static async Task<(string? Name, string? Why)> OutputNameAsync(
+        string? sent, IAdminCatalog catalog, PostgresLayerCatalog layers, CancellationToken cancellation, RequestPrincipal? current = null)
     {
         if (string.IsNullOrWhiteSpace(sent))
         {
@@ -1559,10 +1586,13 @@ internal static partial class AnalysisEndpoints
         }
 
         string? name;
+        string? waiting = null;
 
         try
         {
-            name = JsonNode.Parse(sent) switch
+            JsonNode? given = JsonNode.Parse(sent);
+            waiting = ((given as JsonObject)?["itemProperties"] as JsonObject)?["itemId"]?.ToString();
+            name = given switch
             {
                 JsonObject o when o["serviceProperties"]?["name"] is JsonValue v => v.GetValue<string>(),
                 JsonValue v => v.GetValue<string>(),
@@ -1586,6 +1616,17 @@ internal static partial class AnalysisEndpoints
             return (null, $"'{name}' cannot name a layer: letters, digits, _ and -, up to 40, starting with a letter or digit.");
         }
 
+        // ADR-376 §5.13: a client may make the result's service first, empty, with the portal's createService, and name it
+        // here by its item. The result becomes its layer, so the item the client holds is the item that is filled.
+        if (current is not null && Guid.TryParse(waiting, out Guid empty)
+            && (await layers.ListServicesAsync(cancellation).ConfigureAwait(false)).FirstOrDefault(s => s.Id == empty) is { } made
+            && made.Layers.Count == 0 && made.Tables.Count == 0 && made.ViewOf is null && made.Owner == current.Principal.Id
+            && string.Equals(made.Folder, "hosted", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(made.Name, name, StringComparison.OrdinalIgnoreCase))
+        {
+            return (made.Name, null);
+        }
+
         if (await HostedDataEndpoints.NameTakenAsync(catalog, name, cancellation).ConfigureAwait(false)
             || await layers.FindServiceAsync("hosted", name, cancellation).ConfigureAwait(false) is not null)
         {
@@ -1596,7 +1637,7 @@ internal static partial class AnalysisEndpoints
     }
 
     /// <summary>The extent and output reference a context names — the 10.6.1 object, or the older <c>env:outSR</c>.</summary>
-    private static (JsonObject? Extent, int? OutSrid, string? Why) ContextOf(string? sent, bool legacy)
+    internal static (JsonObject? Extent, int? OutSrid, string? Why) ContextOf(string? sent, bool legacy)
     {
         if (string.IsNullOrWhiteSpace(sent))
         {
@@ -1803,7 +1844,7 @@ internal static partial class AnalysisEndpoints
 
     /// <summary>The caller's run named by a job id, or a refusal written — another member's is no job (ADR-037).</summary>
     private static Task<AnalysisRun?> RunOfAsync(HttpContext context, string task, string jobId, IAnalysisStore runs, CancellationToken cancellation) =>
-        OwnRunAsync(context, jobId, TaskNamed(task)?.Name, runs, cancellation);
+        OwnRunAsync(context, jobId, RunNameOf(task), runs, cancellation);
 
     /// <summary>
     /// The caller's run of a task, or an administrator's view of anybody's — refused as no such job otherwise, as every

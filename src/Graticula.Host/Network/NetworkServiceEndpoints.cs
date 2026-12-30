@@ -475,7 +475,7 @@ internal static partial class NetworkServiceEndpoints
         }
 
         // .../rest/services/[folder/]service/FeatureServer/index
-        Match match = LayerAddress().Match(reference);
+        Match match = LayerAddress().Match(ArcGisAddresses.Hosted(reference));
 
         if (!match.Success)
         {

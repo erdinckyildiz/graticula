@@ -76,7 +76,7 @@ public sealed class AStreamSubscriberSeesWhatItAskedForTests
 
     [Theory]
     [InlineData("nosuch = 1", "nosuch")]
-    [InlineData("speed * 2 > 10", "functions, arithmetic and casts are not evaluated")]
+    [InlineData("speed * nosuch > 10", "nosuch")]
     [InlineData("speed > 1; drop table x", "cannot be read")]
     public void A_clause_the_stream_cannot_evaluate_is_refused_by_name(string clause, string said)
     {

@@ -69,6 +69,13 @@ internal static partial class ArcGisAppendEndpoints
 
         foreach (string folder in (string[])["", "/{folder}"])
         {
+            // ADR-378: the same upload, for the operations of a linear referencing system that load a file.
+            foreach (string face in (string[])["MapServer", "MapServer/exts/" + Network.LinearReferencingEndpoints.Face])
+            {
+                app.MapPost($"/rest/services{folder}/{{serviceName}}/{face}/uploads/upload", UploadAsync)
+                    .Governed(SharingGovernedExtensions.ByPrivilege).DisableAntiforgery();
+            }
+
             app.MapPost($"/rest/services{folder}/{{serviceName}}/FeatureServer/uploads/upload", UploadAsync)
                 .Governed(SharingGovernedExtensions.ByPrivilege).DisableAntiforgery();
             app.MapPost($"/rest/services{folder}/{{serviceName}}/FeatureServer/{{layerId:int}}/append", AppendAsync)
@@ -92,6 +99,7 @@ internal static partial class ArcGisAppendEndpoints
         // ADR-288: a field worker who may edit a sync-enabled service uploads the edits they made offline here, and a
         // field worker does not publish. Everybody else needs what an append needs, asked first as it always was.
         if (!await OfflineReplicaEndpoints.MayUploadEditsAsync(context, services, folder, serviceName, cancellation).ConfigureAwait(false)
+            && !await Network.LinearReferencingEndpoints.MayLoadAsync(context, services, folder, serviceName, cancellation).ConfigureAwait(false)
             && !await Authorize.RequireAsync(context, Privilege.ContentPublishFeatures).ConfigureAwait(false))
         {
             return;
@@ -252,7 +260,7 @@ internal static partial class ArcGisAppendEndpoints
         // ADR-116: upsert, matched on the field named — the nightly sync's way.
         Upsert? upsert = HostedDataEndpoints.UpsertOf(form, out string? upsertWhy);
 
-        if (await RefusedAsync(context, form, [target], replace, upsertWhy).ConfigureAwait(false))
+        if (await RefusedAsync(context, form, [target], replace, upsertWhy, upsert is not null).ConfigureAwait(false))
         {
             return;
         }
@@ -364,7 +372,7 @@ internal static partial class ArcGisAppendEndpoints
             targets.Add(resolved with { Mappings = mappings.GetValueOrDefault(id) });
         }
 
-        if (await RefusedAsync(context, form, targets, replace: false, upsertWhy).ConfigureAwait(false))
+        if (await RefusedAsync(context, form, targets, replace: false, upsertWhy, upsert is not null).ConfigureAwait(false))
         {
             return;
         }
@@ -640,8 +648,17 @@ internal static partial class ArcGisAppendEndpoints
     /// The refusals every append shares, before a file is read: <c>truncateExisting</c> where the layer is registered, <c>async</c>, <c>edits</c> and a format this server does not read. True when one was written.
     /// </summary>
     private static async Task<bool> RefusedAsync(
-        HttpContext context, IFormCollection form, IReadOnlyList<Target> targets, bool replace, string? upsertWhy)
+        HttpContext context, IFormCollection form, IReadOnlyList<Target> targets, bool replace, string? upsertWhy, bool upserts)
     {
+        foreach (Target target in targets)
+        {
+            if (await Graticula.Host.Network.KeptLayers.LoadRefusalAsync(context, target.Layer, replace || upserts, context.RequestAborted).ConfigureAwait(false) is { } kept)
+            {
+                await RefuseAsync(context, 400, kept + " Nothing was written.").ConfigureAwait(false);
+                return true;
+            }
+        }
+
         if (upsertWhy is not null)
         {
             await RefuseAsync(context, 400, upsertWhy).ConfigureAwait(false);
@@ -694,6 +711,24 @@ internal static partial class ArcGisAppendEndpoints
         }
 
         return false;
+    }
+
+    /// <summary>An upload of the caller's that waits here, for another operation than an append.</summary>
+    /// <param name="context">The request.</param>
+    /// <param name="id">The upload.</param>
+    /// <returns>Where its bytes are, what it was called and what spends it; or null when the caller has none of that id.</returns>
+    internal static (string Path, string Name, Action Spend)? Waiting(HttpContext context, string id)
+    {
+        Forget();
+        string owner = context.Features.Get<RequestPrincipal>()?.Principal.Id.ToString() ?? string.Empty;
+        return (Uploads.TryGetValue(id, out Upload? held) ? held : SiteHandoff.Load<Upload>(UploadKind, id)) is { } upload
+            && string.Equals(upload.Owner, owner, StringComparison.Ordinal) && File.Exists(upload.Path)
+            ? (upload.Path, upload.Name, () =>
+            {
+                Uploads.TryRemove(id, out _);
+                TryDelete(upload.Path);
+                SiteHandoff.Remove(UploadKind, id);
+            }) : null;
     }
 
     /// <summary>A source file read, and what spends it once it has been written.</summary>

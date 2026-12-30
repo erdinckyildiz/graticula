@@ -171,13 +171,14 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
 
         (int status, JsonElement service) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}?f=json");
         Assert.Equal(200, status);
-        Assert.Equal(["GenerateRaster"], service.GetProperty("tasks").EnumerateArray().Select(t => t.GetString()));
+        // The tasks of ArcGIS's own service are beside it since ADR-376.
+        Assert.Contains("GenerateRaster", service.GetProperty("tasks").EnumerateArray().Select(t => t.GetString()));
 
         (_, JsonElement task) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster?f=json");
         string[] names = [.. task.GetProperty("parameters").EnumerateArray().Select(p => p.GetProperty("name").GetString()!)];
         Assert.All(Documented, n => Assert.Contains(n, names));
 
-        (int missing, _) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/Classify?f=json");
+        (int missing, _) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/NoSuchTask?f=json");
         Assert.Equal(404, missing);
         (int sync, _) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/execute?f=json");
         Assert.Equal(400, sync);

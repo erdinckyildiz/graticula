@@ -116,12 +116,16 @@ public static class SymbologyConversion
     /// (ADR-099 §5.1): what <c>graticula tools migrate</c> asks for, so that a real server's layer whose
     /// picture is only a URL keeps the rest of its drawing.
     /// </param>
+    /// <param name="replaces">
+    /// The document the layer has now, whose labels stay when this one says nothing about labels — ADR-379.
+    /// </param>
     public static SymbologyWrite Read(
         string document,
         GeometryKind geometry,
         IReadOnlyList<FieldDescription>? fields = null,
         IReadOnlyDictionary<string, MarkerPicture>? pictures = null,
-        bool keepUnusablePictures = false)
+        bool keepUnusablePictures = false,
+        string? replaces = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(document);
 
@@ -163,6 +167,23 @@ public static class SymbologyConversion
                 + "or an Esri drawingInfo with a `renderer`.");
         }
 
+        // <b>Labels first, whichever of the three this is — ADR-379.</b> They are read into one form and taken out of
+        // the document, so nothing below meets a member it does not know, and `Stored` puts them beside the renderer.
+        List<string> unlabelled = [];
+        JsonArray? labels = LayerLabels.SaidIn(body)
+            ? LayerLabels.Read(LayerLabels.Take(body, body[LayerLabels.Member]), geometry, fields, unlabelled)
+            : LayerLabels.Of(replaces);
+
+        SymbologyWrite Stored(JsonObject renderer, IEnumerable<string> lost, string source)
+        {
+            if (labels is not null)
+            {
+                renderer[LayerLabels.Member] = labels;
+            }
+
+            return new SymbologyWrite(Serialise(renderer), [.. lost, .. unlabelled], source);
+        }
+
         // <b>Told apart by what they carry, not by a flag the caller sets.</b> A
         // drawingInfo has a renderer and a MapLibre style has layers; neither has the
         // other's key, so asking is unambiguous and a caller never has to declare
@@ -177,18 +198,14 @@ public static class SymbologyConversion
             // here with its reason, and only read leniently once it is stored.
             CimProjection projection = Cim.Project(body, strict: !keepUnusablePictures);
 
-            return new SymbologyWrite(
-                Serialise(body),
-                [.. projection.NotDrawn, .. NotNumbers(projection, fields)],
-                "CIM");
+            return Stored(body, [.. projection.NotDrawn, .. NotNumbers(projection, fields)], "CIM");
         }
 
         if (body.ContainsKey("renderer"))
         {
             CimWrite written = CimEsri.FromDrawingInfo(body, geometry, keepUnusablePictures);
 
-            return new SymbologyWrite(
-                Serialise(written.Renderer), written.Losses, "drawingInfo");
+            return Stored(written.Renderer, written.Losses, "drawingInfo");
         }
 
         if (body.ContainsKey("layers"))
@@ -207,7 +224,7 @@ public static class SymbologyConversion
 
             losses.AddRange(written.Losses);
 
-            return new SymbologyWrite(Serialise(written.Renderer), losses, "MapLibre");
+            return Stored(written.Renderer, losses, "MapLibre");
         }
 
         throw new SymbologyException(
@@ -263,6 +280,9 @@ public static class SymbologyConversion
         CimWrite stored = ToCim(canonical, geometry);
         DerivedDrawingInfo derived = CimEsri.ToDrawingInfo(stored.Renderer, layerName);
 
+        // Null when there are none, as ArcGIS writes it: the server has nothing to say about labels.
+        derived.DrawingInfo[LayerLabels.Member] = LayerLabels.Of(canonical);
+
         return stored.Losses.Count == 0
             ? derived
             : derived with { Losses = [.. stored.Losses, .. derived.Losses] };
@@ -299,6 +319,14 @@ public static class SymbologyConversion
         CimWrite stored = ToCim(canonical, geometry);
         DerivedStyle derived = CimStyle.ToMapLibre(stored.Renderer, layerName);
 
+        if (derived.Style["layers"] is JsonArray drawn)
+        {
+            foreach (JsonObject layer in LayerLabels.StyleLayers(LayerLabels.Of(canonical), layerName, forServer: false))
+            {
+                drawn.Add(layer);
+            }
+        }
+
         return stored.Losses.Count == 0
             ? derived
             : derived with { Losses = [.. stored.Losses, .. derived.Losses] };
@@ -333,6 +361,9 @@ public static class SymbologyConversion
 
         if (Cim.IsRenderer(body))
         {
+            // The renderer alone: the labels beside it are read by `LayerLabels.Of` (ADR-379).
+            _ = LayerLabels.Take(body);
+
             return new CimWrite(body, []);
         }
 

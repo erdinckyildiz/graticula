@@ -151,6 +151,17 @@ internal sealed class Authentication
     private readonly BasicCredentials? _basic;
 
     /// <summary>
+    /// The key in <c>HttpContext.Items</c> under which a request this server makes of itself carries its member (ADR-372).
+    /// </summary>
+    internal const string ActingKey = "graticula.acting";
+
+    /// <summary>
+    /// The key that says a request is a collaboration's synchronisation writing its own copies, which what the copy offers
+    /// its readers does not limit (ADR-372 §5.6). Server-side state, as <see cref="ActingKey"/> is.
+    /// </summary>
+    internal const string SynchronisingKey = "graticula.synchronising";
+
+    /// <summary>
     /// Resolves the principal and what it may do, defaulting to anonymous.
     /// </summary>
     /// <remarks>
@@ -165,6 +176,13 @@ internal sealed class Authentication
         HttpContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // Work this server does by itself, as the member who set it up — ADR-372 §5.6. Items are server-side state: no
+        // header, query or body sets this.
+        if (context.Items.TryGetValue(ActingKey, out object? acting) && acting is RequestPrincipal member)
+        {
+            return member;
+        }
 
         // <b>An unreachable store yields anonymous, not an error.</b> ADR-017 §6
         // requires a minimal admin surface to answer during a datastore outage,
@@ -250,14 +268,18 @@ internal sealed class Authentication
             // `/mcp/{id}` (ADR-344 §5.3), and on the requests a tool
             // runs in process for it (`McpPipeline.InnerKey`, set by the dispatcher and by nothing a client sends), and
             // anywhere else it is a token this server does not recognise — a 498 on the ArcGIS faces, anonymous elsewhere.
-            // Inside a tool it still does not open `/admin`, which is the same scope rule as above.
+            // Inside a tool it still does not open `/admin`, which is the same scope rule as above, but for the four
+            // requests the edit tier's form tools make (`McpPipeline.IsAnEditToolsRequest`, ADR-342 §5.5).
             bool wrongAudience = session is { Audience: SessionScopes.McpAudience }
                 && !(context.Request.Path.StartsWithSegments(Mcp.McpEndpoints.Path, StringComparison.OrdinalIgnoreCase)
                      || context.Items.ContainsKey(Mcp.McpPipeline.InnerKey));
 
             bool outsideScope = !wrongAudience
                 && session is { Scope: SessionScopes.ArcGis }
-                && SessionScopes.IsNativeAdministration(context.Request.Path.Value);
+                && SessionScopes.IsNativeAdministration(context.Request.Path.Value)
+                && !(session is { Audience: SessionScopes.McpAudience }
+                     && context.Items.ContainsKey(Mcp.McpPipeline.InnerKey)
+                     && Mcp.McpPipeline.IsAnEditToolsRequest(context.Request.Method, context.Request.Path.Value));
 
             if (outsideScope || wrongAudience)
             {
@@ -364,6 +386,7 @@ internal sealed class Authentication
                 TokenWasRejected = rejected,
                 TokenOutsideScope = outsideScope,
                 BasicRefusal = basicRefusal,
+                IsConnector = session is { Audience: SessionScopes.McpAudience },
             };
         }
         catch (Npgsql.NpgsqlException unreachable)
@@ -771,6 +794,9 @@ internal sealed class RequestPrincipal
 
     /// <summary>Their session, or null for anonymous.</summary>
     public Guid? SessionId { get; }
+
+    /// <summary>Whether a remote AI connector signed them in (ADR-342), which has the read and edit tools and never administers.</summary>
+    public bool IsConnector { get; init; }
 
     /// <summary>
     /// True when this caller is anonymous because the platform store could not be asked,

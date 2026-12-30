@@ -155,7 +155,7 @@ function wmfPanel(layer, run, key) {
       <div class="wmf-rowhead">
         <button type="button" class="wmf-pick" data-wmf-act="choose" data-wmf-key="${WMF_FORM_KEY}" data-focus="wmf-pick-form-${k}"
           data-wmf-stop="${WMF_FORM_KEY}" tabindex="${stop === WMF_FORM_KEY ? 0 : -1}"${stop === WMF_FORM_KEY ? ` aria-describedby="wmf-keys-${k}"` : ""}
-          aria-pressed="${formChosen}"><span class="wmf-name">${wmEscape(form.title || layer.title || "Form")}</span><span class="lkind">Form · title and description</span></button>
+          aria-pressed="${formChosen}"><span class="wmf-name"${form.title || layer.title ? ' translate="no"' : ""}>${wmEscape(form.title || layer.title || "Form")}</span><span class="lkind">Form · title and description</span></button>
       </div>
       ${!wide && formChosen ? wmfFormSettingsMarkup(form, layer, k) : ""}
     </li>`;
@@ -507,7 +507,7 @@ function wmfPreviewInner(layer, draft, k) {
   if (result.error) return `<p class="lsnote bad">No preview: ${wmEscape(result.error)}</p>`;
   const host = document.createElement("div");
   host.innerHTML = `<div class="editform wmf-form wmf-pvform">
-    ${form.title ? `<h4 class="wmf-title">${wmEscape(form.title)}</h4>` : ""}
+    ${form.title ? `<h4 class="wmf-title" translate="no">${wmEscape(form.title)}</h4>` : ""}
     ${form.description ? `<p class="hint" translate="no" dir="auto">${wmEscape(form.description)}</p>` : ""}
     <p class="hint wmf-reqnote" hidden>* required</p>
     ${wmfBodyMarkup(result, result.values)}
@@ -1434,7 +1434,7 @@ function wmfOpenEdit(key) {
       wmEscape(held.layer.title)}</span></b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <form class="editform wmf-form" data-editing="${wmEscape(key)}" data-wmf="1" novalidate>
-      ${formInfo.title ? `<h3 class="wmf-title" tabindex="-1">${wmEscape(formInfo.title)}</h3>` : ""}
+      ${formInfo.title ? `<h3 class="wmf-title" translate="no" tabindex="-1">${wmEscape(formInfo.title)}</h3>` : ""}
       ${formInfo.description ? `<p class="hint" translate="no" dir="auto">${wmEscape(formInfo.description)}</p>` : ""}
       ${held.isNew ? `<p class="hint">${wmEscape(wmShapeSaid(held.geometry))}</p>` : ""}
       <p class="hint wmf-reqnote" hidden>* required</p>

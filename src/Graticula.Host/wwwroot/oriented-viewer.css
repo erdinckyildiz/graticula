@@ -1,0 +1,120 @@
+/* ADR-374: the oriented imagery viewer (oriented-viewer.js) and Map Viewer's tool (webmap-oriented.js). The tokens are the page's own. */
+#picturePanel { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 52%; z-index: 45; background: var(--surface); border-inline-start: 1px solid var(--rule); }
+#picturePanel[hidden] { display: none; }
+#mapWrap.withpicture #map { inset-inline-end: 52%; }
+#mapWrap.withpicture #identify { inset-inline-end: calc(52% + 12px); max-width: calc(48% - 24px); }
+#mapWrap.withpicture #timeBar { inset-inline-start: 12px; inset-inline-end: calc(52% + 12px); max-width: none; transform: none; flex-wrap: wrap; justify-content: center; }
+#mapWrap.withpicture #timeBar .timewrap { flex: 1 1 130px; }
+#mapWrap.withpicture #stripWhere { display: none; }
+#mapWrap.widepicture #picturePanel { width: 100%; }
+@media (max-width: 1099px) {
+  #picturePanel { top: auto; width: 100%; height: 62%; border-inline-start: 0; border-top: 1px solid var(--rule); }
+  #mapWrap.withpicture #map { inset-inline-end: 0; bottom: 62%; }
+  #mapWrap.withpicture #strip { bottom: calc(62% + 8px); }
+  #mapWrap.withpicture #identify { inset-inline-end: 12px; max-width: none; max-height: calc(38% - 24px); }
+  #mapWrap.withpicture #timeBar { inset-inline: 12px; bottom: calc(62% + 40px); }
+  #mapWrap.widepicture #picturePanel { height: 100%; }
+}
+
+.oiv { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.oiv [hidden] { display: none !important; }
+.oiv .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.oiv .fill { flex: 1; }
+.oiv-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
+.oiv-title { font-size: 14px; font-weight: 650; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oiv-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.oiv-when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.oiv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+.oiv-group { display: inline-flex; gap: 4px; }
+.oiv-count { color: var(--muted); font-size: 12px; min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.oiv-b { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 32px; min-height: 32px; padding: 0 6px; margin: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.oiv-b:hover:not([aria-disabled="true"]) { background: var(--surface-2); }
+.oiv-b:focus-visible, .oiv-way:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.oiv-b[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink, var(--ink)); }
+.oiv-b[aria-disabled="true"] { opacity: .45; cursor: default; }
+.oiv-b svg { width: 18px; height: 18px; flex: none; }
+[dir="rtl"] .oiv [data-oiv="back"] svg, [dir="rtl"] .oiv [data-oiv="next"] svg { transform: scaleX(-1); }
+
+.oiv-body { flex: 1; min-height: 0; display: flex; }
+.oiv-stages { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #1f2429; }
+.oiv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; outline: 0; }
+.oiv-stage:active { cursor: grabbing; }
+.oiv-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px #fff; }
+.oiv-stages.two .oiv-stage { border-bottom: 2px solid #fff; }
+.oiv-under { position: absolute; inset: 0; overflow: hidden; }
+.oiv-under > img, .oiv-under > video { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; user-select: none; }
+.oiv-under > img.sharp { image-rendering: pixelated; }
+.oiv-under > canvas, .oiv-marks { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.oiv-marks { pointer-events: none; }
+.oiv-says { position: absolute; inset: auto 12% 45%; margin: 0; padding: 10px 14px; text-align: center; border-radius: 4px; background: var(--surface); color: var(--ink); }
+.oiv-says.bad { color: var(--bad, #a3261c); }
+.oiv-says button { margin-top: 8px; min-height: 32px; }
+.oiv-tell { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--rule); background: var(--surface-2); } .oiv-tell.bad { color: var(--bad, #a3261c); }
+.oiv-filters { position: absolute; }
+
+/* The four ways to a picture nearby, laid out as they lie on the ground: up is ahead, whatever the language. */
+.oiv-ways { position: absolute; bottom: 10px; left: calc(50% - 60px); display: grid; direction: ltr; grid-template: ". a ." 36px "l b r" 36px / 36px 48px 36px; pointer-events: none; }
+.oiv-way { pointer-events: auto; border: 1px solid rgba(0, 0, 0, .55); border-radius: 4px; padding: 0; margin: 2px; background: rgba(255, 255, 255, .88); color: #14191f; cursor: pointer; display: grid; place-items: center; }
+.oiv-way:hover { background: #1565d8; color: #fff; }
+.oiv-way svg { width: 24px; height: 24px; }
+.oiv-way.ahead { grid-area: a; } .oiv-way.behind { grid-area: b; } .oiv-way.left { grid-area: l; } .oiv-way.right { grid-area: r; }
+.oiv-stages.two .oiv-ways { display: none; }
+
+.oiv-video { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--surface); border-top: 1px solid var(--rule); }
+.oiv-seek { flex: 1; min-width: 60px; } .oiv-loud { width: 70px; }
+.oiv-time { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.oiv-drawer { width: 268px; flex: none; overflow: auto; padding: 10px 14px 16px; border-inline-start: 1px solid var(--rule); background: var(--surface); }
+.oiv-drawer h3 { font-size: 13px; font-weight: 650; margin: 0 0 6px; }
+.oiv-drawer .hint, .wmoi .hint { margin: 4px 0 8px; }
+.oiv-drawer .hint:empty { display: none; }
+.oiv-drawer .hint.bad { color: var(--bad, #a3261c); }
+.oiv-drawer .stacked, .wmoi .stacked { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.oiv-drawer .stacked select, .wmoi .stacked select { width: 100%; min-width: 0; min-height: 32px; }
+.oiv-drawer .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.oiv-drawer button:not(.oiv-list button) { min-height: 28px; }
+.oiv-slide { display: block; margin: 10px 0; } .oiv-slide input { width: 100%; }
+.oiv-result dl { margin: 8px 0; } .oiv-result dl div { padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.oiv-result dt { font-size: 12px; color: var(--muted); } .oiv-result dd { margin: 0; text-align: start; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.oiv-compass { display: block; width: 200px; height: 200px; margin: 4px auto 8px; direction: ltr; }
+.oiv-compass path { fill: var(--surface-2); stroke: var(--rule-strong, #9aa5b1); stroke-width: 1; }
+.oiv-compass path.has { fill: #fff; cursor: pointer; } .oiv-compass path.has:hover { fill: var(--accent-soft); }
+.oiv-compass circle { fill: #1565d8; stroke: #fff; stroke-width: 1.5; cursor: pointer; } .oiv-compass circle.on { fill: #d0021b; }
+.oiv-compass path.look { fill: rgba(208, 2, 27, .35); stroke: #d0021b; pointer-events: none; }
+.oiv-compass path.cross { stroke: #d0021b; stroke-width: 3; fill: none; }
+.oiv-compass text { font-size: 11px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
+.oiv-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.oiv-list button { display: flex; gap: 8px; align-items: center; width: 100%; text-align: start; padding: 5px; margin: 0 0 2px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.oiv-list button:hover { background: var(--surface-2); }
+.oiv-list button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.oiv-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.oiv-list b { display: block; font-weight: 600; overflow-wrap: anywhere; } .oiv-list .lkind { display: block; white-space: normal; }
+.oiv-small { width: 72px; height: 50px; flex: none; border-radius: 3px; overflow: hidden; background: var(--surface-2); } .oiv-small img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.oiv-keep, .wmoi-by { border: 0; margin: 12px 0 0; padding: 0; } .oiv-keep legend, .wmoi-by legend { font-size: 12px; color: var(--muted); padding: 0; }
+.oiv label.check, .wmoi label.check { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0; padding: 4px 0; overflow-wrap: anywhere; }
+.wmoi h3 { font-size: 13px; font-weight: 600; margin: 16px 0 2px; } .wmoi-name { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+
+@container (max-width: 640px) { .oiv-t span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* A narrow viewer, on any screen, puts its drawer under the picture: beside it the picture was a strip. */
+@container (max-width: 560px) { .oiv-body { flex-direction: column; } .oiv-drawer { width: auto; max-height: 50%; border-inline-start: 0; border-top: 1px solid var(--rule); } }
+#picturePanel { container-type: inline-size; }
+@media (max-width: 760px), (pointer: coarse) {
+  .oiv-b { min-width: 44px; min-height: 44px; } .oiv-bar, .oiv-head { padding-inline: 4px; gap: 0; } .oiv-bar .fill { display: none; }
+  .oiv-ways { grid-template: ". a ." 48px "l b r" 48px / 48px 56px 48px; left: calc(50% - 76px); }
+  .oiv-drawer .stacked select, .wmoi .stacked select, .oiv-drawer button:not(.oiv-list button), .oiv-says button { min-height: 44px; }
+  .oiv label.check, .wmoi label.check { min-height: 44px; align-items: center; }
+  .oiv-slide input, .oiv-video input { height: 44px; }
+}
+@media (max-width: 760px) {
+  #mapWrap.withpicture #timeBar { display: none; }
+  .oiv-body { flex-direction: column; } .oiv-drawer { width: auto; max-height: 55%; border-inline-start: 0; border-top: 1px solid var(--rule); }
+  .oiv-when, .oiv-loud { display: none; }
+  /* With its drawer open the viewer is taller, and the ways do not cover what is left of the picture. */
+  #mapWrap.withpicture #picturePanel:has(.oiv-drawer:not([hidden])) { height: 78%; }
+  #mapWrap.withpicture:has(.oiv-drawer:not([hidden])) #map { bottom: 78%; }
+  #mapWrap.withpicture:has(.oiv-drawer:not([hidden])) #strip { display: none; }
+  #mapWrap.withpicture:has(.oiv-drawer:not([hidden])) #identify { max-height: calc(22% - 16px); }
+  .oiv-body:has(.oiv-drawer:not([hidden])) .oiv-ways { display: none; }
+  .oiv-drawer { max-height: 46%; }
+}
+@media (forced-colors: active) { .oiv-b[aria-pressed="true"], .oiv-list button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }

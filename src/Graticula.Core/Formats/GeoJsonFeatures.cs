@@ -45,8 +45,8 @@ public sealed class InferredColumn
     private bool _sawInteger;
     private bool _sawBoolean;
     private bool _tooBigForInt;
-    private bool _allTextIsOgrDate = true;
-    private bool _declaredDate;
+    private bool _allTextIsDate = true;
+    private FieldType? _declared;
 
     /// <summary>The property name as it appeared in the file.</summary>
     public required string Name { get; init; }
@@ -62,10 +62,16 @@ public sealed class InferredColumn
     {
         get
         {
-            // A date the source declared, kept a date when every value it held reads as one (DeclareDates).
-            if (_declaredDate && _allTextIsOgrDate && !_sawBoolean && !_sawInteger && !_sawFractional)
+            // A type the source declared is kept when every value it held is of it, or there was none (DeclaredTypes).
+            if (_declared is { } declared && declared switch
             {
-                return FieldType.Date;
+                FieldType.Date => _allTextIsDate && !_sawBoolean && !_sawInteger && !_sawFractional,
+                FieldType.Double => !_sawText && !_sawBoolean,
+                FieldType.Text => true,
+                _ => !_sawText && !_sawBoolean && !_sawInteger && !_sawFractional,
+            })
+            {
+                return declared;
             }
 
             if (_sawText)
@@ -89,8 +95,9 @@ public sealed class InferredColumn
         }
     }
 
-    /// <summary>Says the source declared this column a date (<see cref="DeclaredDates"/>).</summary>
-    public void DeclareDate() => _declaredDate = true;
+    /// <summary>Says the source declared this column's type (<see cref="DeclaredDates"/>, <see cref="DeclaredTypes"/>).</summary>
+    /// <param name="type">The type.</param>
+    public void Declare(FieldType type) => _declared = type;
 
     /// <summary>Folds one value into what is known about the column.</summary>
     /// <param name="value">The value.</param>
@@ -127,9 +134,9 @@ public sealed class InferredColumn
                 _sawText = true;
                 LongestText = Math.Max(LongestText, value.GetString()?.Length ?? 0);
 
-                if (_allTextIsOgrDate && !OgrDateText.TryParse(value.GetString(), out _))
+                if (_allTextIsDate && !DateText.TryParse(value.GetString(), out _))
                 {
-                    _allTextIsOgrDate = false;
+                    _allTextIsDate = false;
                 }
 
                 break;
@@ -139,7 +146,7 @@ public sealed class InferredColumn
                 // than dropped: the alternative is silently losing data the
                 // caller believes they uploaded.
                 _sawText = true;
-                _allTextIsOgrDate = false;
+                _allTextIsDate = false;
                 LongestText = Math.Max(LongestText, value.GetRawText().Length);
                 break;
         }
@@ -179,10 +186,81 @@ public static class DeclaredDates
                 && field.TryGetProperty("type", out JsonElement type) && type.GetString() is "Date" or "DateTime"
                 && columns.TryGetValue(named, out InferredColumn? column))
             {
-                column.DeclareDate();
+                column.Declare(FieldType.Date);
             }
         }
     }
+}
+
+/// <summary>
+/// The field types a publish request declares, in ArcGIS's words: <c>publishParameters</c>' <c>layerInfo.fields</c>
+/// (ADR-390). GeoJSON has no date type and writes a whole double as an integer, so a file cannot say either itself.
+/// </summary>
+public static class DeclaredTypes
+{
+    /// <summary>
+    /// Declares each named column's type. A type the column's values do not all have is not taken: the column is then
+    /// created as inferred, as if nothing had been said.
+    /// </summary>
+    /// <param name="fields"><c>[{ "name", "type": "esriFieldType…" }]</c>.</param>
+    /// <param name="columns">The columns inferred from the rows.</param>
+    /// <remarks>
+    /// Integers are not declared: the values say whether a column needs 32 bits or 64, and a wide type nobody needs
+    /// is one that some ArcGIS clients read as text.
+    /// </remarks>
+    public static void Declare(JsonElement fields, IReadOnlyList<InferredColumn> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+
+        if (fields.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (JsonElement field in fields.EnumerateArray())
+        {
+            if (field.ValueKind != JsonValueKind.Object
+                || !field.TryGetProperty("name", out JsonElement name) || name.ValueKind != JsonValueKind.String
+                || !field.TryGetProperty("type", out JsonElement type) || type.ValueKind != JsonValueKind.String
+                || (type.GetString() switch
+                {
+                    "esriFieldTypeDate" or "esriFieldTypeDateOnly" => FieldType.Date,
+                    "esriFieldTypeDouble" or "esriFieldTypeSingle" => FieldType.Double,
+                    "esriFieldTypeString" => FieldType.Text,
+                    _ => (FieldType?)null,
+                }) is not { } declared)
+            {
+                continue;
+            }
+
+            foreach (InferredColumn column in columns)
+            {
+                if (column.Name == name.GetString())
+                {
+                    column.Declare(declared);
+                }
+            }
+        }
+    }
+}
+
+/// <summary>A date as a source writes it: OGR's text, or ISO 8601. One with no zone is read as UTC.</summary>
+public static class DateText
+{
+    private static readonly string[] Iso =
+    [
+        "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+        "yyyy-MM-dd'T'HH:mmK", "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+    ];
+
+    /// <summary>Reads a date, or says the text is not one.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="value">The instant.</param>
+    /// <returns>Whether it was one.</returns>
+    public static bool TryParse(string? text, out DateTimeOffset value) =>
+        OgrDateText.TryParse(text, out value)
+        || DateTimeOffset.TryParseExact(
+            text, Iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out value);
 }
 
 /// <summary>
@@ -307,9 +385,12 @@ public static class GeoJsonFeatures
     /// <param name="limits">What the caller may not exceed.</param>
     /// <param name="dataset">The result, on success.</param>
     /// <param name="error">Why not, on failure.</param>
+    /// <param name="table">
+    /// Whether features that all have no geometry are the rows of a table (ADR-376), rather than a file with nothing to draw.
+    /// </param>
     /// <returns>Whether it was read.</returns>
     public static bool TryRead(
-        JsonElement json, ImportLimits limits, out ImportedDataset? dataset, out string? error)
+        JsonElement json, ImportLimits limits, out ImportedDataset? dataset, out string? error, bool table = false)
     {
         dataset = null;
         error = null;
@@ -407,13 +488,13 @@ public static class GeoJsonFeatures
             }
         }
 
-        if (kind is null)
+        if (kind is null && !table)
         {
             error = "Every feature in the file has null geometry, so there is nothing to publish.";
             return false;
         }
 
-        dataset = new ImportedDataset(read, order, kind.Value, GeoJsonSrid);
+        dataset = new ImportedDataset(read, order, kind, GeoJsonSrid);
         return true;
     }
 

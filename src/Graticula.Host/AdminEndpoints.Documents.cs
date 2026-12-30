@@ -75,7 +75,7 @@ internal static partial class AdminEndpoints
         {
             documents = readable,
             mayCreate = current.Authorization.Allows(Privilege.ContentCreate),
-            accepted = Documents.Accepted.Select(kind => kind.Extension).Distinct().ToArray(),
+            accepted = Documents.Accepted.Append(Documents.ExportPackageKind).Select(kind => kind.Extension).Distinct().ToArray(),
             maximumBytes = MaximumDocumentBytes(context),
             // ADR-274: a scene layer package or a 3D Tiles archive may be larger, up to its own limit, kept as a file.
             packageMaximumBytes = MaximumReplacementBytes(context, Documents.Named("slpk")!),
@@ -125,7 +125,7 @@ internal static partial class AdminEndpoints
         {
             if (!await DocumentDownload.WriteFileAsync(context, document, cancellation).ConfigureAwait(false))
             {
-                await Refuse(context, 404, $"The scene layer package's file is missing from the server directories ({document.ContentFile}).").ConfigureAwait(false);
+                await Refuse(context, 404, $"The item's file is missing from the server directories ({document.ContentFile}).").ConfigureAwait(false);
             }
 
             return;
@@ -691,6 +691,9 @@ internal static partial class AdminEndpoints
             url = document.Url,
             app = Documents.IsApp(document.Kind),
             link = Documents.IsLink(document.Kind),
+            // ADR-384 §5.7: which of a type's kinds an app is — a story, a briefing or a collection, an instant app — read
+            // from its type keywords, because ArcGIS gives them one item type.
+            variant = Documents.VariantOf(document),
             size = document.Size,
             created = document.Created,
             modified = document.Modified,
@@ -772,13 +775,12 @@ internal static partial class AdminEndpoints
 
         if (file.Length > limit)
         {
-            bool package = file.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)
-                || file.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase);
+            bool package = Documents.MayBeLarge(file.FileName);
 
             if (!package || file.Length > packageLimit)
             {
                 await Refuse(context, 413, package && packageLimit > limit
-                    ? $"A scene layer package may be at most {packageLimit / 1048576} MB on this server. A deployment raises the limit with Graticula:ScenePackageMaxMB."
+                    ? $"A package may be at most {packageLimit / 1048576} MB on this server. A deployment raises the limit with Graticula:ScenePackageMaxMB."
                     : DocumentTooLarge(limit)).ConfigureAwait(false);
                 return null;
             }
@@ -890,9 +892,9 @@ internal static partial class AdminEndpoints
             await peek.ReadExactlyAsync(head, cancellation).ConfigureAwait(false);
         }
 
-        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !Documents.IsThreeDPackage(kind))
+        if (Documents.Recognise(file.FileName, head, out string? why) is not { } kind || !Documents.MayBeLarge(kind))
         {
-            return (null, null, why ?? "Only a scene layer package (.slpk) or a 3D Tiles archive (.3tz) may be larger than a document.");
+            return (null, null, why ?? "Only a scene layer package (.slpk), a 3D Tiles archive (.3tz), a deep learning package (.dlpk) or an export package (.epk) may be larger than a document.");
         }
 
         ScenePackageFiles files = (ScenePackageFiles)services.GetService(typeof(ScenePackageFiles))!;
@@ -906,6 +908,19 @@ internal static partial class AdminEndpoints
         try
         {
             var entries = ScenePackages.ReadDirectory(files.PathOf(kept.Recorded)!);
+
+            if (Documents.IsExportPackage(kind))
+            {
+                return entries.ContainsKey(GroupPackage.ManifestName) ? (kind, kept, null) : (null, null, GroupPackage.NotOurs);
+            }
+
+            if (Documents.IsDeepLearningPackage(kind))
+            {
+                return entries.Keys.Any(name => name.EndsWith(".emd", StringComparison.OrdinalIgnoreCase))
+                    ? (kind, kept, null)
+                    : (null, null, "The file is a zip, but not a deep learning package: it has no model definition (.emd).");
+            }
+
             if (Documents.IsTilesArchive(kind) ? !entries.ContainsKey("tileset.json")
                 : !entries.ContainsKey("3dscenelayer.json.gz") && !entries.ContainsKey("3dscenelayer.json")
                     && !entries.ContainsKey("layer.json.gz") && !entries.ContainsKey("layer.json"))
@@ -917,7 +932,7 @@ internal static partial class AdminEndpoints
         }
         catch (InvalidDataException e)
         {
-            return (null, null, $"The file is not a readable scene layer package: {e.Message}");
+            return (null, null, $"The file is not a readable package: {e.Message}");
         }
 
         return (kind, kept, null);
@@ -928,7 +943,7 @@ internal static partial class AdminEndpoints
     /// archive the package limit (ADR-274), which is never below it.
     /// </summary>
     internal static long MaximumReplacementBytes(HttpContext context, DocumentKind kind) =>
-        Documents.IsThreeDPackage(kind) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
+        Documents.MayBeLarge(kind) && context.RequestServices?.GetService(typeof(HostSettings)) is HostSettings settings
             ? Math.Max(MaximumDocumentBytes(context), settings.ScenePackageMaximumBytes)
             : MaximumDocumentBytes(context);
 

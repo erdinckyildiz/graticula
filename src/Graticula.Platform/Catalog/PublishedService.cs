@@ -224,8 +224,16 @@ public sealed class PublishedService
     /// <summary>The service this one is a view of, or null — ADR-113.</summary>
     public Guid? ViewOf { get; init; }
 
-    /// <summary>Whether another service is a view of this one — ADR-113.</summary>
+    /// <summary>Whether another service is a view of this one — ADR-113 — or joins one of its layers — ADR-368.</summary>
     public bool HasViews { get; init; }
+
+    /// <summary>For a join view, the service whose fields it puts beside its source's, which may be the source — ADR-368.</summary>
+    public Guid? Joins { get; init; }
+
+    /// <summary>Whether this service is a view that reads another's rows, as its source or as what it joins.</summary>
+    /// <param name="service">The other service.</param>
+    /// <returns>Whether the other must stay for this one to work.</returns>
+    public bool Reads(Guid service) => ViewOf == service || Joins == service;
 
     /// <summary>The owner's content folder it is in, or null for the root — ADR-114. Not in its URL.</summary>
     public Guid? ContentFolder { get; init; }
@@ -257,6 +265,22 @@ public sealed class PublishedService
     /// while every layer keeps its history; <c>extractChanges</c> is served while it is.
     /// </summary>
     public bool ChangeTracking { get; init; }
+
+    /// <summary>Since when the service keeps branch versions, or null when it does not — ADR-369.</summary>
+    public DateTimeOffset? BranchVersionedAt { get; init; }
+
+    /// <summary>The service as a named version has it.</summary>
+    /// <param name="version">Each layer and table's own version of itself.</param>
+    /// <returns>A copy; this service is unchanged.</returns>
+    public PublishedService InVersion(Func<PublishedLayer, PublishedLayer> version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        PublishedService copy = (PublishedService)MemberwiseClone();
+        copy.LayersAndTables = [.. LayersAndTables.Select(version)];
+        copy.Layers = [.. copy.LayersAndTables.Where(l => !l.IsTable)];
+        copy.Tables = [.. copy.LayersAndTables.Where(l => l.IsTable)];
+        return copy;
+    }
 
     /// <summary>Whether an OGC face answers for this service — ADR-166.</summary>
     /// <param name="face">The face.</param>
@@ -290,17 +314,17 @@ public sealed class PublishedService
     /// reads this list and has nothing to do with a table. Keeping them out here keeps them out of every one of those
     /// at once, instead of asking each of a hundred loops to remember.
     /// </remarks>
-    public IReadOnlyList<PublishedLayer> Layers { get; }
+    public IReadOnlyList<PublishedLayer> Layers { get; private set; }
 
     /// <summary>Its tables — layers with no geometry, ArcGIS's standalone tables — ordered by index (ADR-213).</summary>
     /// <remarks>They share the index space with <see cref="Layers"/>, as ArcGIS's do: <c>/FeatureServer/2</c> is one or the other.</remarks>
-    public IReadOnlyList<PublishedLayer> Tables { get; }
+    public IReadOnlyList<PublishedLayer> Tables { get; private set; }
 
     /// <summary>
     /// Its layers and its tables together, ordered by index — for whatever is about the data rather than about drawing
     /// it: ownership, sharing, deletion, history, attachments, relationships.
     /// </summary>
-    public IReadOnlyList<PublishedLayer> LayersAndTables { get; }
+    public IReadOnlyList<PublishedLayer> LayersAndTables { get; private set; }
 
     /// <summary>Its group layers, ordered by index.</summary>
     public IReadOnlyList<GroupLayer> Groups { get; }

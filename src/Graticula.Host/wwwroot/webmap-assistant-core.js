@@ -269,8 +269,32 @@
     return own ? { url: url.replace(/\/+$/, ""), service: own, objectIds: ids, idField } : null;
   }
 
+  /**
+   * The analyses of a turn that finished with their result returned, not saved: `gp_job_status` said esriJobSucceeded
+   * and named no itemId, as a run without outputName does (ADR-222 condition 4). Each is the job's address at `origin`,
+   * read again by the page, so a result longer than the model's copy was cut to (McpServer.TextCeiling) is drawn whole.
+   * Seen 2026-12-26 with a real model on dev: a buffer it ran this way was counted and never drawn.
+   */
+  function wmaReturnedJobs(results, origin) {
+    const jobs = [];
+    for (const r of Array.isArray(results) ? results : []) {
+      const call = (r && r.call) || {};
+      if (call.name !== "gp_job_status") continue;
+      const text = String(wmaBare(r.text) || "").replace(/\\"/g, "\"");
+      if (!/"esriJobSucceeded"/.test(text) || /"itemId"/.test(text)) continue;
+      const input = call.input || {};
+      const service = String(input.service || "").trim().replace(/^\/+|\/+$/g, "");
+      const task = String(input.task || "").trim();
+      const job = String(input.jobId || "").trim();
+      if (!service || /^https?:|^rest\//i.test(service) || !/^\w+$/.test(task) || !/^[\w-]+$/.test(job)) continue;
+      const url = `${origin}/rest/services/${service.split("/").map(encodeURIComponent).join("/")}/GPServer/${task}/jobs/${job}`;
+      if (!jobs.some(j => j.url === url)) jobs.push({ url, task });
+    }
+    return jobs;
+  }
+
   const pure = {
-    wmaQueryResult,
+    wmaQueryResult, wmaReturnedJobs,
     WMA_LIMIT, WMA_MOST_IDS, wmaJsonSize, wmaGeometryWord, wmaMarked, wmaBuildContext, wmaOutputs, wmaServiceOf, wmaPlan,
     wmaFields, wmaHelperContext,
   };

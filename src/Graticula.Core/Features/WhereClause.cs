@@ -1846,7 +1846,7 @@ public static class WhereClause
 
             if (Keyword("like"))
             {
-                if (!Literal(out object? pattern, out error))
+                if (!TextLiteral(out object? pattern, out error))
                 {
                     return false;
                 }
@@ -1882,7 +1882,7 @@ public static class WhereClause
 
                 while (true)
                 {
-                    if (!Literal(out object? value, out error))
+                    if (!TextLiteral(out object? value, out error))
                     {
                         return false;
                     }
@@ -1951,7 +1951,7 @@ public static class WhereClause
                 return false;
             }
 
-            if (!Literal(out object? literal, out error))
+            if (!TextLiteral(out object? literal, out error))
             {
                 return false;
             }
@@ -1968,6 +1968,39 @@ public static class WhereClause
                     ? new AttributePredicate.MatchesNothing()
                     : new AttributePredicate.IsNull(column, Negated: true);
 
+            return true;
+        }
+
+        /// <summary>
+        /// A literal, or one written in <c>UPPER('…')</c> or <c>LOWER('…')</c>: folded here, since both sides are then ours.
+        /// ArcGIS Pro looks a parcel record up as <c>UPPER(name) = UPPER('Plan 1')</c> (2026-12-30).
+        /// </summary>
+        private bool TextLiteral(out object? value, out string? error)
+        {
+            int start = _at;
+            Fold fold = CaseFunction();
+
+            if (fold == Fold.None)
+            {
+                return Literal(out value, out error);
+            }
+
+            if (!Literal(out value, out error))
+            {
+                return false;
+            }
+
+            SkipSpace();
+
+            if (value is not string text || Peek() != ')')
+            {
+                _at = start;
+                error = Unexpected("a quoted string, or UPPER or LOWER of one");
+                return false;
+            }
+
+            _at++;
+            value = Folds(fold, text);
             return true;
         }
 

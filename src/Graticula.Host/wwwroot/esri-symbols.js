@@ -53,9 +53,28 @@
   /** A marker's `angle`, degrees counter-clockwise in ArcGIS, as OpenLayers' rotation, radians clockwise. */
   const turn = symbol => -(Number(symbol.angle) || 0) * Math.PI / 180;
 
+  /**
+   * A renderer with each class's whole symbol in the place of the simple one beside it: this server publishes
+   * `cimSymbol` where a simple symbol cannot carry what the layer is drawn with (ADR-373). As it is where nothing does.
+   */
+  function whole(renderer) {
+    const cim = root.GraticulaCim;
+    if (!renderer || !cim) return renderer;
+    const own = entry => (entry && cim.isCim(entry.cimSymbol) ? { ...entry, symbol: entry.cimSymbol } : entry);
+    const out = own(renderer);
+    const richer = list => Array.isArray(list) && list.some(e => e && e.cimSymbol);
+    if (!cim.isCim(renderer.defaultCimSymbol) && !richer(renderer.uniqueValueInfos) && !richer(renderer.classBreakInfos)) return out;
+    return { ...out,
+      ...(cim.isCim(renderer.defaultCimSymbol) ? { defaultSymbol: renderer.defaultCimSymbol } : {}),
+      ...(renderer.uniqueValueInfos ? { uniqueValueInfos: renderer.uniqueValueInfos.map(own) } : {}),
+      ...(renderer.classBreakInfos ? { classBreakInfos: renderer.classBreakInfos.map(own) } : {}) };
+  }
+
   /** One ArcGIS symbol as an OpenLayers style, or null when it names nothing drawable. */
-  function symbolStyle(ol, symbol, fallback) {
+  function symbolStyle(ol, symbol, fallback, across = false) {
     if (!symbol) return null;
+    // A multilayer symbol is as many styles as it has layers (cim-symbols.js, ADR-373).
+    if (root.GraticulaCim && root.GraticulaCim.isCim(symbol)) return root.GraticulaCim.styles(ol, symbol, across);
     switch (symbol.type) {
       case "esriSFS": {
         const outline = symbol.outline || {};
@@ -103,13 +122,15 @@
    * renderer. A value in no class takes the default symbol, or is not drawn without one; a class whose symbol cannot be
    * drawn is as if it were not there; of two classes with one value the last is kept.
    */
-  function classStyle(ol, renderer, fallback) {
+  function classStyle(ol, given, fallback) {
+    const renderer = whole(given);
     if (!renderer) return null;
-    const other = symbolStyle(ol, renderer.defaultSymbol, fallback);
+    const across = !!(renderer.symbolLayerDrawing && renderer.symbolLayerDrawing.useSymbolLayerDrawing);
+    const other = symbolStyle(ol, renderer.defaultSymbol, fallback, across);
     if (renderer.type === "uniqueValue" && renderer.field1) {
       const byValue = new Map();
       for (const entry of renderer.uniqueValueInfos || []) {
-        const style = symbolStyle(ol, entry.symbol, fallback);
+        const style = symbolStyle(ol, entry.symbol, fallback, across);
         if (style) byValue.set(String(entry.value), style);
       }
       // A missing value is matched as the server matches it: ArcGIS's "<Null>" class first, then "".
@@ -123,7 +144,7 @@
       };
     }
     if (renderer.type === "classBreaks" && renderer.field) {
-      const breaks = (renderer.classBreakInfos || []).map(entry => ({ max: Number(entry.classMaxValue), style: symbolStyle(ol, entry.symbol, fallback) }))
+      const breaks = (renderer.classBreakInfos || []).map(entry => ({ max: Number(entry.classMaxValue), style: symbolStyle(ol, entry.symbol, fallback, across) }))
         .sort((a, b) => a.max - b.max);
       const minimum = Number(renderer.minValue ?? -Infinity);
       return {
@@ -161,6 +182,10 @@
       && /^image\/(png|jpeg|gif|webp)$/.test(String(symbol.contentType || "image/png"))) {
       return `<img class="esw esw-pic" alt="" src="data:${symbol.contentType || "image/png"};base64,${symbol.imageData}">`;
     }
+    if (root.GraticulaCim && root.GraticulaCim.isCim(symbol)) {
+      const drawn = root.GraticulaCim.swatch(symbol);
+      return drawn ? `<img class="esw esw-pic" alt="" src="${drawn}">` : swatchHtml(null, fallback);
+    }
     const fill = colour(symbol.color, fallback);
     const outline = symbol.outline || {};
     const edge = outline && outline.color !== null && symbol.outline !== null ? colour(outline.color, "transparent") : "transparent";
@@ -170,7 +195,7 @@
     return swatchHtml(null, fallback);
   }
 
-  const api = { colour, px, plainStyle, plainSwatchCss, symbolStyle, classStyle, swatchHtml };
+  const api = { colour, px, plainStyle, plainSwatchCss, symbolStyle, classStyle, swatchHtml, whole };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaEsriSymbols = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -138,6 +138,24 @@ offered to a connector** and its tools answer as for a member without the privil
 sessions (ADR-015 §4, ADR-076), and this ADR does not change that ([D-641](../architecture-debt.md)). Read and, where an
 administrator turned it on, edit tools work.
 
+**Amended 2026-12-27 — the form tools' four requests.** The edit tier grew forms, web maps and dashboards with ADR-345, and a
+form's routes sit under `/admin` by history: `create_form` and `update_form` were offered to a connector and refused by the
+address every time (seen when ChatGPT's desktop app signed in, ADR-345 condition 2). A connector's session now opens exactly
+`POST /admin/forms`, `GET /admin/forms/{id}`, `PUT /admin/forms/{id}/model` and `POST /admin/forms/{id}/publish`, and only when
+a tool makes the request in process (`McpPipeline.IsAnEditToolsRequest`). The same token sent to those addresses from outside is
+refused as before, everything else under `/admin` stays closed inside a tool too, a form's sharing included, and the member's
+own privileges are checked by the route. The sign-in page said a connector could change *features and attachments* and did not
+name the items it can make; it now does, publishing a form included. **INFERRED**, for the owner to confirm: that *a connector
+gets the edit tier but never administration* (§5.10 (b)) means the form tools too. The alternative is to stop offering them to
+a connector.
+
+**Corrected 2026-12-27 — the administration tier was not closed.** This section says it is not offered to a connector. It was:
+`share_item` and `delete_item` were listed, and because they go through the portal's routes rather than `/admin`, a connector's
+session opened them. Where an administrator had both *Offer administration tools* and *Let remote connectors sign in* on, a
+connector could share the member's items, publicly too, and delete them, permanently too, within that member's own rights. Every
+release from v2.0.1 to v2.0.23 carries it; until the next one, turning *Offer administration tools* off closes it. The
+tier is now neither listed to a connector nor run for it (`McpCaller.Connector`), whatever address a tool uses.
+
 ### 5.6 Flow rules taken from the specifications
 
 PKCE `S256` required (plain and absent refused); redirect compared exactly, except a loopback host (`127.0.0.1`, `[::1]`,
@@ -246,7 +264,10 @@ making an exception for a client whose behaviour a member cannot see; it is a ch
 1. **Driven end to end.** The conformance flow of §4 passes against a fixture. **DISCHARGED 2026-12-11**:
    `McpAuthorizationConformanceTests`, four tests, pass against the fixture on port 18740.
 2. **A real client completes it.** Claude Code (or claude.ai's connector) signs a member in on a deployment with the switch on
-   and calls a tool. **OPEN.** Claude Code was driven as far as discovery (§4) and reported *Needs authentication*; the
+   and calls a tool. **PARTLY DISCHARGED 2026-12-27**: ChatGPT's
+   desktop app signed a member in on the dev server (discovery from the 401, self-registration, the sign-in page, PKCE, the
+   loopback return) and made and published a form with the token. The run found the form tools refused and the sharing and
+   deleting tools open (§5.5). **Remaining:** the same with Claude Code or claude.ai. Claude Code was driven as far as discovery (§4) and reported *Needs authentication*; the
    interactive browser step was not run, and claude.ai was not tried against a deployment reachable from the internet.
 3. **Registered apps still work as before.** The existing ArcGIS OAuth tests pass unchanged. **DISCHARGED 2026-12-11**: the
    Host and Platform.Postgres suites pass but for failures that were environmental (`53300 too many clients`, no previous

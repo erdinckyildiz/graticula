@@ -181,10 +181,18 @@ internal sealed partial class RecycleBinService(
             return $"The file it waited with, {Path.GetFileName(lost.Original)}, is no longer in the recycle bin; nothing was restored.";
         }
 
-        if (relations.Count > 0
-            && await importer.BringBackAsync(relations, cancellationToken).ConfigureAwait(false) is { } taken)
+        try
         {
-            return $"A table named {taken} has been made since it was deleted. Rename it to restore; nothing was restored.";
+            if (relations.Count > 0
+                && await importer.BringBackAsync(relations, cancellationToken).ConfigureAwait(false) is { } taken)
+            {
+                return $"A table named {taken} has been made since it was deleted. Rename it to restore; nothing was restored.";
+            }
+        }
+        catch (Npgsql.PostgresException gone) when (gone.SqlState == Npgsql.PostgresErrorCodes.UndefinedTable)
+        {
+            // A view goes with the table it reads when that is deleted for good, whatever waited here.
+            return "What it reads has been deleted for good since, as a view's source is, so it can not be restored. Delete it for good as well.";
         }
 
         foreach (RecycledRelation file in files)

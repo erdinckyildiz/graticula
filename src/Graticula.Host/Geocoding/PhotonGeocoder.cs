@@ -151,6 +151,7 @@ internal sealed class PhotonGeocoder : IGeocoder, IDisposable
                 GeocodePlaceKind.House => ["house"],
                 GeocodePlaceKind.PointOfInterest => ["house", "other"],
                 GeocodePlaceKind.Street => ["street"],
+                GeocodePlaceKind.PointAddressInt or GeocodePlaceKind.StreetAddress or GeocodePlaceKind.StreetAddressExt or GeocodePlaceKind.StreetInt => [],
                 _ => ["locality", "district", "city", "county", "state", "country"],
             };
 
@@ -166,8 +167,10 @@ internal sealed class PhotonGeocoder : IGeocoder, IDisposable
         double latitude,
         double? radiusMeters,
         string? language,
+        IReadOnlySet<GeocodePlaceKind>? kinds,
         CancellationToken cancellationToken)
     {
+        // Photon's service does not read featureTypes (ADR-258), so nothing asks it for a kind.
         StringBuilder query = new("reverse?lon=");
         query.Append(Number(longitude)).Append("&lat=").Append(Number(latitude)).Append("&limit=1");
 

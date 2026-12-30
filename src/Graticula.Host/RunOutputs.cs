@@ -53,6 +53,15 @@ internal static class RunOutputs
     /// </summary>
     internal static FileStream? OpenResult(string directory) => OpenIn(directory, "result.json");
 
+    /// <summary>
+    /// A plain file directly in <paramref name="directory"/> that a notebook's process names (ADR-385 §5.4), open for reading when
+    /// it is one and reached through no link; else null. The name is the process's, so it is checked to be one plain name.
+    /// </summary>
+    internal static FileStream? OpenPlain(string directory, string name) =>
+        name.Length is 0 or > 255 || name.IndexOfAny(['/', '\\', ':', '\0']) >= 0 || name is "." or ".." || name != Path.GetFileName(name)
+            ? null
+            : OpenIn(directory, name);
+
     private static FileStream? OpenIn(string folder, string name) =>
         OperatingSystem.IsLinux() ? OpenOnLinux(folder, name) : OpenElsewhere(folder, name);
 

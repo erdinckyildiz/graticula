@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using Graticula.Catalog;
 using Graticula.Features;
@@ -275,7 +276,9 @@ public static class ApplyEditsRequest
         {
             foreach (JsonProperty property in bag.EnumerateObject())
             {
-                if (string.Equals(property.Name, layer.IntegerIdentityColumn, StringComparison.Ordinal))
+                string column = ColumnOf(property.Name, layer, fields);
+
+                if (string.Equals(column, layer.IntegerIdentityColumn, StringComparison.Ordinal))
                 {
                     if (property.Value.ValueKind == JsonValueKind.Number
                         && property.Value.TryGetInt64(out long id))
@@ -286,12 +289,16 @@ public static class ApplyEditsRequest
                     continue;
                 }
 
-                if (!TryConvert(property.Value, property.Name, fields, out object? converted, out error))
+                if (!TryConvert(property.Value, column, fields, out object? converted, out error))
                 {
                     return false;
                 }
 
-                values[property.Name] = converted;
+                // The name as the layer writes it is stronger than the same name in other letters.
+                if (string.Equals(column, property.Name, StringComparison.Ordinal) || !values.ContainsKey(column))
+                {
+                    values[column] = converted;
+                }
             }
         }
 
@@ -314,6 +321,36 @@ public static class ApplyEditsRequest
 
         attributes = values;
         return true;
+    }
+
+    /// <summary>
+    /// The layer's column an attribute names: ArcGIS does not tell field names apart by case, and a client that wrote
+    /// <c>ImagePath</c> into a definition writes <c>ImagePath</c> into its features, while the hosted column is
+    /// <c>imagepath</c>. Two columns that differ by case only are told apart by their exact names, as before.
+    /// </summary>
+    private static string ColumnOf(string name, LayerDefinition layer, IReadOnlyList<FieldDescription> fields)
+    {
+        string? found = null;
+
+        foreach (string candidate in fields.Select(field => field.Name).Append(layer.IntegerIdentityColumn ?? name).Distinct(StringComparer.Ordinal))
+        {
+            if (string.Equals(candidate, name, StringComparison.Ordinal))
+            {
+                return name;
+            }
+
+            if (string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (found is not null)
+                {
+                    return name;
+                }
+
+                found = candidate;
+            }
+        }
+
+        return found ?? name;
     }
 
     /// <summary>

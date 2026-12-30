@@ -7625,7 +7625,7 @@
                 $('loading').textContent = t('This form asks you to sign in first. Sign in, then open this link again.') + ' ';
                 $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
                 drawLinkNotices();
-                if (!framedElsewhere()) { $('form-title').focus(); }
+                if (window.self === window.top) { $('form-title').focus(); }
                 embed.failure = 'signInRequired';
                 embedAnnounce();
                 return;
@@ -7663,7 +7663,7 @@
                 $('form-title').textContent = t('This form is not open to your account');
                 $('loading').textContent = t("Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.") + ' ';
                 $('loading').appendChild(el('a', { href: '/studio/', text: t('Go to Studio') }));
-                $('form-title').focus();
+                if (window.self === window.top) { $('form-title').focus(); }
                 return;
             }
             $('form-title').textContent = t('The form could not be opened');
@@ -7682,7 +7682,7 @@
                 $('loading').appendChild(document.createTextNode(' ' + t('If this form is shared with your organization, sign in and open this link again.') + ' '));
                 $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
             }
-            $('form-title').focus();
+            if (window.self === window.top) { $('form-title').focus(); }
             return;
         }
         await begin(loaded);

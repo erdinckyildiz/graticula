@@ -86,6 +86,9 @@ internal sealed class RasterAnalysisRunner
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(say);
 
+        // ADR-395: a job has no request around it that would say which raster functions there are.
+        using IDisposable functions = CustomRasterFunctions.Use(_services.GetRequiredService<RasterFunctions.CustomRasterRegistry>());
+
         ICoverageCatalog coverages = _services.GetRequiredService<ICoverageCatalog>();
         ICoverageReaderFactory readers = _services.GetRequiredService<ICoverageReaderFactory>();
         HostSettings settings = _services.GetRequiredService<HostSettings>();

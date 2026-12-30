@@ -16,7 +16,7 @@ public sealed class ArcGisDefinitionTests
             """{"fields":[{"name":"status","type":"esriFieldTypeString","alias":"Durum","length":40,"nullable":true},{"name":"n","type":"esriFieldTypeInteger"}]}""",
             adding: true, out List<HostedDataEndpoints.FieldDesign> fields, out string? error), error);
 
-        Assert.Equal(new HostedDataEndpoints.FieldDesign("status", "Text", true, 40), fields[0]);
+        Assert.Equal(new HostedDataEndpoints.FieldDesign("status", "Text", true, 40, Alias: "Durum"), fields[0]);
         Assert.Equal(new HostedDataEndpoints.FieldDesign("n", "Integer", true, null), fields[1]);
     }
 

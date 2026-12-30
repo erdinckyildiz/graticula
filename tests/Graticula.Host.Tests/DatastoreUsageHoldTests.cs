@@ -33,19 +33,19 @@ public sealed class DatastoreUsageHoldTests
             return Task.FromResult(Some with { HostedBytes = measured });
         }
 
-        DatastoreUsageHold.Reading first = await hold.ReadAsync(Measure, CancellationToken.None);
+        DatastoreUsageHold.Reading? first = await hold.ReadAsync(Measure, CancellationToken.None);
 
         clock.Now += TimeSpan.FromSeconds(59);
-        DatastoreUsageHold.Reading second = await hold.ReadAsync(Measure, CancellationToken.None);
+        DatastoreUsageHold.Reading? second = await hold.ReadAsync(Measure, CancellationToken.None);
 
         Assert.Equal(1, measured);
         Assert.Same(first, second);
 
         clock.Now += TimeSpan.FromSeconds(2);
-        DatastoreUsageHold.Reading third = await hold.ReadAsync(Measure, CancellationToken.None);
+        DatastoreUsageHold.Reading? third = await hold.ReadAsync(Measure, CancellationToken.None);
 
         Assert.Equal(2, measured);
-        Assert.Equal(2, third.Usage.HostedBytes);
+        Assert.Equal(2, third!.Usage.HostedBytes);
 
         // <b>The reading carries when it was taken</b>, which is what lets the report say how old
         // it is instead of passing a held figure off as a live one.
@@ -65,15 +65,34 @@ public sealed class DatastoreUsageHoldTests
             return slow.Task;
         }
 
-        Task<DatastoreUsageHold.Reading>[] asking =
+        Task<DatastoreUsageHold.Reading?>[] asking =
             Enumerable.Range(0, 8).Select(_ => hold.ReadAsync(Measure, CancellationToken.None)).ToArray();
 
         slow.SetResult(Some);
 
-        DatastoreUsageHold.Reading[] answers = await Task.WhenAll(asking);
+        DatastoreUsageHold.Reading?[] answers = await Task.WhenAll(asking);
 
         Assert.Equal(1, measured);
         Assert.All(answers, a => Assert.Same(answers[0], a));
+    }
+
+    /// <summary>A slow measurement does not hold the report: it says the last one, or that there is none yet.</summary>
+    [Fact]
+    public async Task A_slow_measurement_is_not_waited_for()
+    {
+        Clock clock = new();
+        DatastoreUsageHold hold = new(clock);
+        TaskCompletionSource<DatastoreUsage> slow = new();
+
+        Assert.Null(await hold.ReadAsync(_ => slow.Task, CancellationToken.None));
+
+        slow.SetResult(Some);
+        DatastoreUsageHold.Reading? first = await hold.ReadAsync(_ => slow.Task, CancellationToken.None);
+        Assert.NotNull(first);
+
+        clock.Now += TimeSpan.FromMinutes(2);
+        TaskCompletionSource<DatastoreUsage> never = new();
+        Assert.Same(first, await hold.ReadAsync(_ => never.Task, CancellationToken.None));
     }
 
     private sealed class Clock : TimeProvider

@@ -27,17 +27,25 @@ namespace Graticula.Host;
 /// first one's answer.
 /// </para>
 /// </remarks>
-public sealed class DatastoreUsageHold : IDisposable
+public sealed class DatastoreUsageHold
 {
     /// <summary>How long a reading is reused.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(60);
 
-    private readonly SemaphoreSlim _one = new(1, 1);
+    /// <summary>How long a report waits for a new measurement before it says the one it has.</summary>
+    /// <remarks>
+    /// <b>The report is what the console draws its first page from.</b> On a store whose files were not in memory the
+    /// statement took 13 seconds (measured 2026-12-28), and every page of the console was blank for as long.
+    /// </remarks>
+    public static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(500);
+
+    private readonly object _gate = new();
     private readonly TimeProvider _clock;
 
     // A reference, so a reader outside the lock sees a whole reading or the previous one and
     // never half of each — which a two-field struct written under the lock could not promise.
     private volatile Reading? _last;
+    private Task<Reading>? _measuring;
 
     /// <summary>Creates the hold on the system clock.</summary>
     public DatastoreUsageHold()
@@ -58,11 +66,14 @@ public sealed class DatastoreUsageHold : IDisposable
     /// <param name="measure">
     /// How to measure — <see cref="IAdminCatalog.DatastoreUsageAsync"/> in the server. A
     /// function rather than the catalogue, so the hold can be tested without a catalogue's
-    /// forty other members standing behind it.
+    /// forty other members standing behind it. It is not cancelled by the request that asked first.
     /// </param>
-    /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>The reading and when it was taken.</returns>
-    public async Task<Reading> ReadAsync(
+    /// <param name="cancellationToken">Cancellation of the wait.</param>
+    /// <returns>
+    /// The reading and when it was taken. The one before it when the new one takes longer than <see cref="Patience"/>,
+    /// and null when there is none before it.
+    /// </returns>
+    public async Task<Reading?> ReadAsync(
         Func<CancellationToken, Task<DatastoreUsage>> measure, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(measure);
@@ -72,30 +83,49 @@ public sealed class DatastoreUsageHold : IDisposable
             return held;
         }
 
-        await _one.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Task<Reading> measuring;
 
-        try
+        lock (_gate)
         {
             if (Fresh(_last) is { } meanwhile)
             {
                 return meanwhile;
             }
 
-            DatastoreUsage usage = await measure(cancellationToken).ConfigureAwait(false);
+            if (_measuring is not { IsCompleted: false })
+            {
+                _measuring = TakeAsync(measure);
 
-            Reading taken = new(usage, _clock.GetUtcNow());
-            _last = taken;
+                // Nobody may be waiting any more when it fails; the next caller measures again.
+                _ = _measuring.ContinueWith(
+                    static failed => _ = failed.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
 
-            return taken;
+            measuring = _measuring;
         }
-        finally
+
+        try
         {
-            _one.Release();
+            return await measuring.WaitAsync(Patience, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException) when (!measuring.IsCompleted)
+        {
+            return _last;
         }
     }
 
-    /// <inheritdoc/>
-    public void Dispose() => _one.Dispose();
+    private async Task<Reading> TakeAsync(Func<CancellationToken, Task<DatastoreUsage>> measure)
+    {
+        DatastoreUsage usage = await measure(CancellationToken.None).ConfigureAwait(false);
+
+        Reading taken = new(usage, _clock.GetUtcNow());
+        _last = taken;
+
+        return taken;
+    }
 
     private Reading? Fresh(Reading? reading) =>
         reading is not null && _clock.GetUtcNow() - reading.At < Hold ? reading : null;

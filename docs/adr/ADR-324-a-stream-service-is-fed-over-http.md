@@ -6,7 +6,7 @@
 | **Confidence** | `MEDIUM` — the service document, the subscribe parameters, the filter messages and the close codes are Esri's public reference (§4); the message a subscriber receives is not in any page that could be read, and is taken from what the Maps SDK's `StreamLayer` draws (condition 3). The ingest door, its privilege and its limits are this ADR's, marked INFERRED |
 | **Decided** | 2026-12-08, by owner decision. Asked how band 2's stream service should be met, the owner answered *"StreamServer, HTTP ile beslenir"* — a StreamServer, fed over HTTP. **That it is a StreamServer in ArcGIS's form, created here and fed by an HTTP POST, in one process with no broker, is the owner's. The item shape, the ingest door's address, body, privilege and limits, the queue bound and what it drops, the relay between nodes, and every point marked INFERRED (§5.11), are this ADR's.** |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | [ADR-381](ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md) in part: §5.5's refusal of functions and arithmetic, and §5.10's *GeoEvent's processing* |
 
 ---
 
@@ -209,8 +209,9 @@ this page had.
 
 **Filters**: the query string's `where`, `geometry`, `outFields` and `outSR`, and `{"filter":…}` messages as §4 says,
 answered `{"filter":…,"error":…}`. `where` is parsed by the server's one where parser
-(`Graticula.Features.WhereClause`) against the stream's fields and evaluated in memory; a function, arithmetic or a
-bare boolean field is refused by name (a message, or close 4400 at connect). `geometry` is an envelope, reprojected to
+(`Graticula.Features.WhereClause`) against the stream's fields and evaluated in memory; ~~a function, arithmetic or a
+bare boolean field is refused by name (a message, or close 4400 at connect)~~ **amended 2026-12-29 ([ADR-381](ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md) §5.4):**
+functions and arithmetic are computed as a feature layer's are, and a bare boolean field is still refused by name. `geometry` is an envelope, reprojected to
 the stream's reference when it names another; `geometryType` other than an envelope and `spatialRel` other than
 intersects are refused by name. `outSR` reprojects each feature through the server's projector.
 
@@ -282,7 +283,7 @@ since a WebSocket carries no header; a track is chosen from the list or by its d
 
 ### 5.10 Not offered
 
-`relatedFeatures`; the broadcast page as a page; GeoEvent's processing; replay of past observations (a subscriber sees
+`relatedFeatures`; the broadcast page as a page; ~~GeoEvent's processing~~ (one stream's rules since [ADR-381](ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md), 2026-12-29); replay of past observations (a subscriber sees
 what arrives after it connects); `maximumFeatureAge` purging of the latest-per-track layer.
 
 ### 5.11 INFERRED, for confirmation

@@ -70,7 +70,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
         await using NpgsqlTransaction transaction =
             await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-        Guid serviceId = composition.Replacing ?? Guid.NewGuid();
+        Guid serviceId = composition.Replacing ?? ItemIds.Next();
         string? folder = string.IsNullOrWhiteSpace(composition.Folder)
             ? null
             : composition.Folder.Trim();
@@ -277,13 +277,13 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                   (id, data_source_id, name, schema_name, table_name, geometry_column,
                    identity_column, object_id_column, srid, geometry_type,
                    service_id, layer_index, parent_layer_index, cache_seconds,
-                   symbology, symbology_updated_at)
+                   symbology, symbology_updated_at, geodatabase)
                 values
                   (gen_random_uuid(), @source, @name, @schema, @table, @geometry,
                    @identity, @objectid, @srid, @type,
                    @service, @index, @parent, @cache,
                    @symbology::text,
-                   case when @symbology::text is null then null else now() end)
+                   case when @symbology::text is null then null else now() end, @geodatabase::jsonb)
                 """,
                 connection,
                 transaction);
@@ -318,6 +318,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                 // geometry type that is neither a type nor its absence.
                 Value = layer.GeometryType is { } kind ? kind.ToString() : DBNull.Value,
             });
+            insert.Parameters.AddWithValue(
+                "geodatabase", (object?)GeodatabaseClasses.Write(layer.Geodatabase) ?? DBNull.Value);
             insert.Parameters.AddWithValue("service", serviceId);
             insert.Parameters.AddWithValue("index", at);
             insert.Parameters.AddWithValue("parent", (object?)parent ?? DBNull.Value);
@@ -559,8 +561,13 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
         // the container (ADR-018 §3b-i), so adding a layer to a public service
         // must not quietly reset it to whatever this request asked for — that
         // would be a privilege change disguised as a publish.
+        //
+        // <b>And a service somebody else owns takes no layer from this owner — D-104, 2026-12-29.</b> The rule stood at
+        // `POST /admin/layers` alone while nine other callers published through here, so it is asked where the
+        // layer is written: `barred` leaves `chosen` empty, and with it the whole statement. An administrator's own
+        // publish passes, and a service nobody owns is left alone, as they do at that door.
         const string Sql = """
-            with chosen as (
+            with wanted as (
                 -- <b>Hosted data is always in 'hosted'; a registered table may be put in a
                 -- folder.</b> Owner rule, 2026-08-17: *"turkiye klasoru sadece reference
                 -- registered olanlar için. hosted olanların tamamı hosted'a gidecek."* So the
@@ -575,6 +582,18 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                        end as name,
                        d.is_datastore
                 from data_source d where d.id = @source
+            ),
+            barred as (
+                select 1 from service s join item i on i.service_id = s.id, wanted w
+                where lower(s.name) = lower(@service)
+                  and coalesce(lower(s.folder), '') = coalesce(lower(w.name), '')
+                  and i.owner_principal_id is not null and i.owner_principal_id <> @owner
+                  and not exists (
+                      select 1 from principal_role r join role_privilege p on p.role_name = r.role_name
+                      where r.principal_id = @owner and p.privilege = 'admin:manageAllContent')
+            ),
+            chosen as (
+                select w.name, w.is_datastore from wanted w where not exists (select 1 from barred)
             ),
             -- The register gains the folder a registered layer was published into, so the
             -- directory lists it and it survives the last service leaving. Nothing to do for
@@ -596,7 +615,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                 -- afterwards.
                 insert into service
                     (id, name, folder, kind, next_layer_index)
-                select gen_random_uuid(), @service, c.name, 'FeatureServer', 1
+                select @new_service, @service, c.name, 'FeatureServer', 1
                 from chosen c
                 where not exists (select 1 from existing)
                 returning id, 0 as layer_index
@@ -655,7 +674,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
               (id, data_source_id, name, schema_name, table_name, geometry_column,
                identity_column, object_id_column, srid, geometry_type,
                service_id, layer_index, parent_layer_index, cache_seconds,
-               symbology, symbology_updated_at)
+               symbology, symbology_updated_at, geodatabase)
             select
                @id, @source, @name, @schema, @table, @geometry,
                @identity, @objectid, @srid, @type,
@@ -663,7 +682,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                -- <b>The drawing it was given, which this statement dropped until 2026-10-29</b>: LayerPublication
                -- carried a Symbology that only the composing publish read, so an analysis's drawn result arrived
                -- in one flat colour. Stamped only when there is one, as the composing publish stamps it.
-               @symbology::text, case when @symbology::text is null then null else now() end
+               @symbology::text, case when @symbology::text is null then null else now() end,
+               @geodatabase::jsonb
             from slot
             -- <b>The folder comes back with the index</b>, because the caller may have asked
             -- for one it did not get: a datastore publish naming 'turkiye' lands in 'hosted',
@@ -674,6 +694,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(Sql);
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("new_service", ItemIds.Next());
         command.Parameters.AddWithValue("service", publication.ServiceName ?? publication.Name);
         command.Parameters.AddWithValue(
             "parent", (object?)publication.ParentLayerIndex ?? DBNull.Value);
@@ -691,6 +712,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             Value = (object?)publication.GeometryColumn ?? DBNull.Value,
         });
         command.Parameters.AddWithValue("identity", publication.IdentityColumn);
+        command.Parameters.AddWithValue(
+            "geodatabase", (object?)GeodatabaseClasses.Write(publication.Geodatabase) ?? DBNull.Value);
         command.Parameters.AddWithValue("srid", publication.Srid);
         command.Parameters.Add(new NpgsqlParameter("type", NpgsqlDbType.Text)
         {
@@ -734,12 +757,20 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
           service created with no layers and a 201 saying it worked — which is the argument for
           checking the row count rather than for reading the CTE more carefully next time.
 
-          <b>The unknown source is the only way to get here, which is why the message names
-          it.</b> Every other failure in this statement raises: a duplicate name is 23505, a
-          missing service is 23503, a bad enum is 23514. Zero rows has exactly one cause.
+          <b>Two things lead here, and the source is asked about to tell them apart.</b> Every other
+          failure in this statement raises: a duplicate name is 23505, a missing service is 23503, a
+          bad enum is 23514. Zero rows is a source nothing matches, or a service somebody else owns.
         */
         if (!published)
         {
+            await using NpgsqlCommand known = _dataSource.CreateCommand("select 1 from data_source where id = @source");
+            known.Parameters.AddWithValue("source", publication.DataSourceId);
+
+            if (await known.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+            {
+                throw new ServiceOfAnotherException(publication.ServiceName ?? publication.Name);
+            }
+
             throw new UnknownDataSourceException(publication.DataSourceId);
         }
 
@@ -748,6 +779,15 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             publication.ServiceName ?? publication.Name,
             at,
             landed);
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> IsItemIdUsedAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "select exists (select 1 from item where id = @id) or exists (select 1 from service where id = @id)");
+        command.Parameters.AddWithValue("id", id);
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 
     /// <inheritdoc/>
@@ -873,6 +913,20 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
     }
 
     /// <inheritdoc/>
+    public async Task<bool> SetGeodatabaseAsync(
+        Guid layerId, Graticula.Catalog.GeodatabaseReading? reading, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "update layer set geodatabase = @reading::jsonb, updated_at = now() where id = @id");
+
+        command.Parameters.AddWithValue("id", layerId);
+        command.Parameters.AddWithValue(
+            "reading", NpgsqlTypes.NpgsqlDbType.Text, (object?)GeodatabaseClasses.Write(reading) ?? DBNull.Value);
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> SetFieldOverridesAsync(
         Guid layerId,
         IReadOnlyList<Graticula.Catalog.FieldOverride> fieldOverrides,
@@ -907,6 +961,21 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
     }
 
     /// <inheritdoc/>
+    public async Task<bool> SetOrientedImageryAsync(
+        Guid layerId, string? properties, Guid? imageStore, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "update layer set oriented_imagery = @properties::jsonb, image_store = @store, updated_at = now() where id = @id");
+
+        command.Parameters.AddWithValue("id", layerId);
+        command.Parameters.AddWithValue("properties", NpgsqlTypes.NpgsqlDbType.Text, (object?)properties ?? DBNull.Value);
+        command.Parameters.AddWithValue(
+            "store", NpgsqlTypes.NpgsqlDbType.Uuid, properties is null || imageStore is null ? DBNull.Value : imageStore.Value);
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <inheritdoc/>
     public async Task<Guid?> CreateEmptyServiceAsync(
         string name, string folder, Guid owner, CancellationToken cancellationToken)
     {
@@ -919,7 +988,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
         const string Sql = """
             with created as (
                 insert into service (id, name, folder, kind, status, next_layer_index)
-                values (gen_random_uuid(), @name, @folder, 'FeatureServer', 'started', 0)
+                values (@id, @name, @folder, 'FeatureServer', 'started', 0)
                 on conflict do nothing
                 returning id
             )
@@ -929,6 +998,7 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             """;
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(Sql);
+        command.Parameters.AddWithValue("id", ItemIds.Next());
         command.Parameters.AddWithValue("name", name.Trim());
         command.Parameters.AddWithValue("folder", folder.Trim());
         command.Parameters.AddWithValue("owner", owner);
@@ -2644,7 +2714,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
         Guid viewServiceId,
         Guid sourceServiceId,
         IReadOnlyList<(Guid LayerId, int LayerIndex, string? Definition)> layers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        (Guid ServiceId, JoinDefinition Definition)? join = null)
     {
         ArgumentNullException.ThrowIfNull(layers);
 
@@ -2692,6 +2763,20 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
             link.Parameters.AddWithValue("source", sourceServiceId);
             link.Parameters.AddWithValue("view", viewServiceId);
             await link.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // ADR-368: a join view's joined service, and how the rows meet, in the same transaction as its source.
+        if (join is { } joined)
+        {
+            await using NpgsqlCommand joins = new("""
+                with told as (update service set joins_service = @joined where id = @view)
+                update layer set join_definition = @definition::jsonb where id = any(@ids)
+                """, connection, transaction);
+            joins.Parameters.AddWithValue("joined", joined.ServiceId);
+            joins.Parameters.AddWithValue("view", viewServiceId);
+            joins.Parameters.AddWithValue("definition", joined.Definition.ToJson());
+            joins.Parameters.AddWithValue("ids", ids);
+            await joins.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

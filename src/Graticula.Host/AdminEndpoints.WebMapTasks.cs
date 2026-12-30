@@ -656,7 +656,7 @@ internal static partial class AdminEndpoints
             foreach (JsonElement layer in Flatten(list))
             {
                 if (layer.TryGetProperty("layerType", out JsonElement kind) && kind.ValueKind == JsonValueKind.String
-                    && kind.GetString() == "ArcGISFeatureLayer"
+                    && kind.GetString() is "ArcGISFeatureLayer" or "OrientedImageryLayer"
                     && layer.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.String)
                 {
                     string? url = layer.TryGetProperty("url", out JsonElement u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
@@ -701,6 +701,7 @@ internal static partial class AdminEndpoints
             return (null, "it is another server's layer, and only a hosted layer of this server can be given task fields here.");
         }
 
+        url = ArcGisAddresses.Hosted(url);
         int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
         string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
         int face = Array.IndexOf(path, "FeatureServer");

@@ -272,7 +272,7 @@ a:hover { text-decoration: underline; }
   filters used to have two left columns, the app's and its own. The left column now belongs to the
   page (`.view.withside` below), and a page that needs none has the full width.
 */
-#shell { display: block; min-height: 100vh; }
+#shell { display: block; min-height: calc(100vh - var(--org-banner, 0px)); }
 
 /* The mark, the name and which surface this is, at the head of the bar. */
 #brand {
@@ -377,6 +377,9 @@ header {
   border-bottom: 1px solid var(--rule);
   position: sticky; top: 0; z-index: 900;
 }
+
+/* What is focused or scrolled to is not left under that bar. */
+html { scroll-padding-top: 72px; }
 
 header .right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--gap-3); }
 
@@ -1166,6 +1169,8 @@ button:hover .ico { opacity: 1; }
 /* Every route, behind a disclosure: a summary line that opens a table that scrolls inside itself. */
 .routelist { margin: 0 0 var(--gap-5); }
 .routelist > summary { cursor: pointer; padding: var(--gap-2) 0; font-weight: 600; color: var(--ink); }
+.sstMore { margin: 0 0 var(--gap-4); }
+.sstMore > summary { cursor: pointer; padding: var(--gap-2) 0; color: var(--ink); }
 .routelist > summary .val { margin-inline-start: 4px; font-weight: 400; }
 .routelist .routetable { max-height: 70vh; overflow: auto; margin-top: var(--gap-3); }
 .routelist .routetable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1680,6 +1685,13 @@ td.name a:hover { text-decoration: underline; }
 dialog[open]:has(> .dialogbody) { display: flex; flex-direction: column; }
 dialog > .dialogbody { flex: 0 1 auto; min-height: 0; }
 dialog > .dialoghead, dialog > .dialogfoot { flex: none; }
+/* Where there is no height for a fixed head and foot, as at 400% zoom, the dialog scrolls as one (WCAG 1.4.10; ADR-369 review). */
+@media (max-height: 420px) {
+  dialog[open]:has(> .dialogbody) { display: block; overflow-y: auto; max-height: calc(100dvh - 16px); scroll-padding-block: 24px; }
+  dialog > .dialogbody { max-height: none; overflow: visible; }
+  /* The head goes with the rest: held at the top it covered the control the keyboard had just reached (WCAG 2.4.11). */
+  dialog > .dialoghead { position: static; }
+}
 
 .dialogfoot { display: flex; align-items: center; gap: var(--gap-2);
               padding: var(--gap-4) var(--gap-5); border-top: 1px solid var(--rule);
@@ -2743,7 +2755,7 @@ html[data-session="held"] #app { display: block !important; }
    D-221, further down, which lifts this minimum. */
 #app.symfull #page-symbology.on {
   display: flex; flex-direction: column;
-  height: calc(100vh - var(--header-h, 58px));
+  height: calc(100vh - var(--header-h, 58px) - var(--org-banner, 0px));
   min-width: 1180px;
 }
 
@@ -4106,7 +4118,7 @@ label.overridden input { background: var(--surface-2); cursor: not-allowed; }
 .composer {
   display: grid; grid-template-columns: 320px minmax(0, 1fr) 340px; gap: 12px;
   align-items: stretch;
-  height: calc(100vh - 174px - var(--header-h, 58px)); min-height: 460px;
+  height: calc(100vh - 174px - var(--header-h, 58px) - var(--org-banner, 0px)); min-height: 460px;
 }
 @media (max-height: 780px) { .composer { height: auto; } }
 
@@ -4207,6 +4219,11 @@ label.overridden input { background: var(--surface-2); cursor: not-allowed; }
   .composer .composerbody { flex: none; max-height: 70vh; }
   #pubSummary .composerbody.pubcanvas { height: 320px; max-height: none; }
 }
+/* ADR-373: stops and starts what moves on a map. */
+.cimplay { bottom: .5em; inset-inline-start: .5em; }
+.cimplay.ol-control button { width: 32px; height: 32px; display: grid; place-items: center; }
+.cimplay.ol-control button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse), (max-width: 599px) { .cimplay.ol-control button { width: 44px; height: 44px; } }
 #pubMap .ol-zoom button { width: 28px; height: 28px; font-size: 18px; line-height: 1; }
 .pubmenu { min-width: 28px; min-height: 28px; }
 .pubopenwhy { align-self: center; color: var(--muted); font-size: var(--t-small); }
@@ -4758,6 +4775,35 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
 #createView input[type=text], #createView select, #analyzeDialog input[type=text], #analyzeDialog select { width: 100%; font: inherit; }
 #createView fieldset + fieldset, #analyzeDialog fieldset + fieldset { margin-top: 14px; }
 #createView .fieldchips .linkbtn { margin-inline-end: 6px; }
+#createView code { direction: ltr; unicode-bidi: isolate; }
+/* One width whatever the dialog says, and what it says on a line of its own (ux review 2026-12-27). */
+#createView { width: min(674px, calc(100vw - 32px)); }
+#createView .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#createView .dialogfoot .fill { flex: 1 1 100%; }
+#createView .dialogfoot .fill:not(:empty) { margin-bottom: var(--gap-2); }
+#createView [aria-disabled="true"] { opacity: .6; cursor: progress; }
+
+/* ADR-368: the join dialog's rows of two selects, which stack where there is no room for two. */
+#svcViewOf .joinway { font-weight: 400; }
+#svcViewOf .joinon code { white-space: nowrap; }
+#createView .joinpair { display: flex; align-items: flex-end; gap: 8px; margin-bottom: var(--gap-2); }
+#createView .joinpair > .stacked { flex: 1 1 0; min-width: 0; margin: 0; }
+#createView .joineq { padding-bottom: 8px; }
+#createView #joinHow { margin-top: var(--gap-2); }
+#createView #joinRest .linkbtn:not(.fieldchips .linkbtn) { display: block; margin: 0; padding: 0; text-align: start; }
+#createView #joinRest summary { min-height: 24px; }
+#createView #joinRest details { margin: var(--gap-3) 0; }
+#createView #joinRest .check { margin-bottom: 4px; }
+#createView .joinfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap-2); margin-top: var(--gap-2); align-items: start; }
+#createView .joinfields fieldset + fieldset { margin-top: 0; }
+#createView .joinfields .check { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  #createView .joinpair { flex-direction: column; align-items: stretch; }
+  #createView .joineq { display: none; }
+  #createView .joinpair > button { align-self: flex-start; }
+  #createView .joinpair + .joinpair { margin-top: var(--gap-4); padding-top: var(--gap-4); border-top: 1px solid var(--rule); }
+  #svcViewOf .joinon code { white-space: normal; }
+}
 /* ADR-222: the analysis dialog takes Create view's form rules, and keeps one width whichever tool is chosen (design review). */
 #analyzeDialog { width: min(640px, calc(100vw - 32px)); }
 #analyzeDialog .fielderror { color: var(--alert); font-size: 13px; }
@@ -4843,17 +4889,17 @@ h4.spaced { margin-top: 24px; }
 #analyzeDialog .azrow > .stacked { margin: 0; }
 #analyzeButtons { display: flex; gap: var(--gap-3); }
 /* ADR-223: a toolbox's page — a card per tool, its questions and what a run made. */
-#view-toolbox .profilecard {
+:is(#view-toolbox, #view-rasterfunctions) .profilecard {
   max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--rule);
   border-radius: var(--round-lg, 10px); padding: var(--gap-5);
 }
-#view-toolbox .profilehead { border-bottom: 1px solid var(--rule); padding-bottom: var(--gap-4); margin-bottom: var(--gap-4); }
-#view-toolbox .profilehead h1 { margin: 0; }
-#view-toolbox .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
-#view-toolbox .stacked > label { font-weight: 600; }
-#view-toolbox .tburl { overflow-wrap: anywhere; }
-#view-toolbox .tbmanage { align-items: flex-end; }
-#view-toolbox .tbmanage .stacked { margin-bottom: 0; }
+:is(#view-toolbox, #view-rasterfunctions) .profilehead { border-bottom: 1px solid var(--rule); padding-bottom: var(--gap-4); margin-bottom: var(--gap-4); }
+:is(#view-toolbox, #view-rasterfunctions) .profilehead h1 { margin: 0; }
+:is(#view-toolbox, #view-rasterfunctions) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
+:is(#view-toolbox, #view-rasterfunctions) .stacked > label { font-weight: 600; }
+:is(#view-toolbox, #view-rasterfunctions) .tburl { overflow-wrap: anywhere; }
+:is(#view-toolbox, #view-rasterfunctions) .tbmanage { align-items: flex-end; }
+:is(#view-toolbox, #view-rasterfunctions) .tbmanage .stacked { margin-bottom: 0; }
 .toolboxcard .tbtool { border-top: 1px solid var(--rule); padding-top: var(--gap-4); margin-top: var(--gap-4); }
 .toolboxcard .tbtool h3 { margin: 0 0 var(--gap-2); }
 .toolboxcard .tbmanage { align-items: flex-end; gap: var(--gap-3); flex-wrap: wrap; }
@@ -5029,7 +5075,7 @@ h4.spaced { margin-top: 24px; }
           -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
           mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
   .view.withside.on { display: block; }
-  .view.withside > nav.subpages { position: static; flex-direction: row; overflow-x: auto;
+  .view.withside > nav.subpages { position: static; flex-direction: row; flex-wrap: wrap;
                                   margin-bottom: var(--gap-4); border-bottom: 1px solid var(--rule); }
   .view.withside > nav.subpages a { white-space: nowrap; border-inline-start: 0; border-bottom: 2px solid transparent;
                                     border-radius: 0; }
@@ -5180,7 +5226,7 @@ h4.spaced { margin-top: 24px; }
 
 /* The folder column scrolls inside itself when it is longer than the window, so New folder stays reachable. */
 #contentSide > #contentFolders {
-  max-height: calc(100vh - 112px); overflow-y: auto;
+  max-height: calc(100vh - 112px - var(--org-banner, 0px)); overflow-y: auto;
 }
 /* <b>A list, one folder a line, beside the results</b> (round 2): the shared `.folderbar` is a wrapping row, so with
    one folder All sat on the label's line, the folders shared a row and New folder floated under them. Chips are for
@@ -5387,7 +5433,7 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
 #view-content.on > * { grid-column: 2; min-width: 0; }
 #view-content.on > #contentSide {
   grid-column: 1; grid-row: 1 / span 20;
-  position: sticky; top: 96px; max-height: calc(100vh - 112px); overflow-y: auto;
+  position: sticky; top: 96px; max-height: calc(100vh - 112px - var(--org-banner, 0px)); overflow-y: auto;
   display: flex; flex-direction: column; gap: var(--gap-4);
   padding: var(--gap-3) 0; border: 1px solid var(--rule); border-radius: var(--round-lg);
   background: var(--surface);
@@ -6325,6 +6371,33 @@ ul.sfasked li { padding: 3px 0; break-inside: avoid; overflow-wrap: anywhere; }
                     min-height: 24px; display: inline-flex; align-items: center; }
 .factornotice > button { min-height: 32px; color: var(--ink); }
 #app.symfull > .factornotice { display: none; }
+#announcementText .anKind { color: var(--warn); }
+#announcementText a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+/* Organization › Settings › General › Banner and access notices, and System › General › Announcements (ADR-382). */
+.ntpart { border: 0; border-top: 1px solid var(--rule); margin: var(--gap-4) 0 0; padding: var(--gap-3) 0 0; min-width: 0; }
+.ntpart > legend { float: inline-start; width: 100%; padding: 0; margin-bottom: var(--gap-2); font-weight: 600; }
+.ntpart > legend + * { clear: both; }
+.ntpart .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; }
+.ntpart .q { display: block; margin: var(--gap-3) 0 var(--gap-1); }
+.ntpart input[type="text"], .ntpart textarea { width: 100%; box-sizing: border-box; }
+.ntpart textarea { resize: vertical; font: inherit; }
+.ntcolours { display: flex; flex-wrap: wrap; gap: 0 var(--gap-5); margin-top: var(--gap-2); }
+.ntpreview { margin: var(--gap-2) 0 0; padding: 8px 16px; text-align: center; font-weight: 500; border: 1px solid var(--rule-strong); overflow-wrap: anywhere; }
+#announcementText .anTitle, #announcementText .anWhat { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#orgNoticesCard > .row { margin-top: var(--gap-4); align-items: center; }
+#orgNoticesCard #ntSave[aria-busy] { opacity: .6; cursor: progress; }
+#announcementsCard { scroll-margin-top: calc(var(--header-h, 56px) + 16px); }
+#announcementsCard > h4:focus { outline: 0; }
+#announcementsList button { scroll-margin-block-end: 80px; }
+#announcementsCard .check { display: flex; align-items: center; gap: var(--gap-2); min-height: 32px; margin-top: var(--gap-2); }
+#announcementsList { list-style: none; margin: var(--gap-3) 0 0; padding: 0; }
+#announcementsList > li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+#announcementsList h5 { margin: 0; font-size: var(--t-body); font-weight: 600; }
+#announcementsList p { margin: 4px 0; }
+#announcementsList .anOld h5, #announcementsList .anOld p { color: var(--muted); }
+#announcementsList .anKind { font-weight: 600; }
+#announcementsList .an-critical { color: var(--alert); }
+#announcementsList .an-important { color: var(--warn); }
 /* The two steps of a setup are numbered alike: the first is a list item, the second is the code field's label. */
 .sfnum {
   display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-end: var(--gap-2); flex: none;
@@ -6737,7 +6810,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   html.phoneoverlay, html.phoneoverlay body { overflow: hidden; }
 
   /* ── The bar: menu, name, search, account ── */
-  :root header, :root header:has(#utilbar) {
+  :root header:not(.dialoghead), :root header:has(#utilbar) {
     display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: 56px; min-height: 0; padding: 0 6px;
     row-gap: 0; box-sizing: border-box;
     /* A bar of 56 pixels is cheap enough to stay; the three rows that scrolled away at 760 are gone. */
@@ -6918,7 +6991,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #groupTabs[data-navmenu].menuopen, #serviceTabs[data-navmenu].menuopen, #mapTabs[data-navmenu].menuopen,
   #docTabs[data-navmenu].menuopen, nav.orgstrip[data-navmenu].menuopen, nav.subpages[data-navmenu].menuopen {
     display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    max-height: calc(100vh - 80px - var(--org-banner, 0px)); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
     grid-row: auto; grid-column: auto;
   }
@@ -7269,7 +7342,11 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
     flex-wrap: nowrap; min-height: 36px; margin: calc(-1 * var(--gap-6)) calc(-1 * clamp(var(--gap-5), 3vw, 44px)) var(--gap-5);
     padding: 0 20px; gap: var(--gap-3); border-width: 0 0 1px; border-radius: 0; font-size: 13px;
   }
-  #factorNotice > p { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* As wide as the page's own margin, which is 10 pixels from 760 down. */
+  @media (max-width: 760px) { main#app > .factornotice#factorNotice { margin-inline: -10px; } }
+  /* It wraps: kept on one line, German made the whole page 1181 px wide at 1024 (ux review 2026-12-27). */
+  #factorNotice > p { flex: 0 1 auto; min-width: 0; padding-block: 6px; }
+  #factorNotice > a, #factorNotice > button { flex: none; min-width: 24px; }
   #factorNotice > #factorNoticeShort { display: none; }
   #factorNotice > #factorNoticeHide { margin-inline-start: auto; }
 
@@ -7378,7 +7455,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 html:root #signin {
   display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 1fr); align-items: center; justify-items: center;
-  width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 0; background: var(--paper);
+  width: 100%; max-width: none; min-height: calc(100vh - var(--org-banner, 0px)); margin: 0; padding: 0; background: var(--paper);
 }
 html:root #signin .signin-brand {
   grid-column: 1; grid-row: 1; justify-self: stretch; align-self: stretch; position: relative; overflow: hidden;
@@ -7410,7 +7487,7 @@ html:root #signin .signin-stranger { padding: var(--gap-3) 36px; }
 html:root #mustchange { max-width: 420px; }
 html:root #mustchange .panel { border-radius: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
 @media (max-width: 720px) {
-  html:root #signin { display: flex; flex-direction: column; align-items: stretch; background: #0f1d33; min-height: 100vh; min-height: 100dvh; }
+  html:root #signin { display: flex; flex-direction: column; align-items: stretch; background: #0f1d33; min-height: calc(100vh - var(--org-banner, 0px)); min-height: calc(100dvh - var(--org-banner, 0px)); }
   html:root #signin .signin-brand {
     flex: none; height: 260px; padding: 0; align-items: center; justify-content: center; gap: 14px; text-align: center;
   }
@@ -7602,7 +7679,7 @@ html[data-session="none"]:root #main > header { display: none; }
   :root #view-settings .settingcard { max-width: none; }
   :root #view-settings .settingcard .hint { max-width: none; font-size: 12.5px; }
   :root #view-settings .settingcard > .row:has(#setSave) { justify-content: flex-start; }
-  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #groundSave,
+  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #contentOriginsSave, :root #view-settings #groundSave,
   :root #view-settings #groundDiscard, :root #view-settings #groundSaveBar { display: none; }
   :root #view-settings > #generalSaveBar {
     position: sticky; bottom: 0; z-index: 3; margin: var(--gap-5) calc(-1 * var(--gap-5)) 0; padding: var(--gap-3) var(--gap-5);
@@ -7752,7 +7829,7 @@ html[data-session="none"]:root #main > header { display: none; }
 
   /* System › General: one bar at the foot; it stays in view. */
   :root #view-settings > #generalSaveBar { position: sticky; bottom: 0; z-index: 3; margin: var(--gap-4) calc(-1 * var(--gap-3)) 0; }
-  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #groundSave,
+  :root #view-settings #setSave, :root #view-settings #styleOriginsSave, :root #view-settings #contentOriginsSave, :root #view-settings #groundSave,
   :root #view-settings #groundDiscard, :root #view-settings #groundSaveBar { display: none; }
   :root #generalSaveBar button { min-height: 44px; }
 
@@ -8468,8 +8545,8 @@ th.tick .tickword { display: none; }
 .fdrail [role=tab][aria-selected=true] { color: var(--accent-ink, var(--accent)); background: var(--surface); font-weight: 600;
   box-shadow: inset 3px 0 0 var(--accent); }
 [dir="rtl"] .fdrail [role=tab][aria-selected=true] { box-shadow: inset -3px 0 0 var(--accent); }
-.fdpanel { padding: 12px 14px; max-height: calc(100vh - 82px); overflow: auto; min-width: 0; }
-.fdtoolpanel { max-height: calc(100vh - 118px); }
+.fdpanel { padding: 12px 14px; max-height: calc(100vh - 82px - var(--org-banner, 0px)); overflow: auto; min-width: 0; }
+.fdtoolpanel { max-height: calc(100vh - 118px - var(--org-banner, 0px)); }
 .fdtoolwrap { min-width: 0; }
 .fdtoolhead { display: flex; justify-content: flex-end; padding: 4px 4px 0; }
 .fdtoolhead + .fdpanel { padding-top: 0; }
@@ -8744,7 +8821,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #formLatest tbody tr.on { box-shadow: inset 3px 0 0 var(--accent); }
 :dir(rtl) #formLatest tbody tr.on { box-shadow: inset -3px 0 0 var(--accent); }
 .formpager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 0; }
-.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px); overflow: auto; padding: 4px 16px 16px;
+.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px - var(--org-banner, 0px)); overflow: auto; padding: 4px 16px 16px;
   border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
 .formrecordbar { display: flex; align-items: center; gap: 2px; margin: 0 -10px 4px; }
 .formrecordbar .hint { margin: 0 6px; }
@@ -8890,6 +8967,153 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
   .ctkbox .setting { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
 }
 
+/* ADR-369: the Versions switch and dialog (versions-studio.js). One width whatever step it is on. */
+/* The network of a service — ADR-370, utility-studio.js — its parcels — ADR-371, parcels-studio.js — and its routes — ADR-378, lrs-studio.js. */
+#untHead, #pclHead, #lnrHead { margin-top: 32px; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) { width: min(820px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+/* The set-up of a large network has hundreds of asset types and thousands of rules: it takes the width there is. */
+#untDialog.wide { width: min(1080px, calc(100vw - 32px)); }
+#untTitle, #pclTitle, #lnrTitle { overflow-wrap: anywhere; }
+.untcount { color: var(--muted); font-weight: 400; margin-inline-start: 12px; }
+.untjump { display: flex; flex-wrap: wrap; gap: 0 var(--gap-4); margin-bottom: var(--gap-3); }
+@media (min-width: 720px) {
+  .untjump { position: sticky; top: calc(-1 * var(--gap-5)); z-index: 2; background: var(--surface); margin-top: calc(-1 * var(--gap-2)); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
+  #untDialog.wide .dialogbody { scroll-padding-top: 56px; }
+  .untlayers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--gap-5); align-items: start; }
+  .untlayers > :has(> details[open]) { grid-column: 1 / -1; }
+}
+.untjump button { min-height: 28px; }
+.untjump .untcount { margin-inline-start: 4px; }
+.untsteps { margin: 0 0 var(--gap-3); padding-inline-start: 20px; overflow-wrap: anywhere; }
+.untsteps li { margin-bottom: 4px; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
+.untlabel { display: none; }
+#untBody, #pclBody, #lnrBody { position: relative; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .dialogfoot .fill:empty { display: none; }
+#untActions, #pclActions, #lnrActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) [aria-disabled="true"] { opacity: .6; cursor: progress; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) h4 { margin: var(--gap-5) 0 var(--gap-2); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) h5 { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body, 1rem); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) p { margin: 0 0 var(--gap-2); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .stacked > label { overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) :is(input[type=text], input[type=number], input[type=search], input[type=file], select) { width: 100%; min-width: 0; font: inherit; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) label.check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) label.check > input { flex: none; margin-top: 3px; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) a.btn { margin: 0; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) fieldset { border: 1px solid var(--rule); border-radius: var(--round-lg); margin: 0 0 var(--gap-3); padding: var(--gap-2) var(--gap-3); min-width: 0; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) summary { cursor: pointer; min-height: 24px; padding: 4px 0; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) details { border: 1px solid var(--rule); border-radius: var(--round-lg); padding: 2px var(--gap-3); margin-bottom: var(--gap-2); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) details > div { padding: var(--gap-2) 0; }
+.untfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0 0 var(--gap-3); }
+.untfacts dt { color: var(--muted); font-size: var(--t-small); }
+.untfacts dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.untlist, .untrows, .untkinds { list-style: none; margin: 0 0 var(--gap-2); padding: 0; }
+.untlist li { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.untlist li > :first-child { min-width: 0; }
+.untlist li > a, .untlist li > button { flex: none; max-width: 45%; }
+.untlist li > a { padding: 2px 0; min-height: 24px; }
+.unthid { color: var(--muted); font-size: var(--t-small); }
+.untkinds b { overflow-wrap: anywhere; }
+.untkinds [role=group] > div:first-child { margin-bottom: 4px; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .untkinds details { border-width: 0 0 1px; border-radius: 0; padding: 2px 0; margin: 0; }
+.untpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); align-items: start; }
+.untrows li { display: flex; flex-wrap: wrap; align-items: end; gap: 0 var(--gap-3); padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
+.untrows li > .stacked { flex: 1 1 150px; }
+.untrows li > button, .untrows li > .check { margin-bottom: var(--gap-3); }
+.untrows li > fieldset { flex: 1 1 100%; }
+.untform { margin-top: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
+.untmay { max-height: 260px; overflow-y: auto; }
+.untwarn { border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); padding: var(--gap-3); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) table { width: 100%; border-collapse: collapse; margin: 0 0 var(--gap-3); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) caption { text-align: start; padding: var(--gap-2) 0; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) caption button { margin-inline-start: var(--gap-2); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) th, :is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) thead th { color: var(--muted); font-size: var(--t-small); }
+:is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) tbody th { font-weight: 600; }
+@media (max-width: 560px) {
+  .untlabel { display: inline; color: var(--muted); }
+  :is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) .dialoghead { padding-inline: var(--gap-5); }
+  .untlist li { flex-direction: column; gap: 4px; }
+  .untlist li > a, .untlist li > button { max-width: none; }
+  :is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) tbody tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+  :is(#untDialog, #pclDialog, #lnrDialog, #clbDialog) tbody :is(th, td) { border: 0; padding-block: 2px; padding-inline: 0 8px; background: none; }
+}
+.pclacts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; max-width: 45%; }
+.pclacts a { min-height: 24px; }
+#pclBar { width: 100%; }
+#pclLoading > .untwarn, #pclFailed, #pclMercator, #lnrMercator { margin-bottom: var(--gap-4); }
+#pclBox, #lnrBox { margin-bottom: 32px; }
+.untpair.lnrrules { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.lnrwith { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--gap-3); }
+.lnrwith > .stacked { flex: 0 1 240px; }
+#lnrBody tbody td { font-variant-numeric: tabular-nums; }
+#pclBody caption + thead th:not(:first-child), #pclBody tbody td { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { :is(#pclDialog, #lnrDialog, #clbDialog) tbody th { grid-column: 1 / -1; } .pclacts { align-items: flex-start; max-width: none; } }
+
+#bvsHead { margin-top: 32px; }
+.ctkbox #bvsSettingSays:empty { display: none; }
+.ctkbox .bvsbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#bvsDialog { width: min(760px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+#bvsTitle { overflow-wrap: anywhere; }
+#bvsDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#bvsDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; }
+#bvsDialog .dialogfoot .fill:empty { display: none; }
+#bvsActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-2); }
+#bvsDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+#bvsDialog h4 { margin: var(--gap-5) 0 var(--gap-2); }
+#bvsDialog h5 { margin: 0; font-size: var(--t-body, 1rem); overflow-wrap: anywhere; }
+#bvsDialog p { margin: 0 0 var(--gap-2); }
+#bvsDialog .stacked { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--gap-3); }
+#bvsDialog input[type=text], #bvsDialog select { width: 100%; font: inherit; }
+#bvsDialog .row { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin: var(--gap-2) 0; }
+#bvsDialog [hidden] { display: none; }
+.bvslist, .bvsconflicts { list-style: none; margin: 0; padding: 0; }
+.bvslist li { padding: var(--gap-3) 0; border-top: 1px solid var(--rule); }
+.bvslist li:first-child { border-top: 0; }
+.bvspro { margin: var(--gap-4) 0 var(--gap-1); font-size: var(--t-body); }
+.bvsaddress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin: 0; overflow-wrap: anywhere; }
+.bvsaddress bdi { min-width: 0; font-family: var(--mono, monospace); font-size: var(--t-small); }
+#bvsDialog .bvsname { margin: 0; font-size: inherit; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
+.bvsmeta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
+.bvsheld { padding: var(--gap-3); margin-bottom: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-2); }
+.bvsfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0; }
+.bvsfacts dt { color: var(--muted); font-size: var(--t-small); }
+.bvsfacts dd { margin: 0; overflow-wrap: anywhere; }
+#bvsDialog table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: var(--gap-2) 0; }
+#bvsDialog th, #bvsDialog td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top;
+  font: inherit; font-size: var(--t-small); letter-spacing: 0; text-transform: none; white-space: normal; overflow-wrap: anywhere; }
+#bvsDialog thead th { color: var(--muted); }
+#bvsDialog tbody th { font-weight: 600; }
+.bvsconflict { padding: var(--gap-3); margin-top: var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round-lg); }
+#bvsDialog .bvsdone { color: var(--ok, inherit); font-weight: 600; font-size: var(--t-small); }
+#bvsDialog .bvsdisplay { font-weight: 400; color: var(--muted); }
+#bvsDialog .bvslong:not(.whole) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.bvswas summary { cursor: pointer; font-size: var(--t-small); min-height: 24px; }
+.bvssettings { margin-top: var(--gap-5); border-top: 1px solid var(--rule); padding-top: var(--gap-3); }
+.bvssettings summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.bvssettings > div { padding-top: var(--gap-3); }
+.bvsshape { display: flex; align-items: center; gap: var(--gap-4); margin: var(--gap-2) 0; }
+.bvsshape svg { width: 96px; height: 96px; flex: none; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface-2); }
+.bvsshape path { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.bvsshape path.there { stroke: var(--muted); stroke-dasharray: 5 4; }
+.bvsshape path.here { stroke: var(--accent); }
+.bvsshape circle.there { fill: none; stroke: var(--muted); stroke-width: 2; }
+.bvsshape circle.here { fill: var(--accent); }
+.bvsshape p.hint { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.bvsshape .key { width: 22px; border-top: 3px solid var(--accent); flex: none; }
+.bvsshape .key.there { border-top: 3px dashed var(--muted); }
+.bvsshape.point .key { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent); }
+.bvsshape.point .key.there { border: 2px solid var(--muted); background: none; }
+@media (max-width: 640px) {
+  #bvsDialog th, #bvsDialog td { padding: 6px 4px; }
+  #bvsDialog .row > button { flex: 1 1 100%; }
+}
+
 /* D-532: an item's Share dialog had no width, so it shrank to its longest line and wrapped the sharing warning into a
    tall column on a desktop (design review 2026-12-09). The width every other single-purpose dialog has; the map's
    copy of the same dialog with it. */
@@ -8998,7 +9222,7 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstopen:hover { background: var(--surface-2); }
 .asstopen[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-ink); }
 .asstpanel {
-  position: fixed; top: var(--header-h, 56px); inset-inline-end: 0; bottom: 0; z-index: 880; box-sizing: border-box;
+  position: fixed; top: calc(var(--header-h, 56px) + var(--org-banner-seen, 0px)); inset-inline-end: 0; bottom: 0; z-index: 880; box-sizing: border-box;
   width: min(420px, 100vw); display: flex; flex-direction: column; gap: var(--gap-2); padding: var(--gap-4);
   background: var(--surface); border-inline-start: 1px solid var(--rule); box-shadow: -18px 0 44px -30px rgba(16, 24, 38, .45);
 }
@@ -9110,7 +9334,12 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .copyrow > input { flex: 1 1 auto; min-width: 0; }
 #asstSetCard label.check { min-block-size: 24px; display: flex; align-items: center; gap: var(--gap-2); margin-top: var(--gap-3); }
 #asstSetCard .asstset-out { padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
-#asstSetCard #asstSetSave { margin-top: var(--gap-3); }
+#asstSetCard :is(#asstSetSave, #asstSetDiscard) { margin-top: var(--gap-3); }
+#asstSetCard .asstset-modelsays, #asstSetCard .asstset-kept { margin: 0; }
+#asstSetCard .asstset-kept { color: var(--ink); }
+#asstSetCard .asstset-kept:not(:empty), #asstSetCard #asstSetDiscardTop { margin-top: var(--gap-2); }
+#asstSetCard [role="status"] { scroll-margin-block: 72px 8px; }
+#asstSetCard #asstSetDiscard { margin-inline-start: var(--gap-2); }
 #asstSetCard .asstset-error { margin: var(--gap-2) 0 0; }
 #asstSetCard .asstset-getkey { margin: var(--gap-2) 0 var(--gap-3); }
 /* A field focused after a refusal clears the pinned bar (ux review 2026-12-12, WCAG 2.4.11 at 390 px). */
@@ -9231,7 +9460,8 @@ button.primary.asstsend { padding: 0; }
 #view-user #profilePrefs .langpick { display: block; min-height: 0; }
 #view-user #profilePrefs select { display: block; inline-size: 100%; margin: var(--gap-1) 0 0; }
 #orgLocaleCard .row { margin-top: var(--gap-4); }
-#orgLocaleCard select { inline-size: 18rem; max-inline-size: 100%; }
+#orgLocaleCard { min-width: 0; }
+#orgLocaleCard select { inline-size: min(18rem, 100%); min-width: 0; max-inline-size: 100%; }
 /* "Organization default (Türkçe)" is a long choice: the select goes under its label rather than cut it. */
 
 /* Devanagari's marks sit above and below the line, and Latin leading crowds them (ADR-349 review finding 14). */
@@ -9353,7 +9583,7 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 .formanalyzenav #formAnalyzeNavShown:empty { display: none; }
 @media (min-width: 901px) {
   .formanalyze.withnav { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); }
-  .formanalyzenav { max-height: calc(100vh - 88px); overflow-y: auto; }
+  .formanalyzenav { max-height: calc(100vh - 88px - var(--org-banner, 0px)); overflow-y: auto; }
 }
 /* A card's head in the accent's tint, as Survey123's are in its theme's (ADR-362 §5.21). */
 .formanalyze .formcardhead { background: var(--accent-soft); border-block-end-color: var(--accent-line); }
@@ -9563,7 +9793,7 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
   #fdBandTabs[data-navmenu]:not(.menuopen) { display: none; }
   #fdBandTabs[data-navmenu].menuopen {
     display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    max-height: calc(100vh - 80px - var(--org-banner, 0px)); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
   }
   /* 9: the band keeps its corners on a phone, as the cards under it do, rather than square corners inside a margin. */
@@ -9592,3 +9822,144 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 /* Its own direction against the page's: end is then the page's start, and no side is named. */
 :root[dir="rtl"] [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(ltr),
 :root:not([dir="rtl"]) [translate="no"][dir="auto"]:is(.svcdesc, .lede, .hint, .wmf-desc):dir(rtl) { text-align: end; }
+
+/* Distributed collaborations — ADR-372, collab-studio.js. */
+#clbBody { position: relative; }
+#clbDialog:not(.clbwide) { width: min(640px, calc(100vw - 32px)); }
+#clbDialogTitle, #clbTitle, .clbspace h4 { overflow-wrap: anywhere; }
+#clbActions, .clbacts { display: flex; flex-wrap: wrap; gap: var(--gap-2); align-items: center; }
+#clbActions { justify-content: flex-end; }
+/* It keeps its height, so that a line arriving does not push the focused control out of view, and it stays under the header,
+   so that what an action far down the page came to is read where the reader is. */
+#clbPageSays { min-height: calc(1.5em + 14px); position: sticky; top: 58px; z-index: 5; margin-block: 0 var(--gap-2);
+  border: 1px solid transparent; border-radius: var(--round-lg); padding: 6px var(--gap-3); }
+#clbPageSays:not(:empty) { background: var(--surface); border-color: var(--rule); }
+#clbHome .pill { white-space: normal; }
+.clbwhen { white-space: nowrap; }
+.clbwhy { color: var(--muted); }
+html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
+@media (max-width: 760px) { html:has(#view-collaborations.on) { scroll-padding-top: 140px; } }
+#clbDialog tbody th { white-space: normal; }
+#clbDialog .clbruns thead th { white-space: nowrap; }
+#clbHome > .pagehead.sub { margin-top: 0; }
+.clbback { margin: 0 0 var(--gap-3); }
+.clbpart { margin-top: var(--gap-5); }
+.clbhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-2); margin-bottom: var(--gap-2); }
+.clbhead :is(h3, h4) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.clbspace { margin: 0 0 var(--gap-3); }
+.clbspace > p { margin: 0 0 var(--gap-2); overflow-wrap: anywhere; }
+.clbfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--gap-2) var(--gap-4); margin: 0 0 var(--gap-3); }
+.clbfacts dt { color: var(--muted); font-size: var(--t-small); }
+.clbfacts dd { margin: 0; overflow-wrap: anywhere; }
+.clbnext { margin-bottom: var(--gap-3); }
+.clbnext h3 { margin: 0 0 var(--gap-2); }
+.clbnext p { margin: 0 0 var(--gap-2); }
+.clbnext p:last-child { margin-bottom: 0; }
+.clbkeep { margin: 0; padding-inline-start: 20px; }
+.clbtable :is(td, code) { overflow-wrap: anywhere; }
+#view-collaborations .clbtable td.pcacts { min-width: 170px; }
+.clbfind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); margin-bottom: var(--gap-2); }
+.clbtwo { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--gap-3); }
+.clbsched { margin-inline-start: 24px; }
+.clbunder { display: block; margin: 0; }
+#clbDialog label.check > span { min-width: 0; }
+#clbDialog :is(input[type=email], input[type=url], input[type=datetime-local]) { width: 100%; min-width: 0; font: inherit; }
+#clbDialog .clbruns summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap-3); }
+.clbruns summary .rowmeta { margin: 0; }
+@media (max-width: 720px) {
+  #clbPageSays { top: 56px; }
+  #view-collaborations .clbtable td.pcacts { min-width: 0; position: static; box-shadow: none; }
+  #view-collaborations .pagehead.sub .clbacts { width: 100%; }
+}
+
+/* ADR-374: Settings › Feature layer › Oriented imagery, and New item › Oriented imagery layer (oriented-studio.js). */
+.oistgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px 16px; margin: 12px 0 8px; align-items: end; }
+.oistgrid .field { margin: 0; min-width: 0; } .oistgrid .field > input, .oistgrid .field > select { width: 100%; min-width: 0; height: 36px; box-sizing: border-box; }
+.oistgrid .field[hidden], #oistNew[hidden] { display: none; }
+#oistForm details { margin: 8px 0; } #oistSays:empty { display: none; } #oistSave { margin-top: 8px; }
+#oistFound ul, #oistResult ul { max-height: 140px; overflow: auto; margin: 4px 0; overflow-wrap: anywhere; } #oistBar { width: 100%; }
+
+/* ADR-383: a group's content in one file. */
+#gpkDialog { width: min(600px, calc(100vw - 32px)); }
+#gpkDialog [hidden] { display: none; }
+#gpkDialog p { margin: 0 0 var(--gap-3); overflow-wrap: anywhere; }
+#gpkDialog h4 { margin: var(--gap-5) 0 var(--gap-2); }
+#gpkDialog .stacked { display: flex; flex-direction: column; gap: 4px; margin: var(--gap-3) 0; min-width: 0; }
+#gpkDialog .stacked :is(input, select) { width: 100%; font: inherit; }
+#gpkDialog .stacked .hint { margin: 0; }
+#gpkDialog label.check { display: flex; gap: var(--gap-2); align-items: baseline; }
+#gpkDialog label.check > input { flex: none; }
+#gpkDialog .gpkrows { display: grid; gap: var(--gap-2); }
+#gpkDialog :is(#gpkDoing, #gpkEnd):focus { outline: none; }
+#gpkDialog .check > span { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+#gpkDialog .check .hint { margin: 0; }
+#gpkDialog fieldset { margin-top: var(--gap-3); min-width: 0; }
+@media (max-width: 760px) { #gpkDialog label.check { min-height: 44px; } #gpkDialog .gpkleft summary { min-height: 44px; } }
+#gpkDialog .gpkall { padding-bottom: var(--gap-2); border-bottom: 1px solid var(--rule); margin-bottom: var(--gap-2); }
+/* As tall as what they hold: a row squeezed by the list's height printed its title over the next one's. */
+#gpkDialog .gpkrows { grid-auto-rows: max-content; max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; }
+/* One scroller where the dialog itself scrolls: in two, the box the keyboard reached could be outside both. */
+@media (max-height: 420px) { #gpkDialog .gpkrows { max-height: none; overflow: visible; } }
+#gpkDialog .gpkhere { font-weight: 600; }
+#gpkDialog .gpkleft { margin: var(--gap-3) 0; }
+#gpkDialog .gpkleft summary { min-height: 24px; }
+#gpkDialog .gpklines { margin: var(--gap-2) 0 0; padding-inline-start: 20px; }
+#gpkDialog .gpklines li { margin-bottom: var(--gap-2); overflow-wrap: anywhere; }
+#gpkDialog .gpklines li > span { display: block; color: var(--muted); }
+#gpkDialog .gpkabout { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--gap-3); margin: 0 0 var(--gap-3); }
+#gpkDialog .gpkabout > div { display: contents; }
+#gpkDialog .gpkabout dt { color: var(--muted); }
+#gpkDialog .gpkabout dd { margin: 0; overflow-wrap: anywhere; }
+#gpkDialog #gpkMeter { width: 100%; height: .75rem; margin-bottom: var(--gap-3); }
+#gpkDialog .gpkend { font-weight: 600; font-size: inherit; }
+#gpkDialog .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
+#gpkDialog .dialogfoot .fill { flex: 1 1 100%; max-width: none; margin: 0; overflow-wrap: anywhere; }
+#gpkDialog .dialogfoot .fill:empty { display: none; }
+#gpkDialog [aria-disabled="true"] { opacity: .6; cursor: progress; }
+
+/* New item: one of several kinds of a thing, each with what it is for (New story, New instant app — ADR-384 §5.7). */
+.newkinds { border: 0; margin: 12px 0; padding: 0; min-inline-size: 0; }
+.newkinds legend { padding: 0; margin-block-end: 6px; font-weight: 600; }
+.newkinds.tall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; }
+.newkinds.tall legend { grid-column: 1 / -1; }
+.newgroup { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; grid-auto-rows: max-content; gap: 6px; }
+.newgroupname { grid-column: 1 / -1; margin: 8px 0 0; color: var(--muted); font-weight: 600; font-size: 13px; }
+.newsketch { flex: none; color: var(--accent-ink, var(--accent)); line-height: 0; }
+/* What a dialog answers stands over its buttons, where it is seen however far its body is scrolled. */
+.dialogfoot:has(> .footsays) { flex-wrap: wrap; }
+.footsays { flex: 1 1 100%; margin: 0; } .footsays:empty { display: none; }
+.newkind { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.newkinds:not(.tall) .newkind + .newkind { margin-block-start: 6px; }
+.newkind:has(input:checked) { border-color: var(--accent); background: var(--accent-soft, transparent); }
+.newkind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.newkind input { margin-block-start: 3px; flex: none; }
+.newkind b, .newkind .hint { display: block; }
+.newkind .hint { margin: 0; }
+
+/* The services that read a data source (ADR-394). */
+.sourceuses { list-style: none; margin: 0; padding: 0; }
+.sourceuses li { padding-block: var(--gap-2); border-block-end: 1px solid var(--rule); }
+.sourceuses li:last-child { border-block-end: 0; }
+.sourceuses a { display: inline-block; min-block-size: 24px; }
+[data-source-uses] .cardonly { pointer-events: none; }
+.sourceuses a, .sourceuses .rowmeta { overflow-wrap: anywhere; }
+
+/* The registered raster functions (ADR-395). */
+.rfcard h2 { font-size: 16px; margin: 0 0 var(--gap-2); }
+.rfcard .tablewrap { overflow-x: auto; max-inline-size: 100%; }
+.rfcard .rfparams { inline-size: 100%; }
+.rfcard, .rfcard .tbtool, .rfcard .stacked, .rfcard > div { min-inline-size: 0; }
+.rfcard .hint, .rfcard .bad-inline { overflow-wrap: anywhere; }
+.rfcard #rfFile, .rfcard #rfName { inline-size: 100%; max-inline-size: 420px; min-inline-size: 0; box-sizing: border-box; }
+.rfcard .rfparams th[scope="row"] { font-weight: 400; text-align: start; background: none; color: inherit; }
+.rfcard .rfparams tbody tr + tr > * { border-block-start: 1px solid var(--rule); }
+.rfcard .rfparams td { overflow-wrap: break-word; }
+.rfcard .tablewrap + .hint { margin-block-start: var(--gap-3); }
+.rfcard .rfparams td, .rfcard .rfparams th { vertical-align: top; white-space: normal; min-inline-size: 0; padding-inline: var(--gap-2); }
+.rfcard .rfparams { min-inline-size: 0; }
+.rfcard .rfparams th[scope="row"] { overflow-wrap: anywhere; }
+#view-rasterfunctions { grid-template-columns: minmax(0, 1fr); }
+.rfcard .row { flex-wrap: wrap; margin-block-start: var(--gap-3); }
+.rfcard :is(#rfSays, .rfsays):empty { margin: 0; }
+.rfcard .rfparams tbody :is(th, td) { border-block-end: 0; }
+.rfcard [aria-disabled="true"] { opacity: .6; cursor: progress; }

@@ -31,6 +31,39 @@ public sealed class ArcGisAddressesTests
         Assert.Equal(Outcome.ServerPage, Map("/arcgis/", publishing).Outcome);
     }
 
+    [Theory]
+    [InlineData("/rest/services/hosted-versioned/roads/FeatureServer/0", "/rest/services/hosted/roads/FeatureServer/0")]
+    [InlineData("https://x.example/arcgis/rest/services/Hosted-Versioned/roads/VersionManagementServer",
+        "https://x.example/arcgis/rest/services/hosted/roads/VersionManagementServer")]
+    [InlineData("/rest/services/hosted/roads/FeatureServer", "/rest/services/hosted/roads/FeatureServer")]
+    [InlineData("/rest/services/hosted-versionedx/roads", "/rest/services/hosted-versionedx/roads")]
+    public void The_folder_Pro_finds_versions_in_is_the_hosted_one(string asked, string served) =>
+        Assert.Equal(served, ArcGisAddresses.Hosted(asked));
+
+    [Theory]
+    [InlineData("/rest", "/rest/services")]
+    [InlineData("/rest/", "/rest/services")]
+    [InlineData("/rest/info", "/rest/info")]
+    [InlineData("/rest/services/a/FeatureServer", "/rest/services/a/FeatureServer")]
+    [InlineData("/restful", "/restful")]
+    [InlineData("/", "/")]
+    public void The_REST_root_is_the_services_directory(string asked, string served)
+    {
+        Assert.Equal(served, ArcGisAddresses.Root(asked));
+    }
+
+    [Theory]
+    [InlineData("/rest/services/hosted/pf/MapServer/exts/ValidationServer/evaluate", "/rest/services/hosted/pf/ValidationServer/evaluate")]
+    [InlineData("/rest/services/pf/MapServer/exts/parcelfabricserver", "/rest/services/pf/parcelfabricserver")]
+    [InlineData("/rest/services/hosted/pf/MapServer/exts/LRServer/layers", "/rest/services/hosted/pf/MapServer/exts/LRServer/layers")]
+    [InlineData("/rest/services/hosted/pf/MapServer/exts", "/rest/services/hosted/pf/MapServer/exts")]
+    [InlineData("/rest/services/hosted/pf/MapServer/exts/AdminServer", "/rest/services/hosted/pf/MapServer/exts/AdminServer")]
+    [InlineData("/admin/MapServer/exts/ValidationServer", "/admin/MapServer/exts/ValidationServer")]
+    public void An_extension_is_answered_under_its_map_service_too(string asked, string served)
+    {
+        Assert.Equal(served, ArcGisAddresses.Extension(asked));
+    }
+
     [Fact]
     public void Pros_admin_address_exists_only_while_Pro_may_publish()
     {

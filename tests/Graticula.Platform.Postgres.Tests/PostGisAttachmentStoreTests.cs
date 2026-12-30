@@ -344,6 +344,25 @@ public sealed class PostGisAttachmentStoreTests : PostgresFixture
         }
     }
 
+    /// <summary>Two browsers, or one that sends two files, are each other's first upload; the second was refused as a duplicate.</summary>
+    [Fact]
+    public async Task First_uploads_at_once_are_all_kept()
+    {
+        (PostGisAttachmentStore store, string table) = await StoreAsync();
+
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+                store.AddAsync(1, $"{i}", "text/plain", null, Bytes(10), CancellationToken.None)));
+
+            Assert.Equal(8, (await store.ListAsync(1, CancellationToken.None)).Count);
+        }
+        finally
+        {
+            await DropAsync(table);
+        }
+    }
+
     // ---------- the quota ----------
 
     [Fact]

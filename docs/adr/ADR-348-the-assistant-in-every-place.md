@@ -325,10 +325,36 @@ None recorded.
    `**bold**` and backticks were shown as characters. Today's date is now in the instructions of every place
    (`AssistantEndpoints.Today`), and the panel draws bold, code and named links as elements, never as HTML
    (`asstMarkParts`). **Still open:** a turn that changes something and is undone, the map, and each helper.
+   **DISCHARGED 2026-12-26** on dev.graticula.com, same key and model. Chat: a rename approved and undone, the old
+   title read back from the server. Map: a buffer saved as the layer *zz_buffer_1226*, added to the map, and *Undo*
+   moving it to the recycle bin. Helpers: the filter helper wrote a `CHAR_LENGTH` where-clause that returns 265
+   features; the pop-up Arcade helper wrote an expression; the form helper added two questions; the details helper
+   suggested a title, a description and tags, cancelled without saving. The turns found six faults, fixed the same
+   night: (a) a model's `featureCollection` wrapper around a feature set was refused twice before it was rewritten, so
+   the person saw three approval cards — it is now read as its one layer, and a refusal spells the shape it wants
+   (`AnalysisCollections.Unwrapped`); (b) an analysis card said its result would be saved when no `outputName` was
+   sent; (c) a result that comes back in the answer was not drawn on Map Viewer's map — it is now drawn as a highlight
+   and the panel says it was not saved (`wmaReturnedJobs`, `wmaShowReturned`); (d) a rename's card had no summary —
+   `update_item`, `update_form` and `update_web_map` now say what they change; (e) a value the database cannot convert
+   (`CAST('' AS INTEGER)`, SQLSTATE class 22) answered 503 *database unreachable* — it is now 400 and quotes the
+   database's message; (f) the Publish-again scroll and the owner address recorded under ADR-347 conditions 4 and 1.
 2. **A compatible server is reached.** An Ollama, or another OpenAI-compatible server, answers a turn with a tool call
-   through a `compatible` connection. Not done.
+   through a `compatible` connection. **DISCHARGED 2026-12-26**, with the owner's leave to start Ollama on this PC (the
+   start had been refused by a classifier on 2026-12-12). Ollama 0.40.22, `qwen2.5:3b` on a 4 GB laptop GPU, a 16K context
+   (the 4K default would have cut off the tool list without saying so), reached through a `compatible` connection to
+   `http://127.0.0.1:11434/v1` on the local fixture. The connection's model list read back `qwen2.5:3b`. In Studio's chat
+   the model called `describe_service`, read the tool's error and answered in words; in Map Viewer it called
+   `query_features` three times, each time with the error fed back to it; all four helpers answered in the shape their
+   screen reads (filter and Arcade as text, form and details as JSON). The model is too small to get the names right —
+   it asked for `hosted/wells` and `hosted/wells_attach_2/FeatureServer`, and wrote `depth_m<BETWEEN 40,…` — which is the
+   model's limit and not the connection's: what this condition asks is that the round trip works, and it did.
+   **One fault, fixed the same day:** asked to make a form, the model came back with no words and no call (with a small
+   test tool it called `create_form` three times out of three, so the whole tool list is too much for it). The turn was
+   recorded as *answered* and the panel drew nothing, as if the message had not been sent. A turn like that is now
+   `empty`, and the status line says the model sent back an empty answer and to ask again or choose another model. The
+   helpers already said *the model wrote nothing*; only the chat turn carried the fault, and Map Viewer shares its code.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
-   or answered. **PARTLY DISCHARGED 2026-12-12.** Four reviews ran in Chrome against the local fixture and a scripted
+   or answered. **DISCHARGED 2026-12-27** (four reviews 2026-12-12, the screen reader 2026-12-26, the re-review 2026-12-27). Four reviews ran in Chrome against the local fixture and a scripted
    stand-in model: Studio's panel, the settings card, the field helpers and Map Viewer's panel. Each returned *rework*,
    with no blocker; 28 major findings in all. They were fixed and the fixes seen again in Chrome, among them: notes
    drawn as the panel's, not the person's words; a suggestion that fills the box instead of sending; the approval card
@@ -346,7 +372,7 @@ None recorded.
    under the pinned bar at 390 px; the steps said "below" but sat under the field; Keep looked idle while it
    tried; and the log showed a REST path. All were fixed and measured again. **Answered rather than fixed:** a
    phone shows *Save to keep it* far above Save, and the suggestions give way to the note once a file is attached.
-   **Still open:** a screen reader (each review checked the live regions' text, not speech), and a re-review of the
+   Still open then: a screen reader (each review checked the live regions' text, not speech), and a re-review of the
    fixed screens.
    A sixth review, 2026-12-13, covered the panel after the owner found it unpolished and chose a chat panel's shape:
    the name and the model in the header, the tools in the message box, one switch for asking before changes. Its
@@ -357,16 +383,55 @@ None recorded.
    (`D:/temp/ux-asst/chat/recheck1.py`). **Answered rather than fixed:** the declined line it quoted is what the model
    is told, not what the reader sees, who reads "You declined: …"; and Tab past *What is sent* on the map leaving the
    panel is the page's order, not the panel's.
+   The screen-reader run was declined by the owner on 2026-12-24, so it stays open here rather than being counted done.
+   On 2026-12-26 the owner allowed it, and the run was tried with NVDA started without its keystroke log: the screen
+   was locked (no foreground window, no input desktop), so NVDA could not hear the browser, and the screen was not
+   unlocked for it. **The screen-reader half was done the same afternoon**, once the owner signed in (NVDA 2026.3.2, its
+   keystroke log off, a speech tap writing only while the probe window was in front; scripted model on loopback; probe
+   `D:/temp/nvda-run/asst_probe.py`). Studio's panel: a read, a change asked, approved and undone. The settings card: its
+   connections, the places, the connection form sent with no name, then cancelled. The item details helper: suggested
+   twice, then undone. What NVDA said matched each live region's text: *busy*, the approval card, *A change is waiting for
+   your answer*, *Undone: … Moved to the recycle bin*, the name field's error read with it as an invalid entry, *Not
+   kept.*, and the helper's *Suggested the title, summary, description and tags …* and *Put back as it was.* **Two faults,
+   fixed and heard again:** (a) the log was drawn afresh on every change and is a `log` region, so NVDA read the whole
+   conversation again after every turn, the approval and the Undo. The log is now `aria-live="off"`, and only what is new,
+   the step and the assistant's words, is said once from a hidden live region (`asstNewlySaid`); the person's own message
+   is not said back, and a conversation restored with the page is not read out. The same markup is in Map Viewer, and
+   was checked there too. (b) The box's thirty-word note on what is sent was read every time the focus came back to it.
+   It now describes the box until the box is first left, and stays under *What is sent, and where?* **Answered rather
+   than fixed:** Approve and Decline are read as toggle buttons, because a card of several changes is decided one by one
+   before it is sent; Tab past the card leaves the panel for the page, which is the panel's place in the page's order, as
+   the sixth review answered for Map Viewer. What remained was the re-review
+   of the settings card and the helpers after their 2026-12-12 fixes; the panel's was the sixth review.
+   **The re-review, 2026-12-27**, ran in Chrome against a local fixture and the scripted model, in English, Turkish, German
+   and Arabic at 1440 to 320 px. Its verdict was *rework*: one critical finding, seven major, ten minor. The critical one
+   was a sentence with a clause joined into it: in Arabic the card said that what members write is sent *to no
+   organizations*. The page's translation read a value without a digit as zero and chose the plural for none; that is
+   fixed in `i18n.js`, so every sentence that did the same is, the MCP card's *offers no tools* among them. The joined
+   sentences of the card, the helpers, the form designer and the Inbox are whole ones now, in all five languages. The
+   other majors: the MCP card sat inside the usage section and vanished with it, and a failed read of the settings said
+   nothing; *List models* answered beside Save, off the screen; removing the connection being edited dropped the focus;
+   a helper opened and answered below the fold; a suggested field looked focused. A second, short round closed all but
+   *List models*' reply at the fold, and found four minors; all were fixed, and measured in view at 1440 and 390 in the
+   four languages by the author, not by a third round. Added on the way: *Discard changes*, unsaved settings kept when the
+   screen is left and come back to, and a question before the tab is closed on them. **Answered rather than fixed:** at
+   720 by 450 (200% zoom) Map Viewer's phone sheet leaves the pop-up editor 62 px to scroll in, which is the sheet's
+   layout and not the helper's. Not checked: dark theme on the new controls, and a screen reader on the new sentences.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in
    the ux review of 2026-12-12. Not checked: a real model (condition 1) and a screen reader (condition 3).
+   **DISCHARGED 2026-12-26** for the real model: Map Viewer's panel driven on dev.graticula.com with `claude-haiku-5-5`
+   (condition 1's map turn, and faults (a)–(c) there). The screen reader stays with condition 3, where the owner
+   declined it on 2026-12-24.
 5. **Budgets** (§5.8). Built 2026-12-12: usage counted from both adapters, 429 over either limit, and the administrator's
    view, with Host tests in-process and the store's upsert tested on Postgres. Not seen with a real provider's usage
-   (condition 1).
+   (condition 1). **DISCHARGED 2026-12-26:** after the night's turns the administrator's usage view on dev showed the
+   provider's own counts — 183,010 tokens in 12 calls, `claude-haiku-5-5`, `anthropic`.
 6. **Results as a table or a chart** (§5.9). Built 2026-12-12 for `query_features` (`asstResultTable`); the map highlight is
    Map Viewer's `asstShowResult` (condition 4). Seen in Chrome with the stand-in's grouped count and feature list
-   (condition 3); not with a real model's answer (condition 1).
+   (condition 3); not with a real model's answer (condition 1). **DISCHARGED 2026-12-26:** a real model's
+   `query_features` answer on dev drew as a 16-row table with *Show on the map*.
 7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
    `POST /admin/hosted/import`, private, and the next message names the layer. **DISCHARGED 2026-12-12**, in Chrome on
    the local fixture: a CSV of points and a GeoJSON polygon each published as a private hosted layer, a taken name

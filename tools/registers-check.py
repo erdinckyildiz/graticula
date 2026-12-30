@@ -1589,11 +1589,29 @@ def a_serving_assembly_that_reaches_for_the_network():
         # server URL that person configured (GRATICULA_URL). A separate program, not the serving process -- the server
         # itself answers /mcp and reaches nowhere.
         "src/Graticula.Mcp.Stdio/Program.cs",
+        # ADR-372: a guest of a collaboration asks the host its administrator accepted an invitation from, and only then;
+        # with no collaboration joined, nothing is sent. WebhookTargets' handler refuses a private, loopback or link-local
+        # address unless Graticula:CollaborationAllowPrivate is set.
+        "src/Graticula.Host/Collaboration/CollaborationChannel.cs",
+        # ADR-374: pictures of an oriented imagery layer, from a store in a bucket that an administrator registered or an
+        # address a layer names. Refused for a private address unless Graticula:WebhooksAllowPrivate is set.
+        "src/Graticula.Host/OrientedImagery/ImageStores.cs",
+        # ADR-387: a step of a workflow that posts to an address, which whoever saved the workflow gave. Nothing is posted until a
+        # job comes to such a step; a private address is refused unless Graticula:WebhooksAllowPrivate is set.
+        "src/Graticula.Host/Workflows/WorkflowRunner.cs",
+        # ADR-381: a stream's feed, an address its owner gives and this server reads or listens to, and the addresses its
+        # alerts are posted to. Nothing is read until somebody makes a feed; a private address is refused unless
+        # Graticula:FeedsAllowPrivate, or for an alert Graticula:WebhooksAllowPrivate, is set.
+        "src/Graticula.Host/Streams/StreamFeedReader.cs",
+        "src/Graticula.Host/Streams/StreamRunner.cs",
         # ADR-352, owner decision 2026-12-14: **the one connection nobody configured.** Ten minutes after start and then
         # weekly, a random id and the version to graticula.com, on by default, off with GRATICULA_TELEMETRY=off and off
         # wherever CI is set; the log says which at every start. It reverses Q-15's "telemetry is none" for a default
         # install, and Q-15's checklist now says an air-gapped deployment sets it off. A blocked report changes nothing.
         "src/Graticula.Host/InstallationReport.cs",
+        # ADR-382: once a day a GET of one public file from the same address and under the same switch as the report above.
+        # It sends nothing about the server; an administrator may turn it off by itself.
+        "src/Graticula.Host/ProjectAnnouncements.cs",
     }
 
     # **Target-typed `new(` too** -- found 2026-09-24 writing that file: `HttpClient Http = new(...)` is the

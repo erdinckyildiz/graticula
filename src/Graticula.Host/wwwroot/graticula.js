@@ -74,7 +74,7 @@
    */
   function rendererStyle(ol, info, colour) {
     const plain = SYM().plainStyle(ol, colour);
-    const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
+    const renderer = SYM().whole(info && info.drawingInfo && info.drawingInfo.renderer);
 
     if (!renderer) return { style: plain, fields: [], own: false, plain: true };
 
@@ -90,9 +90,11 @@
           const t = hi > lo ? Math.max(0, Math.min(1, (value - lo) / (hi - lo))) : 0;
           const pt = Math.round(Number(sizeInfo.minSize) + t * (Number(sizeInfo.maxSize) - Number(sizeInfo.minSize)));
           if (!sized.has(pt)) {
-            const symbol = { ...renderer.symbol, size: pt };
+            const cim = root.GraticulaCim && root.GraticulaCim.isCim(renderer.symbol);
+            const symbol = cim ? root.GraticulaCim.resize(renderer.symbol, pt) : { ...renderer.symbol, size: pt };
             if (Array.isArray(symbol.color)) symbol.color = [...symbol.color.slice(0, 3), 204];
             const style = SYM().symbolStyle(ol, symbol, colour) || plain;
+            if (Array.isArray(style)) for (const one of style) one.setZIndex(Number(sizeInfo.maxSize) - pt);
             // The large draw first and the small over them, so no small value is hidden under a large one.
             if (style.setZIndex) style.setZIndex(Number(sizeInfo.maxSize) - pt);
             sized.set(pt, style);
@@ -105,7 +107,7 @@
     }
 
     if (renderer.type === "simple") {
-      const drawn = SYM().symbolStyle(ol, renderer.symbol, colour);
+      const drawn = SYM().symbolStyle(ol, renderer.symbol, colour, !!(renderer.symbolLayerDrawing && renderer.symbolLayerDrawing.useSymbolLayerDrawing));
       return { style: drawn || plain, fields: [], own: true, plain: !drawn };
     }
 
@@ -122,6 +124,10 @@
   /** The colour a symbol reads as in a legend: its fill, or its line where the fill is empty. */
   function symbolColour(symbol) {
     if (!symbol) return null;
+    if (root.GraticulaCim && root.GraticulaCim.isCim(symbol)) {
+      const known = root.GraticulaCim.colourOf(symbol);
+      return known ? `rgba(${known[0]}, ${known[1]}, ${known[2]}, ${known[3]})` : null;
+    }
     const opaque = c => Array.isArray(c) && (c.length < 4 || c[3] > 0);
     const css = c => SYM().colour(c, null);
     if (symbol.type === "esriSFS") {
@@ -137,7 +143,7 @@
    * `heatStops` are the heat map's own colours, which the caller owns.
    */
   function swatches(info, colour, heatStops) {
-    const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
+    const renderer = SYM().whole(info && info.drawingInfo && info.drawingInfo.renderer);
     if (!renderer) return [colour];
     if (renderer.type === "heatmap" && Array.isArray(heatStops)) return heatStops;
     const symbols = renderer.type === "simple" ? [renderer.symbol]
@@ -162,21 +168,30 @@
     const m = /^\s*\$feature\[\s*["']([^"']+)["']\s*\]\s*$/.exec(text) || /^\s*\$feature\.([A-Za-z_][\w]*)\s*$/.exec(text)
       || /^\s*\[([^\]]+)\]\s*$/.exec(text);
     if (!m) return null;
-    const symbol = one.symbol || {};
+    const given = one.symbol || {}, text3d = (given.symbolLayers || [])[0];
+    // A scene's label symbol keeps its text in a symbol layer: its size in points, its colour in a material.
+    const symbol = !text3d ? given : { color: (text3d.material || {}).color, font: { size: text3d.size || (text3d.font || {}).size }, haloSize: (text3d.halo || {}).size, haloColor: (text3d.halo || {}).color };
     const css = (c, fallback) => (Array.isArray(c) ? SYM().colour(c, fallback) : fallback);
     return {
       minScale: Number(one.minScale) || 0,
       maxScale: Number(one.maxScale) || 0,
       field: m[1],
+      // Which side of a point it stands on: esriServerPointLabelPlacementAboveRight, …CenterLeft, …BelowCenter.
+      place: String(one.labelPlacement || ""),
+      bold: ((symbol.font || {}).weight) === "bold",
       size: Number((symbol.font || {}).size) || 10,
       colour: css(symbol.color, "#1f2933"),
+      // A scene's label: how it is seen behind what stands before it (web scene `occludedVisibility`, ADR-375).
+      behind: ((text3d || {}).occludedVisibility || {}).mode || null,
       halo: Number(symbol.haloSize) > 0 ? css(symbol.haloColor, "#ffffff") : null,
     };
   }
 
   /** A style function drawing `label` beside each feature. */
   function labelStyle(ol, label) {
-    const font = `${Math.round(label.size * 1.33)}px sans-serif`;
+    const font = `${label.bold ? "bold " : ""}${Math.round(label.size * 1.33)}px sans-serif`;
+    const across = /Left$/.test(label.place) ? -1 : /Right$/.test(label.place) ? 1 : 0;
+    const down = /Below/.test(label.place) ? 1 : /Point.*PlacementCenter/.test(label.place) ? 0 : -1;
     return feature => {
       const value = feature.get(label.field);
       if (value === null || value === undefined || value === "") return null;
@@ -187,7 +202,8 @@
           font,
           fill: new ol.style.Fill({ color: label.colour }),
           stroke: label.halo ? new ol.style.Stroke({ color: label.halo, width: 3 }) : undefined,
-          offsetY: /Point/.test(type) ? -12 : 0,
+          ...(/Point/.test(type) ? { offsetX: (down ? 8 : 12) * across, offsetY: 12 * down,
+            textAlign: across < 0 ? "right" : across > 0 ? "left" : "center" } : {}),
           placement: /LineString/.test(type) ? "line" : "point",
           overflow: false,
         }),
@@ -430,7 +446,7 @@
     const listed = baseMap && Array.isArray(baseMap.baseMapLayers) ? baseMap.baseMapLayers : null;
     const vt = VT();
     const vector = listed && vt ? vt.basemapLayers(ol, listed, {
-      fetchJson: o.fetchJson, plainStyle: SYM().plainStyle(ol, "#b8c2cc"), origin: o.origin || root.location.origin,
+      fetchJson: o.fetchJson, fetchTile: o.fetchTile, plainStyle: SYM().plainStyle(ol, "#b8c2cc"), origin: o.origin || root.location.origin,
     }).map(made => made.layer) : [];
     const osmNamed = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap");
     const osmVisible = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
@@ -453,22 +469,23 @@
       const a = rgba.length > 3 ? Math.max(0, Math.min(255, Number(rgba[3]))) / 255 : 1;
       return `rgba(${rgba.slice(0, 3).map(Number).join(", ")}, ${Math.round(a * 1000) / 1000})`;
     };
-    const renderer = drawingInfo && drawingInfo.renderer;
+    const renderer = sym.whole(drawingInfo && drawingInfo.renderer);
     const plain = sym.plainStyle(ol, fallback);
+    const known = symbol => (root.GraticulaCim && root.GraticulaCim.isCim(symbol) ? symbolColour(symbol) || fallback : css(symbol && symbol.color, fallback));
     if (!renderer) return { style: plain, legend: [{ label: "", colour: fallback }] };
     const classes = sym.classStyle(ol, renderer, fallback);
     if (classes && renderer.type === "uniqueValue") {
       return { style: classes.style,
-        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback), symbol: u.symbol }))
-          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: css(renderer.defaultSymbol.color, fallback), symbol: renderer.defaultSymbol }] : []) };
+        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: known(u.symbol), symbol: u.symbol }))
+          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: known(renderer.defaultSymbol), symbol: renderer.defaultSymbol }] : []) };
     }
     if (classes && renderer.type === "classBreaks") {
       const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
       return { style: classes.style,
-        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback), symbol: b.symbol })) };
+        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: known(b.symbol), symbol: b.symbol })) };
     }
-    return { style: sym.symbolStyle(ol, renderer.symbol, fallback) || plain,
-      legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback), symbol: renderer.symbol }] };
+    return { style: sym.symbolStyle(ol, renderer.symbol, fallback, !!(renderer.symbolLayerDrawing && renderer.symbolLayerDrawing.useSymbolLayerDrawing)) || plain,
+      legend: [{ label: "", colour: known(renderer.symbol), symbol: renderer.symbol }] };
   }
 
   // ----------------------------------------------------------------------------- the map view
@@ -543,6 +560,8 @@
         const centre = this.engine.getView().getCenter();
         this.identify(this.engine.getPixelFromCoordinate(centre), centre, { fromKeyboard: true });
       });
+
+      if (root.GraticulaCim) root.GraticulaCim.playControl(ol, this.engine, this.t);
 
       this.popup = new Popup(this);
       this.engine.on("singleclick", event => this.identify(event.pixel, event.coordinate));
@@ -745,7 +764,7 @@
       this.el.setAttribute("role", "dialog");
       this.el.setAttribute("aria-label", view.t("Feature details"));
       this.el.tabIndex = -1;
-      view.container.style.position = view.container.style.position || "relative";
+      if (getComputedStyle(view.container).position === "static") view.container.style.position = "relative";
       view.container.append(this.el);
       this.el.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(true); } });
       this.el.addEventListener("click", e => {

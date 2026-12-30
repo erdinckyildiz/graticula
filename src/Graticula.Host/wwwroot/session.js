@@ -5,7 +5,8 @@
 */
 (() => {
   const surface = /^\/(studio|server|system)(\/|$)/.exec(location.pathname);
-  if (surface && location.hash.startsWith("#/")) {
+  // A page of its own under the same path (site.html) keeps its fragments: they are places in a site, not old routes.
+  if (surface && !location.pathname.endsWith(".html") && location.hash.startsWith("#/")) {
     history.replaceState(null, "", `/${surface[1]}/${location.hash.slice(2)}`);
   }
 })();

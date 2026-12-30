@@ -159,7 +159,34 @@ public sealed class SymbologyPlan
     /// <summary>The compilation itself.</summary>
     private static SymbologyPlan Compiled(string document)
     {
+        SymbologyPlan plan = CompiledRenderer(document);
 
+        // <b>Labels last, over whichever plan the renderer made — ADR-379.</b> A dot density or a chart has no
+        // MapLibre form, and its labels are the same label.
+        if (LayerLabels.Of(document) is not { } labels)
+        {
+            return plan;
+        }
+
+        List<PlanLayer> layers = [.. plan.Layers];
+        HashSet<string> fields = new(plan.Fields, StringComparer.Ordinal);
+        double margin = plan.Margin;
+
+        foreach (JsonObject one in LayerLabels.StyleLayers(labels, "layer", forServer: true))
+        {
+            if (CompileLayer(one, ref margin, []) is { } text)
+            {
+                text.Fields(fields);
+                layers.Add(text);
+            }
+        }
+
+        return new SymbologyPlan(layers, [.. fields], margin);
+    }
+
+    /// <summary>The renderer's own compilation, without the labels beside it.</summary>
+    private static SymbologyPlan CompiledRenderer(string document)
+    {
         JsonNode root;
 
         try
@@ -463,7 +490,7 @@ public sealed class SymbologyPlan
                     paint["circle-radius"] is { } radius
                         ? StyleExpression.Compile(radius)
                         : Constant(5),
-                    StyleExpression.Compile(paint["circle-stroke-color"]),
+                    Opacity(paint, "circle-stroke-color", "circle-stroke-opacity"),
                     paint["circle-stroke-width"] is { } stroke
                         ? StyleExpression.Compile(stroke)
                         : Constant(0))
@@ -502,6 +529,13 @@ public sealed class SymbologyPlan
                             ? StyleExpression.Compile(halo)
                             : Constant(1))
                     {
+                        Offset = layout["text-offset"] is JsonArray { Count: 2 } moved
+                            ? (Static(moved[0]) ?? 0, Static(moved[1]) ?? 0)
+                            : (0, 0),
+                        Side = LayerLabels.SideOf(layout["text-anchor"]),
+                        ClearsMarker = layout["text-offset"] is null,
+                        Bold = layout["text-font"] is JsonArray { Count: > 0 } faces
+                            && faces[0]!.ToString().Contains("bold", StringComparison.OrdinalIgnoreCase),
                         MinimumZoom = minimum,
                         MaximumZoom = maximum,
                     };

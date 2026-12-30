@@ -80,6 +80,60 @@ public sealed class PublishOwnershipTests : ArcGisClient
         }
     }
 
+    /// <summary>Nor by the door that makes an empty layer, which writes into a named service the same way.</summary>
+    /// <remarks>
+    /// <b>Found 2026-12-29, four months after the publish door was closed.</b> The rule stood in one endpoint and nine
+    /// other callers reached the same statement. It is asked in that statement now, so one door proves it for them all.
+    /// The layer is named for this run and is removed should the refusal ever stop working.
+    /// </remarks>
+    [Fact]
+    public async Task Defining_a_layer_in_a_hosted_service_somebody_else_owns_is_refused()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+
+        Assert.True(token is not null, "these tests need an administrator's token");
+
+        string service = $"zz_d104_{Guid.NewGuid():N}"[..24];
+        string layer = service + "_in";
+
+        static string Design(string name, string into) => JsonSerializer.Serialize(new
+        {
+            name,
+            geometryType = "Point",
+            serviceName = into,
+            fields = new[] { new { name = "label", type = "Text", nullable = true } },
+        });
+
+        (HttpStatusCode made, string why) = await AdminAsync(
+            root, token!, HttpMethod.Post, "/admin/hosted/define", Design(service, service));
+        Assert.True(made == HttpStatusCode.Created, $"making the administrator's service answered {(int)made}: {why}");
+
+        await RemoveAsync(root, token!);
+
+        try
+        {
+            string mine = await SignInAsPublisherAsync(root, token!);
+
+            (HttpStatusCode status, string body) = await AdminAsync(
+                root, mine, HttpMethod.Post, "/admin/hosted/define", Design(layer, service));
+
+            Assert.True(
+                status == HttpStatusCode.Forbidden,
+                $"defining a layer in '{service}' as somebody who does not own it answered {(int)status}: {body}");
+            Assert.Contains("belongs to somebody else", body, StringComparison.Ordinal);
+
+            (HttpStatusCode own, string said) = await AdminAsync(
+                root, token!, HttpMethod.Post, "/admin/hosted/define", Design(layer, service));
+            Assert.True(own == HttpStatusCode.Created, $"its owner adding a second layer answered {(int)own}: {said}");
+        }
+        finally
+        {
+            await AdminAsync(root, token!, HttpMethod.Delete, $"/admin/featureservices/{service}?folder=hosted&drop=true", null);
+            await RemoveAsync(root, token!);
+        }
+    }
+
     /// <summary>
     /// The owner of the service is not refused, and neither is an administrator.
     /// </summary>

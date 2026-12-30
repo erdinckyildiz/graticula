@@ -97,7 +97,7 @@ internal static partial class McpCatalog
                 .Integer("layer", "The layer's id (describe_service lists them).", required: true)
                 .Text("where", "A SQL where clause over the layer's fields. Default 1=1.")
                 .Text("outFields", "Comma-separated field names, or *. Default *.")
-                .Json("geometry", "An ArcGIS JSON geometry to filter by (an envelope {xmin,ymin,xmax,ymax} or a point, polyline or polygon).", "object")
+                .Json("geometry", "An ArcGIS JSON geometry to filter by (an envelope {xmin,ymin,xmax,ymax} or a point, polyline or polygon).")
                 .Text("geometryType", "The geometry's type.", false, "esriGeometryEnvelope", "esriGeometryPoint", "esriGeometryMultipoint", "esriGeometryPolyline", "esriGeometryPolygon")
                 .Integer("inSR", "The geometry's spatial reference (EPSG/WKID). Default the layer's.")
                 .Text("spatialRel", "The relation. Default esriSpatialRelIntersects.", false, "esriSpatialRelIntersects", "esriSpatialRelContains", "esriSpatialRelWithin", "esriSpatialRelCrosses", "esriSpatialRelTouches", "esriSpatialRelOverlaps", "esriSpatialRelEnvelopeIntersects")
@@ -108,7 +108,10 @@ internal static partial class McpCatalog
                 .Text("orderByFields", "e.g. 'population DESC'.")
                 .Integer("resultOffset", "Skip this many, for the next page.")
                 .Integer("resultRecordCount", $"How many to return. Default {DefaultRecords}, at most {MostRecords}.")
-                .Json("outStatistics", "ArcGIS statistics definitions: [{statisticType:'count'|'sum'|'min'|'max'|'avg'|'stddev'|'var', onStatisticField, outStatisticFieldName}].", "array")
+                .Objects("outStatistics", "ArcGIS statistics definitions.", new Schema()
+                    .Text("statisticType", "The statistic.", true, "count", "sum", "min", "max", "avg", "stddev", "var")
+                    .Text("onStatisticField", "The field it is of.", required: true)
+                    .Text("outStatisticFieldName", "What to call it in the answer."))
                 .Text("groupByFieldsForStatistics", "Comma-separated fields to group statistics by.")
                 .Build(),
             _ => true, QueryAsync),
@@ -121,9 +124,9 @@ internal static partial class McpCatalog
             new Schema()
                 .Text("service", "The service as folder/name.", required: true)
                 .Integer("layer", "The layer's id.", required: true)
-                .Json("adds", "Features to add.", "array")
-                .Json("updates", "Features to change.", "array")
-                .Json("deletes", "Object ids (or global ids with useGlobalIds) to delete.", "array")
+                .Objects("adds", "Features to add.", FeatureShape())
+                .Objects("updates", "Features to change.", FeatureShape())
+                .Texts("deletes", "Object ids (or global ids with useGlobalIds) to delete.")
                 .Flag("useGlobalIds", "Name features by global id rather than object id.")
                 .Flag("rollbackOnFailure", "All or nothing. Default true.")
                 .Build(),
@@ -149,10 +152,15 @@ internal static partial class McpCatalog
                 .Text("service", "The service as folder/name.", required: true)
                 .Integer("layer", "The layer's id.", required: true)
                 .Integer("objectId", "The feature's object id.", required: true)
-                .Json("attachmentIds", "The attachment ids.", "array", required: true)
+                .Integers("attachmentIds", "The attachment ids.", required: true)
                 .Build(),
             Edits, DeleteAttachmentsAsync),
     ];
+
+    /// <summary>One feature, as <c>apply_edits</c> takes it.</summary>
+    private static Schema FeatureShape() => new Schema()
+        .Json("attributes", "Its values by field name; a change names the feature's object id (or global id) here.")
+        .Json("geometry", "Its ArcGIS JSON geometry.");
 
     private static bool Edits(McpCaller caller) =>
         caller.HoldsAny(Privilege.FeaturesEdit, Privilege.FeaturesFullEdit)

@@ -37,32 +37,20 @@ public sealed class ThePortalAnswersAnArcGisClientAsArcGisDoesTests
     }
 
     [Theory]
-    [InlineData("new", null, "held", "new")]
-    [InlineData(null, "new", "held", "new")]
-    [InlineData("new", "held", "held", "new")]   // a description edited, the summary echoed as read
-    [InlineData("held", "new", "held", "new")]   // a summary edited, the description echoed as read
-    [InlineData("same", "same", "held", "same")]
-    [InlineData("held", "held", "held", null)]
-    [InlineData("", null, "held", "")]
-    [InlineData("x", null, null, "x")]
-    public void A_service_items_one_text_is_written_from_whichever_field_changed(
-        string? description, string? snippet, string? held, string? written)
-    {
-        (string? text, string? conflict) = PortalEndpoints.ServiceTextOf(description, snippet, held);
-
-        Assert.Null(conflict);
-        Assert.Equal(written, text);
-    }
-
-    [Fact]
-    public void A_summary_and_a_description_changed_to_two_texts_are_refused_by_name_rather_than_one_dropped()
-    {
-        (string? text, string? conflict) = PortalEndpoints.ServiceTextOf("a new description", "a new summary", "held");
-
-        Assert.Null(text);
-        Assert.Contains("'snippet'", conflict, StringComparison.Ordinal);
-        Assert.Contains("'description'", conflict, StringComparison.Ordinal);
-    }
+    [InlineData("new", null, "held", null, "new", false, null)]
+    [InlineData("new", null, "held", "own", "new", false, null)]
+    [InlineData(null, "new", "held", null, null, true, "new")]
+    [InlineData(null, "new", null, null, "new", false, null)]         // the only text there is, so the page shows it
+    [InlineData("new", "held", "held", null, "new", false, null)]     // a description edited, the summary echoed as read
+    [InlineData("held", "new", "held", null, null, true, "new")]      // a summary edited, the description echoed as read
+    [InlineData("a", "b", "held", null, "a", true, "b")]              // the ArcGIS API for Python, on each result it keeps
+    [InlineData("same", "same", "held", "own", "same", true, null)]
+    [InlineData("held", "held", "held", null, null, false, null)]
+    [InlineData(null, "", "held", "own", null, true, null)]
+    [InlineData("", null, "held", null, "", false, null)]
+    public void A_service_items_summary_and_description_are_two_texts_that_begin_as_one(
+        string? description, string? snippet, string? held, string? own, string? written, bool summarises, string? summary) =>
+        Assert.Equal((written, summarises, summary), PortalEndpoints.ServiceTextsOf(description, snippet, held, own));
 
     [Fact]
     public void A_member_who_may_publish_is_an_org_publisher_and_an_administrator_stays_an_org_admin()

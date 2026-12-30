@@ -136,14 +136,20 @@ public sealed class PostgresLayerCatalog
         -- ADR-113, migration 71: the source this service is a view of, whether any service is a view of this one,
         -- and the layer's filter as it was written. On the end, read by name.
         s.view_of as service_view_of,
-        exists (select 1 from service sv where sv.view_of = s.id) as service_has_views,
+        exists (select 1 from service sv where sv.view_of = s.id or sv.joins_service = s.id) as service_has_views,
         l.view_definition,
+
+        -- ADR-368, migration 158: the service a join view joins, and how. On the end, read by name.
+        s.joins_service as service_joins, l.join_definition::text as join_definition,
 
         -- The layers that show this one's rows under another service — its views', its source's and its sibling
         -- views' layer of the same number — so an edit empties their tiles too (ADR-113).
+        -- A join view's tiles go with its joined layer's rows as well (ADR-368).
         array(select vl.id from layer vl join service vs on vs.id = vl.service_id
-               where vl.layer_index = l.layer_index and vl.id <> l.id
-                 and (vs.view_of = s.id or vs.id = s.view_of or (s.view_of is not null and vs.view_of = s.view_of)))
+               where vl.id <> l.id
+                 and ((vl.layer_index = l.layer_index
+                       and (vs.view_of = s.id or vs.id = s.view_of or (s.view_of is not null and vs.view_of = s.view_of)))
+                   or (vs.joins_service = coalesce(s.view_of, s.id) and (vl.join_definition->>'layer')::int = l.layer_index)))
           as view_layers,
 
         -- ADR-114, migration 72: the owner's content folder the service is in, or null for the root. On the end.
@@ -181,9 +187,18 @@ public sealed class PostgresLayerCatalog
 
         -- ADR-311, migration 145: whether its service tracks changes. On the end, read by name.
         s.change_tracking as service_change_tracking,
+        s.branch_versioned_at as service_branch_versioned_at,
 
         -- ADR-312, migration 146: its field groups and contingent values, or null. On the end, read by name.
-        l.contingent_values::text as contingent_values
+        l.contingent_values::text as contingent_values,
+
+        -- ADR-374, migration 163: what its images are, and where they are read from. On the end, read by name.
+        l.oriented_imagery::text as oriented_imagery,
+        l.image_store,
+
+        -- ADR-389, migration 174: how the table is read when it is a class of an enterprise geodatabase, or null. On the
+        -- end, read by name.
+        l.geodatabase::text as geodatabase
         """;
 
     /// <summary>The joins a layer read needs: a layer, its source, its service.</summary>
@@ -496,7 +511,10 @@ public sealed class PostgresLayerCatalog
             srid: reader.GetInt32(5),
             identityColumn: reader.GetString(6),
             integerIdentityColumn: reader.IsDBNull(7) ? null : reader.GetString(7),
-            isHosted: reader.GetBoolean(8));
+            isHosted: reader.GetBoolean(8))
+        {
+            Geodatabase = Graticula.Platform.Admin.GeodatabaseClasses.Read(Nullable(reader, "geodatabase")),
+        };
 
         GeometryKind? geometryType = null;
 
@@ -612,6 +630,7 @@ public sealed class PostgresLayerCatalog
                 ? null
                 : reader.GetGuid(reader.GetOrdinal("service_view_of")),
             ViewDefinition = Nullable(reader, "view_definition"),
+            Join = JoinDefinition.Read(Nullable(reader, "join_definition")),
             HasViews = reader.GetBoolean(reader.GetOrdinal("service_has_views")),
             ViewLayers = [.. reader.GetFieldValue<Guid[]>(reader.GetOrdinal("view_layers"))],
 
@@ -620,6 +639,10 @@ public sealed class PostgresLayerCatalog
 
             // ADR-312: kept whole; what a client is served is narrowed against the columns where it is served.
             ContingentValues = ContingentValueJson.Read(Nullable(reader, "contingent_values")),
+
+            // ADR-374.
+            OrientedImagery = Nullable(reader, "oriented_imagery"),
+            ImageStore = reader.IsDBNull(reader.GetOrdinal("image_store")) ? null : reader.GetGuid(reader.GetOrdinal("image_store")),
 
             // ADR-207.
             AttachmentsIn = Nullable(reader, "attachments_in"),
@@ -633,6 +656,7 @@ public sealed class PostgresLayerCatalog
             // ADR-288, migration 138.
             ServiceSyncEnabled = reader.GetBoolean(reader.GetOrdinal("service_sync_enabled")),
             ServiceChangeTracking = reader.GetBoolean(reader.GetOrdinal("service_change_tracking")),
+            ServiceBranchVersioned = !reader.IsDBNull(reader.GetOrdinal("service_branch_versioned_at")),
 
             // Migration 127.
             DataChangedAt = reader.IsDBNull(reader.GetOrdinal("data_changed_at"))
@@ -1021,6 +1045,8 @@ public sealed class PostgresLayerCatalog
         Dictionary<Guid, string?> credits = [];
         Dictionary<Guid, bool> syncs = [];
         Dictionary<Guid, bool> tracking = [];
+        Dictionary<Guid, DateTimeOffset> versioned = [];
+        Dictionary<Guid, Guid> joined = [];
         Dictionary<Guid, string> titles = [];
         Dictionary<Guid, Graticula.Catalog.InspireSettings?> ogcInspire = [];
 
@@ -1110,6 +1136,16 @@ public sealed class PostgresLayerCatalog
                     credits[owning] = Nullable(reader, "service_copyright_text");
                     syncs[owning] = reader.GetBoolean(reader.GetOrdinal("service_sync_enabled"));
                     tracking[owning] = reader.GetBoolean(reader.GetOrdinal("service_change_tracking"));
+
+                    if (!reader.IsDBNull(reader.GetOrdinal("service_branch_versioned_at")))
+                    {
+                        versioned[owning] = reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("service_branch_versioned_at"));
+                    }
+
+                    if (!reader.IsDBNull(reader.GetOrdinal("service_joins")))
+                    {
+                        joined[owning] = reader.GetGuid(reader.GetOrdinal("service_joins"));
+                    }
                     titles[owning] = reader.GetString(reader.GetOrdinal("service_title"));
                 }
 
@@ -1185,6 +1221,7 @@ public sealed class PostgresLayerCatalog
                 Tags = head.Tags,
                 ViewOf = head.ViewOf,
                 HasViews = head.HasViews,
+                Joins = joined.TryGetValue(id, out Guid joins) ? joins : null,
                 ContentFolder = head.ContentFolder,
                 OgcOff = ogcOff.TryGetValue(id, out string[]? off) ? off : [],
                 OgcFees = ogcTerms.TryGetValue(id, out var terms) ? terms.Fees : null,
@@ -1193,6 +1230,7 @@ public sealed class PostgresLayerCatalog
                 CopyrightText = credits.GetValueOrDefault(id),
                 SyncEnabled = syncs.GetValueOrDefault(id),
                 ChangeTracking = tracking.GetValueOrDefault(id),
+                BranchVersionedAt = versioned.TryGetValue(id, out DateTimeOffset since) ? since : null,
                 Title = titles.GetValueOrDefault(id) ?? head.Name,
             });
         }

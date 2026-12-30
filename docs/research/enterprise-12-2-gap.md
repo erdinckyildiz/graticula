@@ -38,7 +38,7 @@ group, role and sharing model.
 
 Three kinds of shop are stopped on the first day:
 
-- shops that use a utility network, branch versioning or an enterprise geodatabase (SDE);
+- ~~shops that use a utility network, branch versioning or an enterprise geodatabase (SDE)~~ (a hosted utility network since 2026-12-28, ADR-370; hosted branch versions since 2026-12-27, ADR-369; a geodatabase read as it stands since 2026-12-30, ADR-389);
 - shops that license Pro through the portal;
 - shops that host Dashboards or Experience Builder apps in the portal.
 
@@ -59,37 +59,38 @@ Both are band 1.
 
 | 12.2 item | Graticula | Evidence |
 |---|---|---|
-| Service-level `FeatureServer/append`, with a `layers` array in the response | Missing | Only layer-level append is mapped (`ArcGisAppendEndpoints.cs:71-74`) |
+| Service-level `FeatureServer/append`, with a `layers` array in the response | ~~Missing~~ **Have since 2026-11-21**; no ArcGIS client has been seen to call it | [ADR-310](../adr/ADR-310-append-on-the-service-registered-layers-and-addresses.md) |
 | Hosted `supportedAppendFormats` includes `geojson` | Have | `FeatureServerMetadataWriter.cs:1183` |
-| Append points from addresses in CSV or Excel | Missing | `PortalEndpoints.ContentAdds.cs:431` refuses any `locationType` other than coordinates. ADR-257's trigger for revisiting this ("when a geocoder is offered") fired with ADR-258 |
-| Append to a reference (registered) layer, including Excel, shapefile and JSONL | Missing | `supportsAppend = layer.IsHosted` (`FeatureServerMetadataWriter.cs:1182`) |
+| Append points from addresses in CSV or Excel | ~~Missing~~ **Have since 2026-11-21**, where a geocoder is set; tested against a stand-in for one | [ADR-310](../adr/ADR-310-append-on-the-service-registered-layers-and-addresses.md) |
+| Append to a reference (registered) layer, including Excel, shapefile and JSONL | ~~Missing~~ **Have since 2026-11-21** | [ADR-310](../adr/ADR-310-append-on-the-service-registered-layers-and-addresses.md) |
 | `catalogID` of relationships in a replica's mobile geodatabase | Missing (not verified) | Not found in `Graticula.Offline.Sqlite` |
 | Extract Changes with `layerQueries` and `geometry` | ~~Missing~~ **Have, since 2026-11-22 ([ADR-311](../adr/ADR-311-extract-changes-on-hosted-layers-that-keep-history.md))** on a hosted service with `ChangeTracking` on; a point or line `geometry` is refused (D-469) | ~~`extractChanges` is served only for 3D meshes (`AdminEndpoints.Meshes.cs:81`)~~ `OfflineReplicaEndpoints.ExtractChanges.cs` |
-| queryAttachments `returnCountOnly` | **Wrong answer** | See the verdict |
-| `queryBins` and `lodBin` | Missing | No match in `src` |
-| Layer query `outDistance` | **Refused (400)** | Refused as an unknown parameter, so a 12.2 client that sends it gets an error |
-| Extract on joined hosted views | Missing | Graticula has no join view (ADR-113 views are single-table) |
+| queryAttachments `returnCountOnly` | ~~**Wrong answer**~~ **Have since 2026-11-21** | [ADR-309](../adr/ADR-309-the-12-2-query-gaps-are-closed-where-the-public-reference-says-how.md) |
+| `queryBins` and `lodBin` | ~~Missing~~ **`queryBins` since 2026-11-21**; `lodBin` is refused by name, because no public page defines it | [ADR-309](../adr/ADR-309-the-12-2-query-gaps-are-closed-where-the-public-reference-says-how.md), D-460 |
+| Layer query `outDistance` | **Refused by name (400)**: no public page defines it | [ADR-309](../adr/ADR-309-the-12-2-query-gaps-are-closed-where-the-public-reference-says-how.md), D-460 |
+| Extract on joined hosted views | Built 2026-12-27 | Join views (ADR-368); their data is exported as any layer's is |
 | Contingent values and field groups | Have, since 2026-11-22 ([ADR-312](../adr/ADR-312-a-hosted-layer-keeps-and-serves-contingent-values.md)) | Stored on a hosted layer, served by `contingentValues` and `queryContingentValues`, written from Studio and `addToDefinition`; not enforced by `applyEdits`, as in ArcGIS. Since 2026-12-10 also carried by an offline replica (D-472; not yet for a layer with subtypes, D-600) and brought in by a Pro publish or a geodatabase upload (D-473; D-601 open), and changed in place by `updateDefinition` and `deleteFromDefinition` (D-475). grapy has them too (ADR-235). Since 2026-11-23 also `f=pbf`, the format Field Maps asks for, in an encoding observed on ArcGIS Online ([ADR-314](../adr/ADR-314-contingent-values-are-served-as-observed.md)) |
 | OGC API Features from a hosted layer | Have | ADR-042, ADR-162 |
 | Shared templates kept on publish | Partly (not verified) | `templates` in the layer document (ADR-065). Not tried from Pro |
-| `GetServiceDatastoreInfo` | Missing | No match in `src` |
-| Extract By Mask, Solar Radiation (raster analysis) | Out of scope | ADR-281. Solar radiation exists in grapy (ADR-243) |
-| EightyTwentyAnalysis | Missing | Eight built-in analysis tools (`AnalysisEndpoints.cs:544-551`) |
-| Utility and trace network changes | Not applicable | There is no utility network service (see B) |
-| Linear referencing: Append Calibration Points | Missing on the server | grapy only (ADR-252) |
-| Data store Find, service–data store relationships | Missing | — |
-| Custom raster functions | Missing | Fixed list of raster functions (`ImageServerEndpoints.cs:117`) |
-| MCP endpoints | Out of scope | v1-scope §3d |
-| Portal Announcements | Missing | `SiteAnnouncements.cs` is a node-to-node channel (ADR-012 §5), not a notice to users |
-| Disaster recovery endpoints (backup stores, restore, validate) | Partly | Take, list, download, delete and schedule (`BackupEndpoints.cs:58-62`). Restore is CLI-only by decision (ADR-193 §5.5). No validate |
+| `GetServiceDatastoreInfo` | ~~Missing~~ **2026-12-30:** answered from the catalogue | [ADR-394](../adr/ADR-394-what-a-service-reads-is-said-from-the-catalogue.md) |
+| Extract By Mask, Solar Radiation (raster analysis) | Built 2026-12-29 | ADR-376, with 87 more tasks of the raster analysis service |
+| EightyTwentyAnalysis | Built 2026-12-29 | ADR-376, with 22 more tasks of the spatial analysis service. `EnrichLayer` and `CreateThresholdAreas` need Esri's demographic data |
+| Utility and trace network changes | ~~Not applicable~~ see the service in B | [ADR-370](../adr/ADR-370-a-hosted-service-may-be-a-utility-network.md) |
+| Linear referencing: Append Calibration Points | ~~Missing on the server~~ **2026-12-29:** with the whole `LRServer` ([ADR-378](../adr/ADR-378-a-hosted-service-may-be-a-linear-referencing-system.md)) | A hosted service may be a linear referencing system |
+| Data store Find, service–data store relationships | ~~Missing~~ **2026-12-30:** both `find`s, a service's `datastores`, and the file of all of them | [ADR-394](../adr/ADR-394-what-a-service-reads-is-said-from-the-catalogue.md) |
+| Custom raster functions | ~~Missing~~ **2026-12-30:** a Python raster function is registered by zip and named in a `renderingRule`, a chain or `GenerateRaster` ([ADR-395](../adr/ADR-395-a-registered-python-function-is-a-raster-function.md)); numpy only, no multidimensional input | ~~Fixed list of raster functions~~ `src/Graticula.Host/RasterFunctions` |
+| MCP endpoints | ~~Out of scope~~ **Have since 2026-12-11** | [ADR-341](../adr/ADR-341-an-ai-client-reaches-graticula-over-mcp.md) |
+| Portal Announcements | **Have since 2026-12-29** | [ADR-382](../adr/ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md): the project's announcements at `/portaladmin/system/announcements`, and the organization's banner and access notices at `portals/{id}/settings` |
+| Disaster recovery endpoints (backup stores, restore, validate) | ~~Partly~~ **Have since 2026-11-23**: validate and restore too, by this server's own routes and not ArcGIS's `disasterrecovery` ones | [ADR-317](../adr/ADR-317-validate-and-restore-through-the-admin-api.md) |
 | Scheduled tasks (`CreateEnterpriseBackup`, filters) | Partly | Scheduled backups and map area refresh. No portal `tasks` API |
-| Collaboration workspaces | Missing | Partnerships are between organisations in one deployment (ADR-219) |
-| Export Group Content | Missing | — |
+| Collaboration workspaces | Built 2026-12-28 | Between Graticula deployments (ADR-372). Not with a portal of ArcGIS, whose exchange is not published. Organisations of one deployment partner (ADR-219) |
+| Export Group Content | Built 2026-12-29 | `export`, `import` and `importPreview` with ArcGIS's parameters; the package is Graticula's own form, because Esri does not publish the inside of its own (ADR-383) |
 | Map Viewer: forms (basic, choice, attachment elements) | Built 2026-11-22 | The viewer's Forms tool writes `formInfo` and Studio's editor applies it (ADR-313). Graticula's own XLSForm forms are separate (ADR-287) |
-| Map Viewer: symbol layer order and lock, move-along-line animation, oriented imagery, charts | Missing | — |
+| Map Viewer: symbol layer order and lock, move-along-line animation | Built | ADR-373 |
+| Map Viewer: oriented imagery | Built | ADR-374 |
 | Map Viewer: time series | Partly | Time slider (ADR-132) |
 | Scene Viewer: Gaussian splats with profile and line of sight | Have | `scene.js` (ADR-272, ADR-278) |
-| Scene Viewer: glow, Location tool, welcome screen, obscured markers | Missing | — |
+| Scene Viewer: glow, Location tool, welcome screen, obscured markers, oriented imagery | Built | ADR-375 |
 | Workforce retired, in favour of Field Maps Tasks | Have (Tasks) | ADR-286 |
 | AI settings and privileges, Reality Server, Google Photorealistic 3D, cloud data store, Mission, GeoEvent, Illustrator | Not applicable | Esri products or Esri contracts |
 
@@ -97,25 +98,29 @@ Both are band 1.
 
 | Area | Graticula | Where it is recorded |
 |---|---|---|
-| Utility and trace network service | Missing (grapy has a local model, ADR-231) | No decision for the server side |
-| Branch versioning | Missing. Non-default `gdbVersion` was ignored until band 1 | Q-41 open; ADR-205; ADR-217 refuses versioned classes |
-| Parcel fabric service | Missing (grapy, ADR-250) | No decision |
-| SDE and ST_GEOMETRY | Missing | Out of scope, ADR-205 |
+| Utility and trace network service | ~~Missing (grapy has a local model, ADR-231)~~ **2026-12-28:** a hosted service may be one ([ADR-370](../adr/ADR-370-a-hosted-service-may-be-a-utility-network.md)) | ADR-370 §5.9 says what it does not do |
+| Branch versioning | ~~Missing. Non-default `gdbVersion` was ignored until band 1~~ **2026-12-27:** hosted services keep branch versions behind a `VersionManagementServer` ([ADR-369](../adr/ADR-369-a-hosted-service-keeps-branch-versions.md)); a registered table does not | Q-41 open for registered tables; ADR-205; ADR-217 refuses versioned classes |
+| Parcel fabric service | ~~Missing (grapy, ADR-250)~~ **2026-12-28:** a hosted service may be one ([ADR-371](../adr/ADR-371-a-hosted-service-may-be-a-parcel-fabric.md)) | ADR-371 §5.10 says what it does not do |
+| SDE and ST_GEOMETRY | ~~Missing~~ **2026-12-30:** read, not edited; not yet tried against a geodatabase that ArcGIS made | [ADR-389](../adr/ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md) |
 | Raster analytics | ~~Missing~~ **2026-12-08:** `GenerateRaster` writes a raster function chain's result as a new hosted image service ([ADR-325](../adr/ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)); no mosaic inputs, no distributed processing | ~~Out of scope, ADR-281~~ ADR-281 §5.4 reopened by ADR-325 |
-| Own locator from customer address data | ~~Missing (Photon/OSM only, ADR-258)~~ **2026-12-08:** a point layer becomes a `GeocodeServer` ([ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)); point addresses only | ~~Out of scope, v1-scope §3d, Q-84~~ Both reopened by ADR-326 |
+| Own locator from customer address data | ~~Missing (Photon/OSM only, ADR-258)~~ **2026-12-08:** a point layer becomes a `GeocodeServer` ([ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)). **2026-12-29:** a layer of street lines with number ranges, alone or beside the points, and intersections ([ADR-380](../adr/ADR-380-a-locator-finds-numbers-along-streets.md)) | ~~Out of scope, v1-scope §3d, Q-84~~ Both reopened by ADR-326 |
 | Network analysis service | ~~Missing (algorithms in grapy, ADR-239)~~ **2026-12-08:** route, service area and closest facility over a line layer, solved here ([ADR-322](../adr/ADR-322-a-network-analysis-service-over-a-line-layer.md)); optionally from a Valhalla the operator runs ([ADR-323](../adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md)) | Decided 2026-12-08 |
-| Stream services | ~~Missing~~ **2026-12-08:** a `StreamServer` fed over HTTP and pushed over WebSockets, across a site's nodes ([ADR-324](../adr/ADR-324-a-stream-service-is-fed-over-http.md)); no GeoEvent processing | Decided 2026-12-08. GeoEvent is deprecated (last release 12.3) |
-| Knowledge graph, Notebooks, Workflow Manager, Hub | Missing | No decision (`supportsHostedNotebooks = false`) |
+| Stream services | ~~Missing~~ **2026-12-08:** a `StreamServer` fed over HTTP and pushed over WebSockets, across a site's nodes ([ADR-324](../adr/ADR-324-a-stream-service-is-fed-over-http.md)). **2026-12-29:** feeds, computed fields, filters, alerts and a history for each stream ([ADR-381](../adr/ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md)); no brokers and no joins between streams | Decided 2026-12-08. GeoEvent is deprecated (last release 12.3) |
+| Notebooks | ~~Missing~~ **2026-12-29:** a `Notebook` item runs on the server, cell by cell or whole, and on a schedule ([ADR-385](../adr/ADR-385-a-notebook-runs-on-the-server.md)); no packages installed from one, no containers | ADR-385 §5.9 |
+| Sites (Enterprise Sites, Hub) | ~~Missing~~ **2026-12-29:** sites and pages run and are made in Studio, with search, item pages, downloads and feeds ([ADR-386](../adr/ADR-386-studio-runs-and-builds-sites.md)); no events, followers, initiatives or host names of a site's own | ADR-386 §5.9 |
+| Workflow Manager | ~~Missing~~ **2026-12-29:** a `Workflow` item's jobs go through steps people and the server do ([ADR-387](../adr/ADR-387-a-workflow-moves-jobs-through-steps.md)); the item and the REST interface are ours, not Workflow Manager's; no mail, timers or reports | ADR-387 §5.8 |
+| Knowledge graph | ~~Missing~~ **2026-12-30:** a `Knowledge Graph` item's entities and relationships are kept in the platform database and asked in a part of openCypher ([ADR-388](../adr/ADR-388-a-knowledge-graph-is-kept-in-postgresql.md)); the item and the REST interface are ours, not ArcGIS Knowledge's | ADR-388 §5.8 |
+| Enterprise geodatabase, `ST_GEOMETRY` | ~~Refused where versioned or archived (ADR-217); `ST_GEOMETRY` not read~~ **2026-12-30:** branch-versioned, archived and traditionally versioned classes answer their rows as they stand now, on PostgreSQL, SQL Server and Oracle, with labels, domains and subtypes ([ADR-389](../adr/ADR-389-a-geodatabase-class-is-read-as-it-stands-now.md)); read only, default version only, not yet measured against a geodatabase ArcGIS made | ADR-389 §5.8 |
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
-| Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. StoryMaps and Instant Apps are still stored, not run | ADR-264, ADR-320, ADR-321 |
+| Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321); **2026-12-16:** Studio's own Experience Builder runtime and builder decided (ADR-361): the runtime draws an experience's pages and its first widget set; the builder places, moves, resizes and sets them on a fixed page, saves the draft and publishes. ~~StoryMaps and Instant Apps are still stored, not run~~ **2026-12-29:** stories, briefings, collections and Instant Apps are drawn and made in Studio (ADR-384) | ADR-264, ADR-320, ADR-321, ADR-361, ADR-384 |
 | Survey123 field app | Not measured (own XLSForm client, ADR-287) | ADR-287 |
-| Map Viewer: Arcade, form authoring, charts | Partly, 2026-11-22 | Form authoring and a clean-room Arcade core in the browser (ADR-313); charts missing |
-| HA and multi-machine | ~~Phases 0–1~~ The server tier is built: ADR-012 phases 0–4 (two nodes, shared directories, Caddy, rolling upgrade), all discharged by 2026-11-01. **The store's own availability is missing** — ADR-012 left it "decided separately" | ADR-012, D-391; ADR-319 (store failover, group 2) |
-| Backup and DR | Partly, restore is CLI-only | ADR-193 |
+| Map Viewer: Arcade, form authoring, charts | Built | Form authoring and a clean-room Arcade core in the browser (ADR-313). Charts, 2026-12-27 (ADR-367) |
+| HA and multi-machine | ~~Phases 0–1~~ The server tier is built: ADR-012 phases 0–4 (two nodes, shared directories, Caddy, rolling upgrade), all discharged by 2026-11-01. ~~The store's own availability is missing~~ The store fails over to a standby since 2026-11-23 | ADR-012, D-391; ADR-319 (store failover, group 2) |
+| Backup and DR | ~~Partly, restore is CLI-only~~ **Have since 2026-11-23** | ADR-193, [ADR-317](../adr/ADR-317-validate-and-restore-through-the-admin-api.md) |
 | Monitoring | Logs, usage and health. No metrics endpoint found (not verified) | ADR-045, ADR-061, ADR-135 |
 | Pro licensing through the portal | Refused | ADR-285 |
-| IWA (Windows authentication) | Missing | No decision |
-| PKI and client certificates | Missing | ADR-015 names mTLS. It is not built |
+| IWA (Windows authentication) | ~~Missing~~ **Have since 2026-11-23**; tried with Kerberos against a Samba domain | [ADR-316](../adr/ADR-316-a-member-signs-in-with-windows.md) |
+| PKI and client certificates | ~~Missing~~ **Have since 2026-11-23**; ArcGIS Pro has not signed in this way yet | [ADR-315](../adr/ADR-315-a-member-signs-in-with-a-client-certificate.md) |
 | SAML, OIDC, LDAP, 2FA, API keys, multi-tenancy | Have | ADR-088–090, 200, 201, 204 |
 
 ## C. The plan
@@ -134,7 +139,7 @@ These are cheap REST gaps that ArcGIS clients send today. They are built on the 
 - append by address when Photon is configured
 - replica `catalogID`
 - `GetServiceDatastoreInfo`
-- portal Announcements
+- portal Announcements (built 2026-12-29, ADR-382)
 
 The last three are built only if a client is shown to call them. **`currentVersion` moves last**, after band 1 lands
 and after a live 12.2 server has been read (ADR-181 is amended then, not before).
@@ -178,12 +183,17 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 
 ### Band 3: recorded, stays out
 
-- **Branch versioning (XL):** Q-41, ADR-217.
-- **Utility and trace network service (XL).**
-- **Parcel fabric service (XL).**
-- **SDE and ST_GEOMETRY (XL):** ADR-205.
+- ~~**Branch versioning (XL):** Q-41, ADR-217.~~ Built for hosted services 2026-12-27, ADR-369.
+- ~~**Utility and trace network service (XL).**~~ 2026-12-28, ADR-370.
+- ~~**Parcel fabric service (XL).**~~ 2026-12-28, ADR-371.
+- ~~**SDE and ST_GEOMETRY (XL):** ADR-205.~~ Read only since 2026-12-30, ADR-389.
 - **Pro licensing:** ADR-285.
-- **Knowledge graph, Workflow Manager, Hub, StoryMaps hosting and Notebooks (XL each):** each is a product of its
+- ~~StoryMaps hosting~~ **2026-12-29:** stories, briefings, collections and Instant Apps run and are made in Studio ([ADR-384](../adr/ADR-384-studio-runs-and-builds-stories-and-instant-apps.md)).
+- ~~Notebooks~~ **2026-12-29:** ADR-385.
+- ~~Hub and Sites~~ **2026-12-29:** ADR-386.
+- ~~Workflow Manager~~ **2026-12-29:** ADR-387.
+- ~~Knowledge graph~~ **2026-12-30:** ADR-388.
+- **~~Knowledge graph~~, ~~Workflow Manager~~, ~~Hub~~, ~~StoryMaps hosting~~ and ~~Notebooks~~ (XL each):** each is a product of its
   own.
 - **MCP (M):** v1-scope §3d keeps it out, although protocol-surface.md calls it cheap. That tension is recorded
   here rather than decided.

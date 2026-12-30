@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
 using Graticula.Geometries;
 using Graticula.Cartography;
+using Graticula.Catalog;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Postgres;
@@ -615,6 +616,7 @@ internal static partial class AdminEndpoints
         // cannot be built on it. This answers the other question, for whoever is asking,
         // with no privilege beyond being signed in.
         app.MapGet("/content/layers", ListMyContentAsync);
+        app.MapGet("/content/analysis-tools", HostedTaskEndpoints.ListForStudioAsync);
         app.MapGet("/content/items", ListContentItemsAsync);
         MapWebMaps(app);         // ADR-079 — AdminEndpoints.WebMaps.cs
         MapDocuments(app);       // ADR-188 — AdminEndpoints.Documents.cs
@@ -636,6 +638,7 @@ internal static partial class AdminEndpoints
         app.MapPut("/admin/layers/{name}/time-field", SetTimeFieldAsync);
         MapFieldOverrides(app);  // ADR-063 — AdminEndpoints.FieldOverrides.cs
         ContingentValueEndpoints.MapAdmin(app);  // ADR-312 — ContingentValueEndpoints.cs
+        OrientedImagery.OrientedImageryEndpoints.MapAdmin(app);  // ADR-374
         MapViews(app);           // ADR-113 — AdminEndpoints.Views.cs
         MapContentFolders(app);  // ADR-114 — AdminEndpoints.ContentFolders.cs
         MapVisibleRange(app);    // ADR-070 — AdminEndpoints.VisibleRange.cs
@@ -1119,6 +1122,8 @@ internal static partial class AdminEndpoints
             JobKind.FeatureExport => "feature.export",
             JobKind.Analysis => "analysis.run",
             JobKind.Tool => "tool.run",
+            JobKind.GroupPackage => "group.package",
+            JobKind.Notebook => "notebook.run",
             _ => "unknown",
         },
         status = job.Status.ToString().ToLowerInvariant(),
@@ -1640,7 +1645,8 @@ internal static partial class AdminEndpoints
     private static bool Reserved(string name) =>
         name.Equals("hosted", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Utilities", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("System", StringComparison.OrdinalIgnoreCase);
+        || name.Equals("System", StringComparison.OrdinalIgnoreCase)
+        || name.Equals(ArcGisAddresses.VersionedFolder, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Makes a folder, so a publish can name it.
@@ -2087,7 +2093,7 @@ internal static partial class AdminEndpoints
         if (target is { HasViews: true })
         {
             string views = string.Join(", ", (await published.ListServicesAsync(cancellation).ConfigureAwait(false))
-                .Where(s => s.ViewOf == target.Id).Select(s => $"'{s.Name}'"));
+                .Where(s => s.Reads(target.Id)).Select(s => $"'{s.Name}'"));
 
             await Refuse(context, 409, $"'{name}' has views ({views}). Delete them first; nothing was deleted.")
                 .ConfigureAwait(false);
@@ -4203,13 +4209,6 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        if (await catalog.FindLayerForSymbologyAsync(owned.Id, cancellation).ConfigureAwait(false)
-            is not { } layer)
-        {
-            await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
-            return;
-        }
-
         // <b>Bounded, and it says when it hit the bound.</b> The read is capped so an unbounded
         // body cannot be allocated before it is measured — but the first version simply stopped
         // at the cap and handed on what it had, so a document one character too long arrived at
@@ -4252,6 +4251,87 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // <b>`?pictures=keep` keeps a picture this server cannot use as a loss instead of refusing it</b> —
+        // ADR-099 §5.1, for `graticula tools migrate`, which carries a real server's drawing across and must
+        // not lose a whole layer's appearance because one class names its picture by URL. The URL is kept,
+        // never fetched. Anybody else is refused with the reason, as before.
+        bool keep = string.Equals(
+            context.Request.Query["pictures"].ToString(), "keep", StringComparison.OrdinalIgnoreCase);
+
+        if (await StoreSymbologyAsync(
+                context, owned, body, keep, catalog, audit, published, contexts, thumbnails, cancellation)
+                .ConfigureAwait(false) is not { } stored)
+        {
+            return;
+        }
+
+        (SymbolisedLayer layer, SymbologyWrite written, DerivedDrawingInfo derived, string[] losses) = stored;
+
+        await Results.Json(new
+        {
+            name = layer.Name,
+            service = layer.ServiceName,
+            serviceFolder = layer.ServiceFolder,
+            geometry = layer.Geometry.ToString(),
+            from = written.Source,
+            bytes = written.Canonical.Length,
+            replaced = layer.Symbology is not null,
+            symbology = System.Text.Json.JsonSerializer.Deserialize<
+                System.Text.Json.JsonElement>(written.Canonical),
+            drawingInfo = derived.DrawingInfo,
+            losses,
+            styleLosses = TileStyleLosses(written.Canonical, layer.Name, layer.Geometry, losses),
+            note = losses.Length == 0
+                ? "Nothing was lost: both faces draw what you sent."
+                : "Stored. The list above is what did not survive — read it now rather than "
+                    + "from a client's rendering later.",
+        }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>What a symbology write stored, and what of it did not survive.</summary>
+    /// <param name="Layer">The layer as it was before the write.</param>
+    /// <param name="Written">The canonical document.</param>
+    /// <param name="Derived">What the feature face draws from it.</param>
+    /// <param name="Losses">Both lists of losses: the reading's, then the feature face's.</param>
+    internal sealed record StoredSymbology(
+        SymbolisedLayer Layer, SymbologyWrite Written, DerivedDrawingInfo Derived, string[] Losses);
+
+    /// <summary>
+    /// Stores a drawing on a layer the caller is known to manage, with everything that follows from it: the
+    /// webhook, the kept picture and the audit record.
+    /// </summary>
+    /// <remarks>
+    /// <b>One body behind two doors</b> — <c>PUT /admin/layers/{name}/symbology</c>, and a hosted layer's
+    /// ArcGIS <c>updateDefinition</c> (ADR-377). The caller has asked the privilege and whose layer it is; this
+    /// asks neither. It writes the refusal itself, and answers null when it did.
+    /// </remarks>
+    internal static async Task<StoredSymbology?> StoreSymbologyAsync(
+        HttpContext context,
+        PublishedLayer owned,
+        string body,
+        bool keepUnusablePictures,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        PostgresLayerCatalog published,
+        ServiceContexts contexts,
+        ThumbnailWarmer thumbnails,
+        CancellationToken cancellation)
+    {
+        string name = owned.Definition.Name;
+
+        // A table draws nothing, so it has no symbology to read or write (ADR-213).
+        if (await RefusedAsTableAsync(context, owned).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        if (await catalog.FindLayerForSymbologyAsync(owned.Id, cancellation).ConfigureAwait(false)
+            is not { } layer)
+        {
+            await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
+            return null;
+        }
+
         /*
           <b>The layer's columns, so a ramp told to read words is reported rather than drawn —
           [D-218](../../docs/architecture-debt.md)'s open half.</b> The console's form refuses the
@@ -4266,46 +4346,36 @@ internal static partial class AdminEndpoints
         */
         IReadOnlyList<Graticula.Features.FieldDescription>? columns = null;
 
-        if (await published.FindAsync(name, cancellation).ConfigureAwait(false) is { } known)
+        try
         {
-            try
-            {
-                (_, Graticula.Features.LayerDescription shape) =
-                    await contexts.GetAsync(known, cancellation).ConfigureAwait(false);
+            (_, Graticula.Features.LayerDescription shape) =
+                await contexts.GetAsync(owned, cancellation).ConfigureAwait(false);
 
-                columns = shape.Fields;
-            }
-            catch (Exception e) when (e is Npgsql.NpgsqlException or InvalidOperationException)
-            {
-                // Nothing to check against. The write goes ahead and says what it always said.
-            }
+            columns = shape.Fields;
+        }
+        catch (Exception e) when (e is Npgsql.NpgsqlException or InvalidOperationException)
+        {
+            // Nothing to check against. The write goes ahead and says what it always said.
         }
 
         SymbologyWrite written;
 
         try
         {
-            // <b>`?pictures=keep` keeps a picture this server cannot use as a loss instead of refusing it</b> —
-            // ADR-099 §5.1, for `graticula tools migrate`, which carries a real server's drawing across and must
-            // not lose a whole layer's appearance because one class names its picture by URL. The URL is kept,
-            // never fetched. Anybody else is refused with the reason, as before.
-            bool keep = string.Equals(
-                context.Request.Query["pictures"].ToString(), "keep", StringComparison.OrdinalIgnoreCase);
-
             written = SymbologyConversion.Read(
-                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keep);
+                body, layer.Geometry, columns, PicturesDrawnBy(layer.Symbology), keepUnusablePictures, layer.Symbology);
         }
         catch (SymbologyException e)
         {
             await Refuse(context, 400, e.Message).ConfigureAwait(false);
-            return;
+            return null;
         }
 
         if (!await catalog.SetSymbologyAsync(owned.Id, written.Canonical, cancellation)
                 .ConfigureAwait(false))
         {
             await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
-            return;
+            return null;
         }
 
         await RaiseLayerDefinitionChangedAsync(context, owned, cancellation, "drawingInfo").ConfigureAwait(false);
@@ -4336,25 +4406,7 @@ internal static partial class AdminEndpoints
             }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
-        await Results.Json(new
-        {
-            name = layer.Name,
-            service = layer.ServiceName,
-            serviceFolder = layer.ServiceFolder,
-            geometry = layer.Geometry.ToString(),
-            from = written.Source,
-            bytes = written.Canonical.Length,
-            replaced = layer.Symbology is not null,
-            symbology = System.Text.Json.JsonSerializer.Deserialize<
-                System.Text.Json.JsonElement>(written.Canonical),
-            drawingInfo = derived.DrawingInfo,
-            losses,
-            styleLosses = TileStyleLosses(written.Canonical, layer.Name, layer.Geometry, losses),
-            note = losses.Length == 0
-                ? "Nothing was lost: both faces draw what you sent."
-                : "Stored. The list above is what did not survive — read it now rather than "
-                    + "from a client's rendering later.",
-        }).ExecuteAsync(context).ConfigureAwait(false);
+        return new StoredSymbology(layer, written, derived, losses);
     }
 
     /// <summary>
@@ -4902,6 +4954,12 @@ internal static partial class AdminEndpoints
                 await Refuse(context, 400,
                     $"The server administrator does not allow {string.Join(", ", over)} on this service, so it cannot be offered.")
                     .ConfigureAwait(false);
+                return;
+            }
+
+            if (wanted.Any(op => op != "Extract") && await JoinRefusalAsync(owners, name, at, cancellation).ConfigureAwait(false) is { } joined)
+            {
+                await Refuse(context, 400, joined).ConfigureAwait(false);
                 return;
             }
 
@@ -5635,6 +5693,15 @@ internal static partial class AdminEndpoints
         }
 
         string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+
+        // ADR-368 §5.4: a join view's rows are read only, and a ceiling that allowed an edit would promise one.
+        if ((limits.Ceiling is null || limits.Ceiling.Any(c => !string.Equals(c, "Query", StringComparison.OrdinalIgnoreCase)))
+            && await JoinRefusalAsync(context.RequestServices.GetRequiredService<PostgresLayerCatalog>(), name, folder, cancellation)
+                .ConfigureAwait(false) is { } joined)
+        {
+            await Refuse(context, 400, joined + " It offers Query alone.").ConfigureAwait(false);
+            return;
+        }
 
         if (!await catalog
             .SetServiceCapabilitiesAsync(name, folder, limits, cancellation)
@@ -6382,6 +6449,7 @@ internal static partial class AdminEndpoints
 
         await Results.Json(new
         {
+            id = found.Id.ToString("N"),
             name = found.Name,
             title = found.Title,
             summary = found.Summary,
@@ -7634,13 +7702,13 @@ internal static partial class AdminEndpoints
         {
             try
             {
-                DatastoreUsageHold.Reading reading = await datastoreUsage
+                DatastoreUsageHold.Reading? reading = await datastoreUsage
                     .ReadAsync(catalog.DatastoreUsageAsync, cancellation)
                     .ConfigureAwait(false);
 
                 const int Listed = 20;
 
-                health["datastore"] = new
+                health["datastore"] = reading is null ? new { measuring = true } : new
                 {
                     databaseBytes = reading.Usage.DatabaseBytes,
                     hostedBytes = reading.Usage.HostedBytes,
@@ -8105,9 +8173,11 @@ internal static partial class AdminEndpoints
         // <b>Every GeoParquet layer checked against its file — ADR-066 — on this route as on
         // `POST /admin/layers`.</b> D-46 is why it is said twice: a second way in that does not
         // carry what the first way carries is the defect that route's own guards were added for.
-        foreach (CompositionNode node in composed!)
+        for (int at = 0; at < composed!.Count; at++)
         {
-            foreach (LayerPublication layer in node.Children ?? (node.Layer is { } one ? [one] : []))
+            List<LayerPublication> read = [];
+
+            foreach (LayerPublication layer in composed[at].Children ?? (composed[at].Layer is { } one ? [one] : []))
             {
                 if (await TableSourceRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } notHere)
                 {
@@ -8115,11 +8185,16 @@ internal static partial class AdminEndpoints
                     return;
                 }
 
-                if (await GeodatabaseRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } versioned)
+                (LayerPublication asRead, string? versioned) =
+                    await GeodatabaseSources.ForPublishAsync(catalog, layer, cancellation).ConfigureAwait(false);
+
+                if (versioned is not null)
                 {
                     await Refuse(context, 422, versioned).ConfigureAwait(false);
                     return;
                 }
+
+                read.Add(asRead);
 
                 if (await NoPostgisRefusalAsync(catalog, layer, cancellation).ConfigureAwait(false) is { } noPostgis)
                 {
@@ -8134,6 +8209,11 @@ internal static partial class AdminEndpoints
                     return;
                 }
             }
+
+            // ADR-389: each layer goes on as its table is read, which for a geodatabase's class is not as it is stored.
+            composed[at] = composed[at].Children is not null
+                ? composed[at] with { Children = read }
+                : composed[at].Layer is not null ? composed[at] with { Layer = read[0] } : composed[at];
         }
 
         if (catalog is not PostgresAdminCatalog postgres)
@@ -8213,9 +8293,18 @@ internal static partial class AdminEndpoints
             // exists whatever this finds.
             List<object> visibleRanges = [];
 
+            // ADR-389 §5.5: what each layer's geodatabase says of its fields, and what of that could not be carried.
+            List<object> geodatabase = [];
+
             foreach ((string layerName, _) in made.Layers)
             {
                 await WarmThumbnailAsync(layerName, made.Name, layers, warmer, cancellation).ConfigureAwait(false);
+
+                if (await CarryGeodatabaseAsync(context, layerName, made.Name, layers, contexts, catalog, cancellation)
+                        .ConfigureAwait(false) is { } carried)
+                {
+                    geodatabase.Add(new { name = layerName, carried });
+                }
 
                 visibleRanges.Add(new
                 {
@@ -8253,6 +8342,7 @@ internal static partial class AdminEndpoints
                 layers = made.Layers.Select(l => new { name = l.Name, id = l.Index }),
                 groups = made.Groups.Select(g => new { name = g.Name, id = g.Index }),
                 visibleRanges,
+                geodatabase,
 
                 // <b>Said back, because the caller asked for a replacement and a create looks
                 // identical from here.</b> `replace: true` on a free name creates one — the
@@ -9625,91 +9715,6 @@ internal static partial class AdminEndpoints
     /// where the publisher can still do something about it. <b>One rule for both doors</b> — a single layer and a
     /// composition — because a guard on one and not the other is D-46.
     /// </remarks>
-    /// <summary>
-    /// Why a registered table cannot be published because an enterprise geodatabase versions or archives it — ADR-217,
-    /// the ArcGIS veteran's N6 — or null: a hosted layer, a file, a table nothing marks, or a database that could not be
-    /// asked.
-    /// </summary>
-    private static async Task<string?> GeodatabaseRefusalAsync(
-        IAdminCatalog catalog, LayerPublication publication, CancellationToken cancellation)
-    {
-        // Asked of the databases a geodatabase lives in — PostgreSQL, SQL Server and Oracle — and of no file.
-        if (await catalog.ConnectionStringOfAsync(publication.DataSourceId, cancellation).ConfigureAwait(false)
-                is not { Length: > 0 } connection
-            || GeoParquetLocator.KindOf(connection) is not (DataSourceKinds.PostGis or DataSourceKinds.SqlServer or DataSourceKinds.Oracle))
-        {
-            return null;
-        }
-
-        return await GeodatabaseRefusalOfAsync(connection, publication.SchemaName, publication.TableName, cancellation)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>The same question of a table by its source's connection — ADR-217; also the scan of what was published before it.</summary>
-    internal static async Task<string?> GeodatabaseRefusalOfAsync(
-        string connection, string schemaName, string tableName, CancellationToken cancellation)
-    {
-        if (SqlEngines.For(connection) is { } sql)
-        {
-            return await sql.GeodatabaseRefusalAsync(connection, schemaName, tableName, cancellation)
-                .ConfigureAwait(false);
-        }
-
-        // PostgreSQL: the columns, and the registry a geodatabase keeps as sde.sde_table_registry.
-        try
-        {
-            await using NpgsqlConnection open = new(StoreHosts.ForConnection(connection));
-            await open.OpenAsync(cancellation).ConfigureAwait(false);
-
-            List<string> columns = [];
-
-            await using (NpgsqlCommand command = new(
-                "select column_name from information_schema.columns where table_schema = @s and table_name = @t", open))
-            {
-                command.Parameters.AddWithValue("s", schemaName);
-                command.Parameters.AddWithValue("t", tableName);
-                await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
-
-                while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
-                {
-                    columns.Add(reader.GetString(0));
-                }
-            }
-
-            long? versioned = null;
-
-            await using (NpgsqlCommand command = new(
-                """
-                select r.registration_id from sde.sde_table_registry r
-                 where to_regclass('sde.sde_table_registry') is not null
-                   and lower(r.owner) = lower(@s) and lower(r.table_name) = lower(@t)
-                   and to_regclass(quote_ident(@s) || '.a' || r.registration_id) is not null
-                """, open))
-            {
-                command.Parameters.AddWithValue("s", schemaName);
-                command.Parameters.AddWithValue("t", tableName);
-
-                try
-                {
-                    if (await command.ExecuteScalarAsync(cancellation).ConfigureAwait(false) is { } id and not DBNull)
-                    {
-                        versioned = Convert.ToInt64(id, System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                }
-                catch (PostgresException missing) when (missing.SqlState is "42P01" or "3F000" or "42501")
-                {
-                    // No geodatabase registry here, or not readable: the columns still say what they say.
-                }
-            }
-
-            return GeodatabaseClasses.Refusal($"{schemaName}.{tableName}", columns, versioned);
-        }
-        catch (Exception e) when (e is NpgsqlException or ArgumentException or InvalidOperationException or TimeoutException)
-        {
-            return null;
-        }
-    }
-
     private static async Task<string?> TableSourceRefusalAsync(
         IAdminCatalog catalog, LayerPublication publication, CancellationToken cancellation)
     {
@@ -9903,12 +9908,15 @@ internal static partial class AdminEndpoints
 
             await using NpgsqlDataSource source = StoreHosts.Build(builder);
 
-            return await GeometryValidity.MeasureAsync(
-                source,
-                publication.SchemaName,
-                publication.TableName,
-                column,
-                cancellation).ConfigureAwait(false);
+            // ADR-389: a geodatabase's class is measured as it is read, not with every row it ever had.
+            LayerDefinition asRead = GeodatabaseSources.Definition(publication);
+
+            return asRead.Geodatabase is null
+                ? await GeometryValidity.MeasureAsync(
+                    source, publication.SchemaName, publication.TableName, column, cancellation).ConfigureAwait(false)
+                : await GeometryValidity.MeasureAsync(
+                    source, PostGisGeodatabase.Relation(asRead), LayerDefinition.Quote(asRead.ShapeColumn!), cancellation)
+                    .ConfigureAwait(false);
         }
         catch (Exception e) when (e is NpgsqlException or ArgumentException
             or InvalidOperationException or TimeoutException)
@@ -9972,6 +9980,20 @@ internal static partial class AdminEndpoints
 
             await using NpgsqlDataSource source = StoreHosts.Build(builder);
 
+            // ADR-389: Esri's shape type keeps the geodatabase's own number for a reference, looked up in its own register.
+            if (publication.Geodatabase is { StGeometry: true })
+            {
+                await using NpgsqlConnection open = await source.OpenConnectionAsync(cancellation).ConfigureAwait(false);
+                (int? held, _, _) = await PostgresGeodatabase.ShapeAsync(
+                    open, publication.SchemaName, publication.TableName, column, cancellation).ConfigureAwait(false);
+
+                return held is not { } stored
+                    ? null
+                    : new DeclaredReference(publication.Srid, stored, stored == publication.Srid
+                        ? null
+                        : $"the column holds EPSG:{stored} and this asked for EPSG:{publication.Srid}");
+            }
+
             return await DeclaredReference.MeasureAsync(
                 source,
                 publication.SchemaName,
@@ -9985,6 +10007,28 @@ internal static partial class AdminEndpoints
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Gives a layer just published from an enterprise geodatabase the labels, domains and subtypes kept there — ADR-389.
+    /// </summary>
+    private static async Task<object?> CarryGeodatabaseAsync(
+        HttpContext context,
+        string layerName,
+        string serviceName,
+        PostgresLayerCatalog layers,
+        ServiceContexts contexts,
+        IAdminCatalog catalog,
+        CancellationToken cancellation)
+    {
+        IReadOnlyList<PublishedLayer> named = await layers.NamedAsync(layerName, cancellation).ConfigureAwait(false);
+
+        return named.FirstOrDefault(l => string.Equals(l.ServiceName, serviceName, StringComparison.OrdinalIgnoreCase))
+                is { Definition.IsHosted: false } layer
+            ? await GeodatabaseSources.CarryAsync(
+                layer, contexts, catalog, context.RequestServices.GetRequiredService<IFieldDomainStore>(),
+                context.Features.Get<RequestPrincipal>()?.Principal.Id, cancellation).ConfigureAwait(false)
+            : null;
     }
 
     private static async Task PublishAsync(
@@ -10113,7 +10157,10 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        if (await GeodatabaseRefusalAsync(catalog, publication, cancellation).ConfigureAwait(false) is { } versioned)
+        (publication, string? versioned) =
+            await GeodatabaseSources.ForPublishAsync(catalog, publication, cancellation).ConfigureAwait(false);
+
+        if (versioned is not null)
         {
             await Refuse(context, 422, versioned).ConfigureAwait(false);
             return;
@@ -10247,6 +10294,9 @@ internal static partial class AdminEndpoints
             // ADR-071: its picture is drawn now, in the background, rather than by its first viewer.
             warmer.Enqueue(published.Id);
 
+            object? geodatabase = await CarryGeodatabaseAsync(
+                context, publication.Name, published.ServiceName, layers, contexts, catalog, cancellation).ConfigureAwait(false);
+
             object visibleRange = await SuggestAndStoreAsync(
                 publication.Name, published.ServiceName, layers, contexts, catalog, projector, cancellation)
                 .ConfigureAwait(false);
@@ -10321,6 +10371,10 @@ internal static partial class AdminEndpoints
 
                     // ADR-070: the scales it was given, measured from the data.
                     visibleRange,
+
+                    // ADR-389: how a geodatabase's class is read, and what its definitions gave the layer's fields.
+                    reads = publication.Geodatabase is { } reading ? GeodatabaseClasses.Says(reading) : null,
+                    geodatabase,
                 },
                 statusCode: StatusCodes.Status201Created).ExecuteAsync(context).ConfigureAwait(false);
         }
@@ -10353,7 +10407,11 @@ internal static partial class AdminEndpoints
     private static async Task ListLayersAsync(
         HttpContext context, IAdminCatalog catalog, HostSettings settings, CancellationToken cancellation)
     {
-        if (!await Authorize.RequireAsync(context, Privilege.AdminViewAllContent)
+        // `mine=true` is the caller's own part of the list, which a publisher reads too: Create join view offers it to every
+        // publisher and was answered 403 for whoever is not an administrator.
+        bool mine = context.Request.Query["mine"] == "true";
+
+        if (!await Authorize.RequireAsync(context, mine ? Privilege.ContentPublishFeatures : Privilege.AdminViewAllContent)
             .ConfigureAwait(false))
         {
             return;
@@ -10363,10 +10421,12 @@ internal static partial class AdminEndpoints
             await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+        HashSet<(string?, string, string)> names = NamesByService(layers);
+        layers = mine ? [.. layers.Where(l => LayerAccess.MayManage(l.Owner, current.Principal, current.Authorization))] : layers;
 
         await Results.Json(new
         {
-            layers = layers.Select(l => LayerRow(l, current, settings)),
+            layers = layers.Select(l => LayerRow(l, current, settings, names)),
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
@@ -10395,8 +10455,14 @@ internal static partial class AdminEndpoints
         HostSettings settings,
         CancellationToken cancellation)
     {
-        if (!await Authorize.RequireAsync(context, Privilege.AdminViewAllContent)
-            .ConfigureAwait(false))
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+        IReadOnlyList<AdminLayer> layers =
+            await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
+
+        // A layer's own owner reads its row as an administrator does; somebody else's is not said to exist.
+        if (!layers.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)
+                && LayerAccess.MayManage(l.Owner, current.Principal, current.Authorization))
+            && !await Authorize.RequireAsync(context, Privilege.AdminViewAllContent).ConfigureAwait(false))
         {
             return;
         }
@@ -10407,9 +10473,6 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        IReadOnlyList<AdminLayer> layers =
-            await catalog.ListLayersAsync(cancellation).ConfigureAwait(false);
-
         if (layers.Where(l => l.Id == found.Id).Select(l => (AdminLayer?)l).FirstOrDefault() is not { } layer)
         {
             // Resolved a moment ago and gone now: unpublished in between.
@@ -10417,12 +10480,22 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        await Results.Json(LayerRow(layer, context.Features.Get<RequestPrincipal>()!, settings))
+        if (!LayerAccess.MayManage(layer.Owner, current.Principal, current.Authorization)
+            && !await Authorize.RequireAsync(context, Privilege.AdminViewAllContent).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await Results.Json(LayerRow(layer, current, settings, NamesByService(layers)))
             .ExecuteAsync(context).ConfigureAwait(false);
     }
 
+    /// <summary>Which layer names each service has, in lower case.</summary>
+    private static HashSet<(string?, string, string)> NamesByService(IReadOnlyList<AdminLayer> layers) =>
+        [.. layers.Where(l => l.Hosted).Select(l => (l.Folder, l.Service, l.Name.ToLowerInvariant()))];
+
     /// <summary>How the admin API describes one layer, in the listing and on its own.</summary>
-    private static object LayerRow(AdminLayer l, RequestPrincipal current, HostSettings settings) => new
+    private static object LayerRow(AdminLayer l, RequestPrincipal current, HostSettings settings, HashSet<(string?, string, string)> names) => new
     {
         l.Id,
         l.Name,
@@ -10501,6 +10574,9 @@ internal static partial class AdminEndpoints
         geometryType = l.GeometryType is { } g && Enum.TryParse(g, out GeometryKind declared) && Enum.IsDefined(declared)
             ? ArcGisGeometryWriter.TypeName(declared)
             : null,
+
+        // ADR-371: 'work' or 'records' for a layer that a parcel fabric or a network made for itself, so that no list offers it as data.
+        keptByServer = l.Hosted ? Network.ParcelFabricEndpoints.KeptByServer(l.Name, n => names.Contains((l.Folder, l.Service, n.ToLowerInvariant()))) : null,
     };
 
     /// <remarks>
@@ -11675,7 +11751,7 @@ internal static partial class AdminEndpoints
             foreach (PublishedService source in services.Where(s => s.HasViews && theirs.Contains(Qualified(s))))
             {
                 string[] others = [.. services
-                    .Where(v => v.ViewOf == source.Id && !theirs.Contains(Qualified(v))).Select(v => $"'{Qualified(v)}'")];
+                    .Where(v => v.Reads(source.Id) && !theirs.Contains(Qualified(v))).Select(v => $"'{Qualified(v)}'")];
 
                 if (others.Length > 0)
                 {
@@ -12665,6 +12741,9 @@ internal static partial class AdminEndpoints
 
             arcGisServable = t.CandidateObjectIdColumn is not null,
             t.Writable,
+
+            // ADR-389: what the table is to an enterprise geodatabase and which of its rows are read, in a few words.
+            t.Geodatabase,
         }),
     };
 

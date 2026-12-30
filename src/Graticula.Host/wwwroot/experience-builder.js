@@ -6589,6 +6589,7 @@
   const owner = () => (S.item && S.item.owner) || (S.me && S.me.name) || "";
 
   /** Save: the draft as the resource config/config.json, added the first time and replaced after (format §1). */
+  let over = false;       // whether the author was told somebody else changed the draft, and may write over that
   async function save(quiet = false) {
     if (busy) return false;
     busy = true;
@@ -6598,6 +6599,17 @@
     const path = op => `/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/${op}`;
     const params = { f: "json", resourcesPrefix: "config", fileName: "config.json", text };
     try {
+      // Two people, or two tabs: the second to save is told before the first one's work is written over.
+      if (!over) {
+        let now = null;
+        try { now = await page.api(`/sharing/rest/content/items/${encodeURIComponent(page.itemId)}/resources/config/config.json`); }
+        catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
+        if (now && now.pages && !window.GraticulaDashboardPage.same(now, S.draftRead)) {
+          over = true;
+          tell("Not saved: this experience was changed in another tab or by someone else since you opened it. Press Save again to put yours in its place, or reload the page to go on from theirs.", true);
+          return false;
+        }
+      }
       try { await page.api(path(S.hasDraft ? "updateResources" : "addResources"), params, { method: "POST" }); }
       catch (e) {
         // Another tab may have added it, or a draft may have gone: the other call, once.
@@ -6606,6 +6618,8 @@
       }
       await saveWords(false);
       S.hasDraft = true;
+      S.draftRead = JSON.parse(text);
+      over = false;
       dirty = false;
       sayState();
       if (!quiet) tell("Saved as a draft. Publish it for the people you shared it with to see it.");

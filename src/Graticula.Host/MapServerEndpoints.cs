@@ -179,6 +179,18 @@ internal static class MapServerEndpoints
         string serviceItemId = PortalEndpoints.ItemIdOf(service, "MapServer");
         document = ServiceItem.Apply(context, document, serviceItemId);
 
+        // ADR-369: a branch-versioned service says so, and names its extension.
+        document = BranchVersioning.ApplyToService(context, document, service);
+
+        // ADR-370: so does one with a network, and it lists the network's own layer.
+        document = await Graticula.Host.Network.UtilityNetworkFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
+        // ADR-371: and one with a parcel fabric.
+        document = await Graticula.Host.Network.ParcelFabricFace.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
+        // ADR-378: and one with a linear referencing system.
+        document = await Graticula.Host.Network.LinearReferencingEndpoints.ApplyToServiceAsync(context, document, service).ConfigureAwait(false);
+
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
             string path = context.Request.Path;
@@ -303,9 +315,10 @@ internal static class MapServerEndpoints
             layer.Definition.IntegerIdentityColumn,
             FeatureServerMetadataWriter.TimeInfo(time is null ? null : (time.Field, time.From, time.Until)),
             FeatureServerMetadataWriter.ArchivingInfo(described),
-            layer.ServiceCopyrightText);
+            layer.ServiceCopyrightText,
+            described.StoredOrdinates);
 
-        return (document, described);
+        return (BranchVersioning.ApplyToLayer(context, document, layer), described);
     }
 
     /// <summary>

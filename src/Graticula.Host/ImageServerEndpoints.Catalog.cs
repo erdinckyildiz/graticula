@@ -207,7 +207,40 @@ internal static partial class ImageServerEndpoints
         }
 
         NpgsqlDataSource db = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
-        string rows = JsonSerializer.Serialize(images.Select(i => new Dictionary<string, object?>
+        await using NpgsqlCommand command = db.CreateCommand($"select \"OBJECTID\" from {CatalogRows} where {parsed.Sql}");
+
+        // The parser's own names, @w0 and on, as every PostgreSQL face binds them.
+        for (int i = 0; i < parsed.Parameters.Count; i++)
+        {
+            command.Parameters.AddWithValue("w" + i.ToString(CultureInfo.InvariantCulture), parsed.Parameters[i] ?? DBNull.Value);
+        }
+
+        command.Parameters.AddWithValue("catalog_rows", RowsOf(images).ToJsonString());
+        HashSet<int> kept = [];
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+        {
+            kept.Add(reader.GetInt32(0));
+        }
+
+        return (kept, null);
+    }
+
+    /// <summary>The catalog's rows, given to a statement as JSON under <c>@catalog_rows</c>.</summary>
+    private const string CatalogRows =
+        """
+        jsonb_to_recordset(@catalog_rows::jsonb)
+            as t("OBJECTID" integer, "Name" text, "AcquisitionDate" timestamptz, "ZOrder" integer,
+                 "Variable" text, "Dimensions" text,
+                 "LowPS" double precision, "CenterX" double precision, "CenterY" double precision,
+                 "Shape_Area" double precision)
+        """;
+
+    /// <summary>The catalog's rows as JSON, by the names its fields are listed under.</summary>
+    internal static System.Text.Json.Nodes.JsonArray RowsOf(IEnumerable<CatalogImage> images) =>
+        (System.Text.Json.Nodes.JsonArray)JsonSerializer.SerializeToNode(images.Select(i => new Dictionary<string, object?>
         {
             ["OBJECTID"] = i.Id,
             ["Name"] = i.Name,
@@ -219,36 +252,46 @@ internal static partial class ImageServerEndpoints
             ["CenterX"] = (i.Extent.MinX + i.Extent.MaxX) / 2,
             ["CenterY"] = (i.Extent.MinY + i.Extent.MaxY) / 2,
             ["Shape_Area"] = i.Extent.Width * i.Extent.Height,
-        }));
+        }))!;
 
-        await using NpgsqlCommand command = db.CreateCommand(
-            string.Create(CultureInfo.InvariantCulture,
-                $"""
-                select "OBJECTID" from jsonb_to_recordset(@catalog_rows::jsonb)
-                    as t("OBJECTID" integer, "Name" text, "AcquisitionDate" timestamptz, "ZOrder" integer,
-                         "Variable" text, "Dimensions" text,
-                         "LowPS" double precision, "CenterX" double precision, "CenterY" double precision,
-                         "Shape_Area" double precision)
-                 where {parsed.Sql}
-                """));
-
-        // The parser's own names, @w0 and on, as every PostgreSQL face binds them.
-        for (int i = 0; i < parsed.Parameters.Count; i++)
+    /// <summary>
+    /// What a SQL expression comes to for each image, by its id — ADR-376: read by the parser a statistic's expression goes
+    /// through, so nothing a caller wrote is pasted into a statement.
+    /// </summary>
+    internal static async Task<(Dictionary<int, object?>? Values, string? Error)> CalculateAsync(
+        IServiceProvider services, IReadOnlyList<CatalogImage> images, string expression, CancellationToken cancellation)
+    {
+        if (!StatisticExpression.TryParse(expression, CatalogTypes, LayerDefinition.Quote, 0, out BoundExpression? bound, out string? error))
         {
-            command.Parameters.AddWithValue("w" + i.ToString(CultureInfo.InvariantCulture), parsed.Parameters[i] ?? DBNull.Value);
+            return (null, $"The expression could not be read. {error}");
         }
 
-        command.Parameters.AddWithValue("catalog_rows", rows);
-        HashSet<int> kept = [];
+        await using NpgsqlCommand command = services.GetRequiredService<NpgsqlDataSource>()
+            .CreateCommand($"select \"OBJECTID\", {bound!.Sql} from {CatalogRows}");
 
-        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
-
-        while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+        foreach ((string name, object? value) in bound.Parameters)
         {
-            kept.Add(reader.GetInt32(0));
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
         }
 
-        return (kept, null);
+        command.Parameters.AddWithValue("catalog_rows", RowsOf(images).ToJsonString());
+        Dictionary<int, object?> values = [];
+
+        try
+        {
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+
+            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+            {
+                values[reader.GetInt32(0)] = await reader.IsDBNullAsync(1, cancellation).ConfigureAwait(false) ? null : reader.GetValue(1);
+            }
+        }
+        catch (PostgresException refused)
+        {
+            return (null, $"The expression could not be computed: {refused.MessageText}");
+        }
+
+        return (values, null);
     }
 
     /// <summary>

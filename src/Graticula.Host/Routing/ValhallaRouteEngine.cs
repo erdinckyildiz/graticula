@@ -37,6 +37,13 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
 
     private readonly HttpClient _http;
     private readonly RoutingSettings _settings;
+    private readonly bool _shared;
+
+    /// <summary>The costing asked for: the operator's, or what one question travels by (<see cref="With"/>).</summary>
+    private readonly string _costing;
+
+    /// <summary>Areas travel may not enter, each a closed ring of longitude and latitude.</summary>
+    private readonly IReadOnlyList<IReadOnlyList<RoutePosition>> _areas;
 
     /// <summary>Creates the engine.</summary>
     /// <param name="settings">Where Valhalla is and how to ask it.</param>
@@ -46,6 +53,8 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
         ArgumentNullException.ThrowIfNull(settings);
 
         _settings = settings;
+        _costing = settings.Costing;
+        _areas = [];
         _http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false })
         {
             Timeout = settings.Timeout,
@@ -53,8 +62,96 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
         };
     }
 
+    private ValhallaRouteEngine(ValhallaRouteEngine engine, string costing, IReadOnlyList<IReadOnlyList<RoutePosition>> areas)
+    {
+        _settings = engine._settings;
+        _http = engine._http;
+        _costing = costing;
+        _areas = areas;
+        _shared = true;
+    }
+
+    /// <summary>
+    /// This engine, travelling by <paramref name="costing"/> and keeping out of <paramref name="areas"/> — what an
+    /// analysis task asks (ADR-376 §5.6). It uses this engine's connection, which stays this engine's to close.
+    /// </summary>
+    /// <param name="costing">A Valhalla costing model, or null for the operator's.</param>
+    /// <param name="areas">The areas, as Valhalla's <c>exclude_polygons</c>.</param>
+    /// <returns>The engine to ask.</returns>
+    public ValhallaRouteEngine With(string? costing, IReadOnlyList<IReadOnlyList<RoutePosition>> areas) =>
+        new(this, costing ?? _settings.Costing, areas);
+
     /// <inheritdoc/>
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        if (!_shared)
+        {
+            _http.Dispose();
+        }
+    }
+
+    /// <summary>The most of an expansion read: every street within reach is many times a route's answer.</summary>
+    private const int MaximumExpansionBytes = 64 * 1024 * 1024;
+
+    /// <summary>
+    /// The streets reached from (or, reversed, to) a position within a limit, with the cost where each begins and ends —
+    /// Valhalla's <c>/expansion</c> (https://valhalla.github.io/valhalla/api/expansion/api-reference/): the edges its
+    /// isochrone settles. An edge's cost at its start is its predecessor's at its end.
+    /// </summary>
+    /// <param name="origin">Where travel starts, or ends.</param>
+    /// <param name="limit">Minutes, or metres.</param>
+    /// <param name="metric">The limit's metric.</param>
+    /// <param name="reverse">True for travel towards the position.</param>
+    /// <param name="avoid">Positions travel may not pass.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Each street, or null when the position is on no road.</returns>
+    public async Task<IReadOnlyList<(IReadOnlyList<RoutePosition> Line, double From, double To)>?> StreetsAsync(
+        RoutePosition origin, double limit, RouteMetric metric, bool reverse, IReadOnlyList<RoutePosition> avoid, CancellationToken cancellationToken)
+    {
+        JsonObject request = Base(RouteMetric.Minutes, avoid);
+        request["action"] = "isochrone";
+        request["locations"] = Locations([origin], null);
+        request["reverse"] = reverse;
+        request["skip_opposites"] = true;
+        request["contours"] = new JsonArray(metric == RouteMetric.Minutes
+            ? new JsonObject { ["time"] = limit }
+            : new JsonObject { ["distance"] = limit / 1000 });
+        request["expansion_properties"] = new JsonArray("duration", "distance", "edge_id", "pred_edge_id");
+
+        if (await AskAsync("expansion", request, cancellationToken, MaximumExpansionBytes).ConfigureAwait(false) is not { } answer)
+        {
+            return null;
+        }
+
+        List<(List<RoutePosition> Line, double Cost, long Before)> edges = [];
+        Dictionary<long, double> settled = [];
+
+        foreach (JsonObject feature in (answer["features"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (feature["geometry"]?["coordinates"] is not JsonArray line || feature["properties"] is not JsonObject said)
+            {
+                continue;
+            }
+
+            // Seconds and metres.
+            double cost = metric == RouteMetric.Minutes ? Number(said["duration"]) / 60 : Number(said["distance"]);
+            long id = Long(said["edge_id"]), before = Long(said["pred_edge_id"]);
+            List<RoutePosition> points = [.. line.OfType<JsonArray>().Where(c => c.Count >= 2).Select(c => new RoutePosition(Number(c[0]), Number(c[1])))];
+
+            if (points.Count < 2 || !double.IsFinite(cost))
+            {
+                continue;
+            }
+
+            settled[id] = settled.TryGetValue(id, out double held) ? Math.Min(held, cost) : cost;
+            edges.Add((points, cost, before));
+        }
+
+        return [.. edges.Select(e => ((IReadOnlyList<RoutePosition>)e.Line, Math.Min(e.Cost, settled.GetValueOrDefault(e.Before, 0)), e.Cost))
+            .Where(e => e.Item2 < limit)];
+    }
+
+    private static long Long(JsonNode? node) => node is JsonValue v && v.TryGetValue(out long n) ? n : -1;
 
     /// <inheritdoc/>
     public async Task<EngineRoute?> RouteAsync(
@@ -301,12 +398,18 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
 
     private JsonObject Base(RouteMetric metric, IReadOnlyList<RoutePosition> avoid)
     {
-        JsonObject request = new() { ["costing"] = _settings.Costing };
+        JsonObject request = new() { ["costing"] = _costing };
+
+        if (_areas.Count > 0)
+        {
+            request["exclude_polygons"] = new JsonArray([.. _areas.Select(ring => (JsonNode)new JsonArray(
+                [.. ring.Select(p => (JsonNode)new JsonArray(p.Lon, p.Lat))]))]);
+        }
 
         // Valhalla's costing options have `shortest`, which minimises distance instead of time.
         if (metric == RouteMetric.Meters)
         {
-            request["costing_options"] = new JsonObject { [_settings.Costing] = new JsonObject { ["shortest"] = true } };
+            request["costing_options"] = new JsonObject { [_costing] = new JsonObject { ["shortest"] = true } };
         }
 
         if (avoid is { Count: > 0 })
@@ -331,14 +434,17 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
         })]);
 
     /// <summary>Posts one request; the answer, or null when Valhalla said the request has no solution.</summary>
-    private async Task<JsonObject?> AskAsync(string action, JsonObject request, CancellationToken cancellationToken)
+    private async Task<JsonObject?> AskAsync(string action, JsonObject request, CancellationToken cancellationToken, int most = MaximumResponseBytes)
     {
         HttpResponseMessage response;
+        bool large = most > MaximumResponseBytes;
 
         try
         {
             using StringContent body = new(request.ToJsonString(), Encoding.UTF8, "application/json");
-            response = await _http.PostAsync(new Uri(_settings.ValhallaUrl, action), body, cancellationToken).ConfigureAwait(false);
+            using HttpRequestMessage asked = new(HttpMethod.Post, new Uri(_settings.ValhallaUrl, action)) { Content = body };
+            response = await _http.SendAsync(
+                asked, large ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
@@ -352,9 +458,11 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
 
             try
             {
-                answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)) as JsonObject;
+                answer = JsonNode.Parse(large
+                    ? await ReadAtMostAsync(response.Content, most, cancellationToken).ConfigureAwait(false)
+                    : await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)) as JsonObject;
             }
-            catch (Exception e) when (e is JsonException or HttpRequestException)
+            catch (Exception e) when (e is JsonException or HttpRequestException or System.IO.IOException)
             {
                 throw new RouteEngineUnavailableException($"The routing engine's answer to {action} could not be read.", e);
             }
@@ -372,6 +480,27 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
             throw new RouteEngineUnavailableException(
                 $"The routing engine refused {action} ({(int)response.StatusCode}{(answer?["error_code"] is { } code ? $", error {code}" : string.Empty)}).");
         }
+    }
+
+    /// <summary>The body as text, refused past <paramref name="most"/> bytes: the client's own bound is for a small answer.</summary>
+    private static async Task<string> ReadAtMostAsync(HttpContent content, int most, CancellationToken cancellationToken)
+    {
+        await using System.IO.Stream stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using System.IO.MemoryStream held = new();
+        byte[] buffer = new byte[81920];
+        int read;
+
+        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (held.Length + read > most)
+            {
+                throw new HttpRequestException("The answer is larger than is read.");
+            }
+
+            held.Write(buffer, 0, read);
+        }
+
+        return Encoding.UTF8.GetString(held.GetBuffer(), 0, (int)held.Length);
     }
 
     private static double Number(JsonNode? node) =>

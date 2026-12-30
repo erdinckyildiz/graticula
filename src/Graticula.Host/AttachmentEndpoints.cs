@@ -578,7 +578,7 @@ internal static class AttachmentEndpoints
     /// nothing for REST to agree with.
     /// </remarks>
     private static bool KeepsGlobalIds(PublishedLayer? layer, IAttachmentStore store) =>
-        layer is not null && layer.Definition.IsHosted && store is IAttachmentSync;
+        layer is not null && layer.Definition.IsHosted && (store is IAttachmentSync || layer.VersionId is not null);
 
     /// <summary>A feature as a view shows it: who created it and its GlobalID, where the layer records them.</summary>
     private sealed record SeenFeature(string? Creator, Guid? GlobalId);
@@ -1414,7 +1414,8 @@ internal static class AttachmentEndpoints
     /// </summary>
     private static Task RaiseAsync(HttpContext context, string changeType, long objectId, IEnumerable<int> attachmentIds, CancellationToken cancellation)
     {
-        if (context.Items[ResolvedLayer] is not PublishedLayer layer || context.RequestServices.GetService<WebhookRaiser>() is not { } raiser)
+        // ADR-369: nobody else sees a named version's change until it is posted, and the post raises its own event.
+        if (context.Items[ResolvedLayer] is not PublishedLayer { VersionId: null } layer || context.RequestServices.GetService<WebhookRaiser>() is not { } raiser)
         {
             return Task.CompletedTask;
         }
@@ -1478,6 +1479,14 @@ internal static class AttachmentEndpoints
         if (!write && CapabilityCeilings.Refuses(layer, "Query"))
         {
             await Refuse(context, 403, CapabilityCeilings.Explain(layer, "Query")).ConfigureAwait(false);
+            return null;
+        }
+
+        // ADR-369: the version it names is the caller's to edit, and nobody else has it open.
+        if (write && layer.ServiceBranchVersioned
+            && await BranchVersioning.EditRefusalAsync(context, layer, cancellation).ConfigureAwait(false) is { } held)
+        {
+            await Refuse(context, held.Status, held.Message).ConfigureAwait(false);
             return null;
         }
 

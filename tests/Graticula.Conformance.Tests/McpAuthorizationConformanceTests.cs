@@ -367,18 +367,45 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
             rawList.Dispose();
             string[] tools = [.. listed!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>())];
             Assert.Contains("apply_edits", tools);
+            Assert.DoesNotContain("share_item", tools);
+            Assert.DoesNotContain("delete_item", tools);
 
             // ---- 7b. the connector's token, sent as the browsing cookie, is not exchanged for a wider session (ADR-342 §5.11)
             (HttpStatusCode widened, string widenedBody) = await ExchangeAsCookieAsync(browser, root, access);
             Assert.Equal(HttpStatusCode.Unauthorized, widened);
             Assert.DoesNotContain("\"token\"", widenedBody, StringComparison.Ordinal);
 
-            // ---- 8. the administration tier is on, and the connector's token still does not open /admin: a REST refusal, in REST's words
+            // ---- 8. the administration tier is on, and the connector's token still runs none of its tools
             (_, JsonObject? adminCall, HttpResponseMessage rawAdmin) = await McpAsync(browser, root, access, "tools/call",
                 new JsonObject { ["name"] = "list_data_sources", ["arguments"] = new JsonObject() });
             rawAdmin.Dispose();
             Assert.True(adminCall!["result"]!["isError"]!.GetValue<bool>(), adminCall.ToJsonString());
             Assert.Contains("remote AI connector", adminCall["result"]!["content"]![1]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
+
+            // ---- 8b. making a form is an edit tool, so the connector has it (§5.5); the same address asked for directly stays closed
+            (_, JsonObject? formCall, HttpResponseMessage rawForm) = await McpAsync(browser, root, access, "tools/call",
+                new JsonObject
+                {
+                    ["name"] = "create_form",
+                    ["arguments"] = new JsonObject
+                    {
+                        ["title"] = "zz connector form",
+                        ["questions"] = new JsonArray(new JsonObject { ["type"] = "text", ["name"] = "species", ["label"] = "Species" }),
+                    },
+                });
+            rawForm.Dispose();
+            Assert.False(formCall!["result"]!["isError"]!.GetValue<bool>(), formCall.ToJsonString());
+            string formId = JsonNode.Parse(formCall["result"]!["content"]![1]!["text"]!.GetValue<string>())!["id"]!.GetValue<string>();
+            (HttpStatusCode directly, _) = await RequestAsync(HttpMethod.Get, $"{root}/admin/forms/{formId}", access, null);
+            // 404 for a form the caller may not open, as for one that is not there: the token is nobody at this address.
+            Assert.True(directly is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"The connector's token opened /admin/forms: {(int)directly}");
+            (_, JsonObject? shareCall, HttpResponseMessage rawShare) = await McpAsync(browser, root, access, "tools/call",
+                new JsonObject { ["name"] = "share_item", ["arguments"] = new JsonObject { ["id"] = formId, ["everyone"] = true } });
+            rawShare.Dispose();
+            Assert.True(shareCall!["result"]!["isError"]!.GetValue<bool>(), shareCall.ToJsonString());
+            (HttpStatusCode formDeleted, string formDeletedBody) = await PostFormAsync(
+                $"{root}/sharing/rest/content/users/{user}/items/{formId}/delete", admin, new() { ["f"] = "json", ["permanentDelete"] = "true" });
+            Assert.True(formDeleted == HttpStatusCode.OK, formDeletedBody);
 
             // ---- 9. audience: the same token is not a token anywhere else (RFC 8707; §Token Handling)
             using (HttpRequestMessage elsewhere = new(HttpMethod.Get, $"{root}/sharing/rest/portals/self?f=json"))

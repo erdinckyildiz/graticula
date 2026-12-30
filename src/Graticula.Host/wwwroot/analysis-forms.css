@@ -1,0 +1,27 @@
+/* The catalogue's forms (analysis-forms.js, ADR-376 §5.11), alike in an item's dialog, the map and a scene. */
+#azOptions .optional { font-weight: 400; color: var(--muted); }
+#azOptions .azmore, #azAnswer .azmore { margin: 14px 0; }
+#azOptions .azmore > summary, #azAnswer .azmore > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+#azOptions [data-az-rows] { display: grid; gap: 8px; }
+#azOptions .azitem { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; margin: 0; }
+#azOptions .azitem > select { flex: 1 1 130px; min-width: 0; }
+#azOptions .azitem > input[type="text"] { flex: 1 1 90px; min-width: 0; width: auto; }
+#azOptions .azitem > .check { margin: 0; }
+#azOptions .aznamed { display: grid; gap: 2px; flex: 1 1 130px; min-width: 0; font-size: 12.5px; }
+#azOptions .aznamed > :is(select, input) { width: 100%; min-width: 0; }
+#azOptions .azitem > .fielderror { flex: 1 1 100%; }
+#azOptions .azshort { flex: 0 1 76px; }
+#azOptions :is(fieldset.offered, .azrow) { margin-block-end: 10px; }
+#azOptions .azcondition { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px 10px; }
+#azOptions .azcondition legend { font-weight: 600; padding: 0 4px; margin: 0; }
+#azOptions .azcondition > span { display: flex; flex: 1 1 100%; gap: 8px; min-width: 0; }
+#azOptions .azcondition > span > :is(select, input) { flex: 1 1 0; min-width: 0; }
+#azOptions .azcondition > [hidden], #azOptions .azcondition > span[hidden] { display: none; }
+#azOptions [data-az-boxes] { max-height: 190px; overflow: auto; }
+#azOptions [data-az-add] { justify-self: start; margin-top: 8px; }
+#azOptions :is(input, select, textarea) { max-width: 100%; }
+#azOptions textarea, #azAnswer textarea { width: 100%; box-sizing: border-box; font: 12.5px/1.45 ui-monospace, Consolas, monospace; }
+#azOptions label, #azAnswer li, #azOptions .hint { overflow-wrap: anywhere; }
+#azAnswer { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 6px; }
+#azAnswer ul { margin: 4px 0; padding-inline-start: 20px; font-size: 13px; }
+@media (max-width: 480px) { #azOptions .azcondition > select[data-c="relation"] { flex-basis: 100%; } }

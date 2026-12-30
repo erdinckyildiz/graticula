@@ -31,7 +31,8 @@ public sealed class OracleDataSourceProbeTests
 
         // Phase 1 reads; editing waits on the writer (condition 6).
         // ADR-205 phase 2: the test user owns these tables, so they are offered as editable.
-        Assert.All(result.Tables, t => Assert.True(t.Writable));
+        // A geodatabase's class is never editable (ADR-389); OracleGeodatabaseTests may be making some meanwhile.
+        Assert.All(result.Tables.Where(t => t.Geodatabase is null), t => Assert.True(t.Writable));
     }
 
     [Fact]

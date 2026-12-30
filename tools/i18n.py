@@ -27,6 +27,18 @@ LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 # forms/api.js runs on another site's page, which loads no locale: its few words are for that site's developer.
 SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
+# Names of the CIM's own, which a symbol's document carries and no reader sees (ADR-373).
+CIM_NAMES = {"MySlope.py", "MySlope.rft.xml", "MySlope.rft.json", "{0}{1}px sans-serif", "JustBegin", "JustEnd", "LineBeginning", "LineEnd", "LineMiddle", "SegmentMidpoint", "WithFullGap", "WithHalfGap",
+             "FaceNearPlane", "Scale+Transparency", "cimplay ol-unselectable ol-control",
+             # Names of fields, tasks and a shader, sent or compared as they are (2026-12-29).
+             "AcquisitionDate", "Aerial360Video", "AerialFrameVideo", "CreateImageCollection", "DeleteImageCollection",
+             "GimbalPitchDegree", "GimbalRollDegree", "GimbalYawDegree", "GraticulaGlow", "ImageGeometry", "LabelSymbol3D",
+             "OrientedImageryLayer", "PoseHeadingDegrees", "ProjectionType", "RelativeAltitude", "SequenceOrder",
+             "Terrestrial360Video", "TerrestrialFrameVideo",
+             # Names of a linear referencing system's own, and what its screen asks a layer for (ADR-378).
+             "AddingEuclideanDistance", "AddingIncrement", "FeetUs", "HonorReferentLocation", "HonorRouteMeasure", "LeftAndRight",
+             "MilesUs", "Retire", "Snap", "StayPut", "SteppingIncrement", "todate IS NULL", "({0}) AND locerror <> 'No Error'", "JobResult",
+             "({0}) AND (routename = {1} OR routeid = {2} OR UPPER(routename) = {3} OR UPPER(routeid) = {4})"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 
 
@@ -36,7 +48,7 @@ def squash(text):
 
 # A word is something a person reads: letters, and either a space or a capital first letter, and nothing that looks
 # like code, a selector, a path, an identifier or a format.
-CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|let|var)\b|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
+CODEISH = re.compile(r"^[#.\[:@/]|=>|\bfunction\b\s*\w*\s*\(|\b(return|const|var)\b|\blet\s+[\[{\w][^=]*=|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
                      r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
                      # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
@@ -48,16 +60,21 @@ def is_word(text, markup=False):
     so the guards against JavaScript the reader mistook for words are not applied to it — they refused a page's
     "(UTC);" and its "). Only a member…" after a <span>, and left both in English (2026-12-13)."""
     t = squash(text)
-    if len(t) < 2 or len(t) > 1500:
+    if len(t) < 2 or len(t) > 1500 or t in CIM_NAMES:
         return False
     # Judged without its values: "On, offering {0} tools.{1}" ends in a brace only because a value ends it, and was
     # refused as code until 2026-12-13.
     # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
-    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?", t) is not None
+    # So is the count as a sentence ("{0} categories.", "{0} saved."), 2026-12-27. A word between two values stays out
+    # ("{0} by {1}"): as a pattern it would match titles people wrote, and translate the middle of them.
+    counted = re.fullmatch(r"\{\d+\} [a-z]+²?(\{\d+\})?\.?", t) is not None
+    # One word in brackets is a remark beside a label — "(optional)" — and was left in English everywhere until 2026-12-29.
+    if re.fullmatch(r"\((optional|required|paused|none|empty|unknown|default|hidden|off|on)\)", t):
+        return True
     # A state and its qualifier — "Started, failing" — is words, though a list of identifiers is written the same way;
     # the capital that begins it is what a list of keys or classes does not have (D-652).
     qualified = re.fullmatch(r"[A-Z][a-z]+(, [a-z]+( [a-z]+)*)+", t) is not None
-    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
+    if not markup and not counted and not qualified and CODEISH.search(re.sub(r"\{\d+\}", "", re.sub(r"^\{\d+\}[.:] (?=\{|[A-Za-z])", "", t)).strip() or t):
         return False
     # Already another language's (the form app's Turkish words sit beside their English keys).
     if re.search(r"[ğışĞİŞ]|\b(ve|bir|için|değil|olarak|önce)\b", t):
@@ -65,7 +82,7 @@ def is_word(text, markup=False):
     if not markup and "//" in t and not re.search(r"https?://", t):
         return False
     # Code the reader mistook for text, where a regular expression or a quote in a comment put it out of step.
-    if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
+    if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|^Handoff \d|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
         return False
     # A field and a direction, as an orderByFields clause writes them ("N DESC", "COUNT_KIND ASC"): a query's, never read.
     if re.fullmatch(r"[A-Z_][A-Z0-9_]* (ASC|DESC)", t):
@@ -73,6 +90,9 @@ def is_word(text, markup=False):
     # A constant of a format written in capitals with spaces ("CURRENT MAP EXTENT", a Print's extent type): a value the
     # page compares, never shown (2026-12-22).
     if re.fullmatch(r"[A-Z][A-Z0-9_]*( [A-Z][A-Z0-9_]*)+", t):
+        return False
+    # A drawing's path, a portal search, a CSS filter and a shader's line (2026-12-29).
+    if not markup and re.search(r"^[Mm][\d. ]+[A-Za-z][\w ,.\-]*\d$|\btype:\"|\baccess:\w|^brightness\(|\bczm_|^\{\d\}(Path)?(Prefix|Suffix)$", t):
         return False
     letters = sum(ch.isalpha() for ch in t)
     # A unit symbol after its number ("{0} m", "{0} m²") is read, however short (ux review 6 of step 13, D8).
@@ -110,10 +130,35 @@ def is_word(text, markup=False):
 
 
 # ------------------------------------------------------------------------------------------------ JavaScript reading
+def as_said(source, literals):
+    """
+    The texts a list of literals makes, as (line, parts): each literal, and each run of them that + joins around simple
+    values, which is one sentence: 'Page ' + n + ' of ' + total. Pieces with only a + between them are never said alone.
+    """
+    out, k = [], 0
+    while k < len(literals):
+        line, parts, _, _ = literals[k]
+        joined, alone, piece, j = list(parts), [], list(parts), k
+        while j + 1 < len(literals):
+            gap = source[literals[j][3]:literals[j + 1][2]]
+            if re.fullmatch(r"\s*\+\s*", gap):
+                joined.extend(literals[j + 1][1]); piece.extend(literals[j + 1][1]); j += 1; continue
+            m = re.fullmatch(r"\s*\+\s*([^;,'\"`{}?:\n]{1,80}?)\s*\+\s*", gap)
+            if m and m.group(1).count("(") == m.group(1).count(")") and not re.search(r"\b(return|var|let|const)\b|[=<>!]=?", m.group(1).replace("=>", "")):
+                alone.append((line, piece)); piece = list(literals[j + 1][1])
+                joined.append(None); joined.extend(literals[j + 1][1]); j += 1; continue
+            break
+        out.extend(alone + [(line, piece)])
+        if alone:
+            out.append((line, joined))
+        k = j + 1
+    return out
+
+
 def js_literals(source):
     """
     Every string and template literal in a script, as (line, parts): a part is a str, or None where a value is written in.
-    Comments and regular expressions are skipped. Strings joined with + are not joined here; split_runs does that.
+    Comments and regular expressions are skipped. Strings joined with + are not joined here; as_said does that, and has done it for those inside a ${}.
     """
     out = []
     i, n, line = 0, len(source), 1
@@ -167,10 +212,10 @@ def js_literals(source):
             if ch in " \t\r":
                 j += 1; continue
             if ch in "\"'":
-                k, text = read_string(j); inner.append((line, [text])); j = k; sig = "str"; continue
+                k, text = read_string(j); inner.append((line, [text], j, k)); j = k; sig = "str"; continue
             if ch == "`":
                 start_line = line
-                k, parts = read_template(j); inner.append((start_line, parts)); j = k; sig = "str"; continue
+                k, parts = read_template(j); inner.append((start_line, parts, j, k)); j = k; sig = "str"; continue
             if ch == "/" and j + 1 < n and source[j + 1] == "/":
                 while j < n and source[j] != "\n": j += 1
                 continue
@@ -186,9 +231,9 @@ def js_literals(source):
             if ch == "{": depth += 1
             elif ch == "}":
                 depth -= 1
-                if depth == 0: return j + 1, inner
+                if depth == 0: return j + 1, as_said(source, inner)
             sig = ch; j += 1
-        return j, inner
+        return j, as_said(source, inner)
 
     def read_string(j):
         quote = source[j]; k = j + 1; buf = []
@@ -310,24 +355,7 @@ def from_scripts(catalog):
                 if re.search(r"\n(/\*\*|function |async function )", source[start:end]):
                     raise SystemExit(f"{rel}:{line}: a literal here runs over a doc comment or a function, so this reader "
                                      "lost its place — usually a regular expression it took for something else.")
-            queue = [(line, parts) for line, parts, _, _ in literals]
-            # 'Page ' + n + ' of ' + total is one sentence: literals joined by + around simple values are a pattern too.
-            k = 0
-            while k < len(literals):
-                line, parts, start, end = literals[k]
-                joined = list(parts)
-                j = k
-                while j + 1 < len(literals):
-                    gap = source[literals[j][3]:literals[j + 1][2]]
-                    if re.fullmatch(r"\s*\+\s*", gap):
-                        joined.extend(literals[j + 1][1]); j += 1; continue
-                    m = re.fullmatch(r"\s*\+\s*([^;,'\"`{}?:\n]{1,80}?)\s*\+\s*", gap)
-                    if m and m.group(1).count("(") == m.group(1).count(")") and not re.search(r"\b(return|var|let|const)\b|[=<>!]=?", m.group(1).replace("=>", "")):
-                        joined.append(None); joined.extend(literals[j + 1][1]); j += 1; continue
-                    break
-                if j > k:
-                    queue.append((line, joined))
-                k = j + 1
+            queue = as_said(source, literals)
             while queue:
                 line, parts = queue.pop()
                 flat, nested = flatten(parts)
@@ -428,12 +456,390 @@ def from_itself(catalog):
         catalog.setdefault(m.group(1), set()).add(f"i18n.js:{line}")
 
 
+def refusals():
+    """The server's sentences a view's dialog shows (VIEW_REFUSALS in console.js): words whatever they look like. One
+    that holds the word "function" was taken for code, and no language had it while coverage said nothing was missing
+    (2026-12-27)."""
+    with open(os.path.join(WWW, "console.js"), encoding="utf-8") as f:
+        listed = re.search(r"const VIEW_REFUSALS = \[(.*?)\n\];", f.read(), re.S).group(1)
+    return [json.loads(f'"{one}"') for one in re.findall(r'^  \["\w+", "((?:[^"\\]|\\.)*)"\],$', listed, re.M)]
+
+
+# What the server answers wherever a name is chosen (ErrorResponse.cs, 23505): said on many screens, written on none.
+SERVER_SAYS = [
+    # A data source's platform and authentication.
+    "MySQL or MariaDB",
+    "GeoParquet folder",
+    "GeoParquet on the web or in S3",
+    "DuckDB file",
+    "PostgreSQL with PostGIS",
+    "None (files on this server)",
+    "Access token",
+    "Database authentication",
+    # What an enterprise geodatabase's class is to a listing and a publish (GeodatabaseClasses.cs, GeodatabaseSources.cs,
+    # Postgres/Oracle/SqlServerGeodatabase.cs; ADR-389).
+    "Branch versioned: the default version is read",
+    "Archived: the current rows are read",
+    "Versioned: the default version is read",
+    "Esri ST_GEOMETRY",
+    "'{0}' is branch versioned in an enterprise geodatabase, and this account cannot see all of the columns its default "
+    "version is told from: the object id, GDB_FROM_DATE and GDB_IS_DELETE. Grant select on the whole table (ADR-389).",
+    "'{0}' is versioned in an enterprise geodatabase (registration {1}): its edits are kept in delta tables beside it, and it "
+    "is read through its versioned view, '{2}', which is not there or which this account may not read. Make the view with "
+    "ArcGIS Pro's Create Versioned View tool, or grant select on it (ADR-389).",
+    "'{0}' is a column the geodatabase numbers its own history with, and a feature's number in it changes with every edit. "
+    "Name the class's object id, '{1}' instead.",
+    "Its column {0} holds no shape yet, and a geodatabase's reference is read from one.",
+    "Its shapes are in the geodatabase's spatial reference {0}, which names no EPSG code this server could look up.",
+    "It has no whole-number object id column, which ArcGIS needs.",
+    "The geodatabase's labels, domains and subtypes could not be read, so the layer has its column names.",
+    "The edits of '{0}' are not tracked: {1}.",
+    "Layer '{0}' cannot be edited: {1}.",
+    "it is read from an enterprise geodatabase whose table keeps more than the rows a reader sees, or a shape type only "
+    "ArcGIS writes, so it is served read only (ADR-389). Edit it with ArcGIS, or import it to have a copy that can be edited here",
+    "An attachment is an edit of its feature, and this layer has none: {0}.",
+    "A history is a trigger and a table beside the layer's, and this layer's table is a geodatabase's: {0}.",
+    # What a knowledge graph answers (Knowledge/*.cs, Cypher*.cs, PostgresKnowledgeStore.cs; ADR-388).
+    "You may read this graph and not change it.",
+    "There is no entity “{0}” for the relationship.",
+    "The graph's types cannot be read: {0}",
+    "At most {0} things are changed at once.",
+    "The graph has no type “{0}”.",
+    "Nothing in the graph has a property “{0}”.",
+    "“{0}” is one value.",
+    "“{0}” is a whole number.",
+    "“{0}” is a number.",
+    "“{0}” is yes or no.",
+    "“{0}” is a day, such as {1}.",
+    "“{0}” is a day and a time, such as {1}.",
+    "“{0}” is one of {1}.",
+    "“{0}” is an address that begins with http or https.",
+    "“{0}” has at most {1} characters.",
+    "“{0}” is a GeoJSON point, line or area in longitude and latitude.",
+    "“{0}” has too many points.",
+    "“{0}” has to be filled in.",
+    "“{0}” begins at {1}, not at “{2}”.",
+    "“{0}” ends at {1}, not at “{2}”.",
+    "“{0}” still has {1} in the graph. Remove them first, or keep the type.",
+    "“{0}” of “{1}” has values already, and they would not be of its new type. Add another property instead.",
+    "“{0}” has relationships with “{1}”. Remove them first, or let it be between them.",
+    "Some of “{0}” have the same “{1}”, so it cannot tell them apart.",
+    "There is no property “{0}”.",
+    "There is no type of entity “{0}”.",
+    "There is no type of relationship “{0}”.",
+    "There is no “{0}” with the key “{1}”.",
+    "There is a “{0}” with the “{1}” “{2}” already.",
+    "One of them has the same key as an entity that is here already.",
+    "A relationship to be changed is not here any more.",
+    "An entity one of the relationships is at was taken away meanwhile.",
+    "An entity to be changed is not here any more.",
+    "Somebody else changed it after you opened it.",
+    "Too many questions are being answered at this moment. Ask again shortly.",
+    "The question takes longer than {0} seconds. Say more of what is looked for, or follow fewer relationships.",
+    "What is returned beside a count, a sum or a list has to be returned by itself too.",
+    "With DISTINCT, only what is returned can order the answer.",
+    "The pattern after =~ is not a regular expression.",
+    "The question needs more room than there is. Say more of what is looked for.",
+    "The question is too long.",
+    "The question reckons with a value that it cannot be reckoned with.",
+    "The answer is too large. Return less, or fewer rows with LIMIT.",
+    "The two are among too many relationships for a way to be looked for between them.",
+    "A query only reads, so {0} is not answered here. Entities and relationships are changed in the graph's page.",
+    "{0} is not answered here. The shortest way between two entities is found in the graph's page.",
+    "A list made from another one is not answered here.",
+    "A pattern has at most 20 relationships.",
+    "An entity has one type here. For either of two, put a vertical bar between them.",
+    "CALL is not answered here.",
+    "UNION is not answered here: ask the two queries one after the other.",
+    "Only count has a * in its brackets.",
+    "The fewest relationships are more than the most.",
+    "The query has too many parts.",
+    "The query is nested too deeply.",
+    "The query is too long. Give a long list as a parameter.",
+    "The query is too long. Reckon a part of it first, in a WITH.",
+    "The query is too long.",
+    "The query reckons too much in one place. Reckon a part of it first, in a WITH.",
+    "There is nothing to return.",
+    "Write a query, such as MATCH (n) RETURN n LIMIT 10.",
+    "${0} has no value: give it one beside the query.",
+    "Give “{0}” a name with AS: what goes on has to have one.",
+    "Say how far to go, at most {0}: *1..{1}.",
+    "Two things are called “{0}”.",
+    "{0} cannot stand around another count, sum or list.",
+    "{0} does not take DISTINCT.",
+    "{0} takes one thing in its brackets.",
+    "{0} takes {1} things in its brackets.",
+    "{0}(…) is not a function that is answered here.",
+    "{0}(…) is not answered here.",
+    "{0} takes a whole number.",
+    "“{0}” is not an entity.",
+    "“{0}” is the name of something already.",
+    "A comment is not closed, at character {0}.",
+    "A name in ` is not closed, at character {0}.",
+    "A parameter has no name, at character {0}.",
+    "A text is not closed, at character {0}.",
+    "A whole number should be here, at character {0}.",
+    "That number is too large, at character {0}.",
+    "“{0}” has no meaning here, at character {1}.",
+    "“{0}” is where a name should be, at character {1}.",
+    "“{0}” is where a property should be, at character {1}.",
+    "“{0}” is where a type should be, at character {1}.",
+    "“{0}” is where a value should be, at character {1}.",
+    "“{0}” is where the end should be, at character {1}.",
+    "“{0}” is where {1} should be, at character {2}.",
+    "The query ends where a name should be.",
+    "The query ends where a property should be.",
+    "The query ends where a type should be.",
+    "The query ends where a value should be.",
+    "The query ends where {0} should be.",
+    "Two types are called “{0}”.",
+    "Two properties of “{0}” are called “{1}”.",
+    "“{0}” has more than {1} properties.",
+    "“{0}” of “{1}” cannot tell its entities apart: choose a property with a short value.",
+    "Reopen the job first.",
+    "{0} cannot open this workflow. Share the item with them first.",
+    "The members of {0} cannot open this workflow. Share the item with the group first.",
+    "That is for whoever edits the workflow.",
+    # What a workflow's jobs answer and how their steps fail (Workflows/*.cs; ADR-387).
+    "There is no workflow here that you may open.",
+    "Changing this job is for those who work on it and for the workflow's managers.",
+    "That is for the workflow's managers.",
+    "That is for whoever created the job or has it, and for the workflow's managers.",
+    "The job is no longer at that step: somebody may have finished it.",
+    "The job is on hold: resume it first.",
+    "The job is over: reopen it to change it.",
+    "Trying a step again is for whoever has the job and for the workflow's managers.",
+    "{0} has taken this step.",
+    "This step is not yours to do.",
+    "{0} is a number.",
+    "{0} is at most 1,000 characters.",
+    "{0} is needed to create the job.",
+    "{0} may not be left empty.",
+    "There is no member '{0}' who may sign in.",
+    "A job has at most {0} files.",
+    "Only the groups the workflow names create jobs in it.",
+    "No path from this step fits the job.",
+    "It is not known with whose rights to do this. Open the workflow's design and save it, then create the job again.",
+    "'{0}' saved this workflow and may no longer sign in, so nothing is done for them. Somebody else has to save it.",
+    "{0} answered {1}.",
+    "{0} could not be reached: {1}",
+    "The address answered something that is not JSON, or more than 1 MB of it, so nothing of it could be kept in the job's fields.",
+    "The cell was stopped.",
+    # What a notebook answers (Notebooks/*.cs, PortalEndpoints.Tasks.cs; ADR-385).
+    "A cell did not stop when it was asked to, so its Python was ended. Start it again to go on.",
+    "A cell failed, and the ones after it were not run.",
+    "Nothing was run for {0} minutes. Start it again to go on.",
+    "Python did not start within two minutes.",
+    "Python ended while a cell ran, and what the cells had named went with it. Start it again to go on.",
+    "Sign in to run a notebook.",
+    "A cell here cannot ask for input. Write the value in the cell, or in a cell whose values a run may set.",
+    "Running a notebook takes the privilege “Publish geoprocessing tools”, which lets a member run Python on this server. Ask an administrator for it.",
+    "The cell did not stop when it was asked to, so its Python was ended.",
+    "The cell needed more memory than the {0} MB a notebook is given.",
+    "The notebook could not be run; the server's log has the reason.",
+    "The notebook has just stopped running. Start it again to run its cells.",
+    "The notebook has no code to run.",
+    "The notebook was removed while it ran, so its outputs are kept with this run alone.",
+    "The outputs were not written into the notebook: whoever runs it may not change it.",
+    "The server it ran on stopped. Start it again to run its cells.",
+    "It was stopped before it began.",
+    "It was stopped.",
+    "The task has run {0} times, which is as many as it may. Raise 'maxOccurrences' to turn it on again.",
+    "The task is running already.",
+    "A task runs at most every {0} minutes.",
+    "There is no time to come at which this schedule runs.",
+    "You have {0} notebooks running, which is as many as one member may. Stop one of them first.",
+    "A member has at most {0} tasks. Remove one first.",
+    # What a site the administrator allows is refused with (StyleOrigins.cs; ADR-094, ADR-384 §5.4).
+    "'{0}' starts with http, and what it sends could be changed on its way to a reader. Write it as https://host.",
+    "'{0}' is not a site address. Write it as https://host.",
+    "'{0}' has more than a site in it. Leave out what comes after the host: https://host.",
+    "'{0}' cannot be used: it names no host.",
+    "'{0}' cannot be used: its port is not a number between 1 and 65535.",
+    "'{0}' cannot be used: a wildcard is allowed only as the whole first label, as in https://*.example.com.",
+    "'{0}' cannot be used: a wildcard needs at least two labels after it, as in https://*.example.com.",
+    "'{0}' cannot be used: a wildcard cannot stand in front of an IP address.",
+    "'{0}' cannot be used: its host is not a valid host name.",
+    "'{0}' cannot be used: its host has an empty label.",
+    "'{0}' cannot be used: its host contains '{1}', which is not part of a host name.",
+    "'{0}' cannot be used: localhost is every viewer's own machine.",
+    "The list may hold at most {0} origins; every one of them is written into the security policy of every console page.",
+    # What a group's package is refused with (ADR-383).
+    "'{0}' is not an export package.",
+    "'{0}', who asked for this, is gone or disabled.",
+    # The summaries items are made with: written once by the server, read in every reader's language.
+    "A locator built from layers of this organization's addresses.",
+    "A stream of observations, fed over HTTP.",
+    "Addresses in {0}",
+    "Addresses in {0} and {1}",
+    # What a stream's feed and rules are answered with (ADR-381; StreamFeedReader.cs, StreamFeedFormat.cs, StreamRules.cs).
+    "The answer is empty.",
+    "'{0}' resolves to {1}, which is a private, loopback or link-local address. A feed is read from inside this server's network, so an address there is refused unless the deployment sets Graticula:FeedsAllowPrivate.",
+    "The answer is a web page and not data.",
+    "The answer is not JSON: {0}",
+    "The answer is not RSS or Atom: {0}",
+    "The answer has nothing at '{0}'.",
+    "The address answered an error: {0}",
+    "The answer has no 'features'.",
+    "The answer is not a list.",
+    "The answer's first line does not name columns.",
+    "The answer has no lines.",
+    "The answer is XML and not RSS or Atom; its root is '{0}'.",
+    "The answer is larger than {0} MB.",
+    "The address answered {0} and points to {1}. Enter that address.",
+    "The address answered {0} and points elsewhere, and does not say where.",
+    "The address answered {0}: it wants a key, or does not take this one. Enter it under Key or password.",
+    "'{0}' is not a field of this stream. Its fields are: {1}.",
+    # Whole, because a sentence inside another's place is not translated.
+    "The expression for '{0}': '{1}' cannot be read: '{2}' is not a field of this stream. Its fields are: {3}.",
+    "The expression for '{0}': '{1}' cannot be read: {2}",
+    "The alert '{0}': The where clause cannot be read: '{1}' is not a field of this stream. Its fields are: {2}.",
+    "Which observations to keep: The where clause cannot be read: '{0}' is not a field of this stream. Its fields are: {1}.",
+    "Which observations to keep: {0}",
+    "The feed: {0}",
+    # The units of a time, alone in a list: words the scripts also use as values, so not taken from them.
+    "seconds",
+    "minutes",
+    "hours",
+    "The address answered {0}.",
+    "The address did not answer in {0} seconds.",
+    "The server there has a certificate this server does not trust.",
+    "Nothing takes connections at that address and port.",
+    "The server's name does not resolve.",
+    "The server did not take the connection in time.",
+    "There is no way from this server's network to that one.",
+    "The server closed the connection before it answered.",
+    "The connection was lost: {0}",
+    "The socket sent a message larger than 1 MB.",
+    "The socket opened, and sent nothing in 10 seconds.",
+    "An entry's position is not a longitude and a latitude; name the reference of its x and y.",
+    "An entry has no position: name the values that hold its longitude and latitude.",
+    "An entry has no position.",
+    "An entry's shape is a {0} and the stream's is {1}.",
+    "An entry has no '{0}', which the stream needs.",
+    "Enter the feed's secret: its header, or {secret} in its address or message, has nothing to send.",
+    "The feed's address is on another server now, and its secret is not sent there unless you enter it again.",
+    "'{0}' does not resolve, so it cannot be reached.",
+    "Somebody saved this stream's rules since you opened them.",
+    "This server is trying as many feeds as it does at once. Try again in a moment.",
+    "'{0}' is not a header a feed may send.",
+    "The stream has no field '{0}'.",
+    "'{0}' names the track, so no rule writes to it.",
+    "'{0}' holds the observation's time, so no rule writes to it.",
+    "'{0}' does not hold numbers.",
+    "Two alerts are called '{0}'.",
+    "The expression for '{0}': {1}",
+    "The alert '{0}': {1}",
+    "Something with that name or location is already registered here. The database is healthy; it refused a duplicate. Pick another name, or look at what is already published at that address.",
+    "Something with that name or location is already registered here. Pick another name, or look at what is already published at that address.",
+    # ADR-383: a group's content in one file; the reasons and notes GroupPackage.cs answers with.
+    "A 3D object layer is not carried. Its scene layer is, when that is in the group.",
+    "A view shows another layer's features. Export that layer, and make the view again where it is imported.",
+    "Its data is in a database of its own, which this server only reads. Only hosted layers are carried.",
+    "A utility network or a parcel fabric is not carried: its rules and its topology belong to this server.",
+    "Its owner does not let others export its data.",
+    "An export package is not put inside another.",
+    "This kind of item is not carried in an export package.",
+    "It is not in this group.",
+    "Its content could not be read, or is larger than 256 MB.",
+    "It is larger than 1 GB, the most a package holds of one item.",
+    "The package would be larger than {0} MB. Export the items in more than one package.",
+    "The server's disk is nearly full, so nothing more was written. Free some space and try again.",
+    "This package was made by a newer version of Graticula. Upgrade this server to import it.",
+    "This file is not an export package made by Graticula. A package made by ArcGIS Enterprise is written in a form Esri does not publish, so it cannot be read here.",
+    "It is not in this package.",
+    "It is in your content and is not shared with the group. Your role does not allow you to share with groups.",
+    "Its id was already used here, so it has a new one. Items of this package that name it were changed to match.",
+    "The package lists it but does not hold it.",
+    "It is already here, and replacing what is here was not asked for.",
+    "The item with this id here is of another kind ({0}), so it was not replaced.",
+    "It is here and belongs to somebody else, so it was not replaced.",
+    "The layer here is not a hosted one, so its features were not replaced.",
+    "The server failed at this; its log has the reason.",
+    "The export package does not exist or is not shared with you.",
+    "You have several exports or imports going. Wait for one to end.",
+    "A group's content is exported and imported by the group's owner or an administrator.",
+    "You declined the notice, so you were signed out.",
+    # Registering a raster function, and what one answers (ADR-395).
+    "The file is not a zip.",
+    "The zip has no Python file (.py).",
+    "The zip is larger than {0} MB.",
+    "A raster function named '{0}' is registered already.",
+    "This server has a raster function '{0}' of its own. Give the template another name.",
+    "'{0}' cannot name a raster function: it is letters, digits, spaces, '_', '-' and '.', up to 100, and starts with a letter.",
+    "The raster function '{0}' could not answer: {1}",
+    "The raster function '{0}' ended without an answer, as when it needs more memory or processor time than a tool may use here.",
+    "The raster function '{0}' took longer than {1} seconds over one window and was stopped.",
+    "The zip has {0} Python files and no function template: the function is the Python file whose name one template has, as Slope.py and Slope.rft.xml.",
+    "The zip has {0} Python files and more than one function template: the function is the Python file whose name one template has, as Slope.py and Slope.rft.xml.",
+    "'{0}.py' cannot be a Python module: its name is letters, digits and _, and does not start with a digit.",
+    "'{0}' is not a raster function template: it does not read as {1}.",
+    "The zip holds more than {0} files.",
+    "The zip's files are more than {0} MB together.",
+    "The zip holds '{0}'. Its files lie beside each other, not in a folder, each with a name of its own of letters, digits, '_', '-' and '.'; and none is run.json.",
+    "The description is longer than 2000 characters.",
+    "'{0}' was changed by somebody else meanwhile. Read the list again.",
+    "'{0}' is not yours to change.",
+    "There is no such raster function.",
+    "The raster function '{0}' ended without an answer: {1}.",
+    "Sign in to see the raster functions.",
+    "Sign in to change raster functions.",
+    "The raster function '{0}' cannot run on this server. {1}",
+    "Too many windows are waiting for raster functions on this server. Ask again in a moment.",
+    "The raster function '{0}' was changed or removed while it was asked. Ask again.",
+    "The raster function '{0}' could not be run: {1}",
+    "The raster function '{0}' answers {1} bands for one window and {2} for another.",
+    "The template gives '{0}' the value {1}; it is a number.",
+    "The template gives '{0}' the value {1}; it is true or false.",
+    "The template gives '{0}' the value {1}; it is one of {2}.",
+    "The class has no getParameterInfo method.",
+    "getParameterInfo does not return a list.",
+    "getParameterInfo has no parameter of the dataType raster or rasters.",
+    "There is no class named {0} with an updatePixels method in {1}.py.",
+    "Of an XML template only the name and the description are read. The arguments' values are the function's own; to give others, save the template as .rft.json in ArcGIS Pro.",
+]
+
+
+def from_tools(catalog):
+    """The analysis tools' words (ADR-376): the server's catalogue names them and Studio's forms draw them, so no page
+    holds them as text."""
+    with open(os.path.join(WWW, "..", "hosted-tasks.json"), encoding="utf-8") as f:
+        tools = json.load(f)
+    for tool in tools:
+        asked = [p for p in tool["parameters"] if not p.get("hidden")]
+        said = [tool["label"], tool["description"], *(r.get("label") for r in tool["results"])]
+        said += [w for p in asked for w in (p["label"], p.get("hint"), *(o["label"] for o in p.get("offers", [])))]
+        for text in said:
+            # A sensor's or a file format's own name is written the same everywhere.
+            if text and is_word(text) and not re.fullmatch(r"[A-Z0-9 -]+", text):
+                catalog.setdefault(text, set()).add("hosted-tasks.json")
+        # What else people call it: searched, never shown, and a list of small words is a word here.
+        catalog.setdefault(tool["keywords"], set()).add("hosted-tasks.json")
+
+
 def extract():
     catalog = {}
+    from_tools(catalog)
     from_pages(catalog)
     from_scripts(catalog)
     from_sheets(catalog)
     from_itself(catalog)
+    for text in refusals():
+        catalog.setdefault(text, {"console.js"})
+    for name in sorted(os.listdir(WWW)):  # said through t() and never matched against a page's text (i18n.js, compile)
+        if name.endswith(".js") and name != "i18n.js":
+            with open(os.path.join(WWW, name), encoding="utf-8") as f:
+                for text in re.findall(r'(?:\b[Tt]\(|\btl\(|[:?] ?\[)"(\{\d\} [a-z]+ \{\d\})"', f.read()):
+                    catalog.setdefault(text, set()).add(name)
+                f.seek(0)
+                # What a script says through tl() is words whatever they look like — "{0} KB", "contains the text {0}" —
+                # save one word in lower case: as an exact key it would match a field's name on every page (2026-12-29).
+                for text in re.findall(r'\btl\("((?:[^"\\\n]|\\.)+)"', f.read()):
+                    text = json.loads(f'"{text}"')
+                    if re.search(r"[A-Za-z]{2}", text) and not re.fullmatch(r"[a-z]+", text):
+                        catalog.setdefault(text, set()).add(name)
+    for text in SERVER_SAYS:
+        catalog.setdefault(text, {"ErrorResponse.cs"})
     os.makedirs(LOCALES, exist_ok=True)
     words = {k: sorted(v) for k, v in sorted(catalog.items())}
     with open(os.path.join(LOCALES, "catalog.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -493,6 +899,9 @@ def build():
     """locales/<lang>.js, what i18n.js loads, from locales/<lang>.json, keeping only words the catalog still has."""
     catalog = load("catalog")
     for lang in LANGUAGES:
+        lacking = [text for text in refusals() if text not in load(lang) or text not in catalog]
+        if lacking:
+            sys.exit(f"{lang} lacks what a view's dialog says of a refusal: {lacking}")
         words = {k: v for k, v in sorted(load(lang).items()) if k in catalog and isinstance(v, str) and v.strip()}
         with open(os.path.join(LOCALES, f"{lang}.js"), "w", encoding="utf-8", newline="\n") as f:
             f.write("// Generated by tools/i18n.py build from locales/%s.json — ADR-349. Edit the .json, not this.\n" % lang)

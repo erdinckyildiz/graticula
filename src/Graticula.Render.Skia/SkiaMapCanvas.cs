@@ -369,7 +369,7 @@ public sealed class SkiaMapCanvas : IMapCanvas
         ArgumentNullException.ThrowIfNull(symbol);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        (_, float width, float ascent, float descent) = Lay(text, (float)symbol.Size);
+        (_, float width, float ascent, float descent) = Lay(text, symbol);
 
         // Ascent is negative and descent positive, which is the typographic
         // convention: both are offsets from the baseline, downwards.
@@ -395,7 +395,7 @@ public sealed class SkiaMapCanvas : IMapCanvas
     /// decides whether two labels collide. <see cref="LabelFaces"/> says how a label is split
     /// and what that does not do.
     /// </remarks>
-    private (List<Shaped> Runs, float Width, float Ascent, float Descent) Lay(string text, float size)
+    private (List<Shaped> Runs, float Width, float Ascent, float Descent) Lay(string text, MapSymbol.Label symbol)
     {
         List<LabelFaces.Run> runs = LabelFaces.Segment(text, FallbackFor);
 
@@ -412,7 +412,10 @@ public sealed class SkiaMapCanvas : IMapCanvas
         foreach (LabelFaces.Run run in runs)
         {
             SKFont font = FontOf(run.Face);
-            font.Size = size;
+            font.Size = (float)symbol.Size;
+
+            // Thickened rather than a bold face: the stack carries one weight of each script.
+            font.Embolden = symbol.Bold;
 
             SKShaper.Result result = run.Face.Shape(run.Text, font, run.Digits);
             shaped.Add(new Shaped(font, result));
@@ -551,7 +554,7 @@ public sealed class SkiaMapCanvas : IMapCanvas
         ArgumentNullException.ThrowIfNull(symbol);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        (List<Shaped> runs, float width, _, _) = Lay(text, (float)symbol.Size);
+        (List<Shaped> runs, float width, _, _) = Lay(text, symbol);
 
         float left = (float)x - (width / 2);
         List<(SKTextBlob Blob, float Offset)> blobs = Blobs(runs);

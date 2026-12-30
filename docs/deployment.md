@@ -65,6 +65,13 @@ Optional: `Graticula__Port` (8443), `Graticula__Listen` (0.0.0.0),
 `Graticula__CertificatePassword`, `Graticula__StatePath`,
 `Graticula__TileCachePath`.
 
+**Addresses that people name.** A stream may read a feed from an address
+([ADR-381](adr/ADR-381-a-stream-reads-feeds-and-applies-its-owners-rules.md)), and a webhook posts to one
+([ADR-266](adr/ADR-266-a-webhook-tells-another-system-what-changed.md)). Both go only to public addresses over HTTPS or WSS, so allow
+outbound port 443 where they are used. `Graticula__FeedsAllowPrivate=true` lets feeds be read from this deployment's own network,
+over plain HTTP too, and `Graticula__WebhooksAllowPrivate=true` does the same for webhooks. A feed shows what the address answers to the person who
+set it: turn the first on only where everybody who may make a stream may also see that network.
+
 **No map library is fetched from outside the deployment.** Studio draws 2D maps with OpenLayers and scenes with
 CesiumJS, both served by this server, and makes no request to Esri or to Cesium's own service
 ([ADR-366](adr/ADR-366-graticula-js-replaces-the-arcgis-maps-sdk.md)), so an air-gapped deployment
@@ -822,6 +829,12 @@ adding members to a group. A group limited to partners takes a partner's member 
 active; ending it removes each organisation's members from the other's groups limited to partners, and makes its
 managers plain members in groups open to any organisation. At most 20 at a time.
 
+Two **servers** collaborate too ([ADR-372](adr/ADR-372-deployments-may-collaborate.md)): Organization › Settings ›
+Collaborations. The guest opens every connection, to the host's https address, so only the host needs to be reachable.
+The two clocks must be within five minutes. A host on a private network address is refused unless the guest sets
+`Graticula:CollaborationAllowPrivate` to `true`; `Graticula:CollaborationCertificateAuthority` names a PEM file of the
+authorities it trusts beside the machine's own, for a host whose certificate a company authority signed.
+
 An item may also be shared with **all organizations on this server**
 ([ADR-220](adr/ADR-220-an-item-may-be-shared-with-every-organisation.md)): every organisation's signed-in members read
 it, at its own organisation's host, and nobody anonymous does. Sharing at that level takes
@@ -1235,3 +1248,7 @@ that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-run
   wherever `CI` is set, so a pipeline that runs the server is not counted.
 - **Seeing which it is:** the server's log at every start says *Installation report: on* or *Installation report: off*.
 - **A network that blocks it** loses nothing: a failed report is tried the next day and logged only at debug level.
+- **The same switch governs announcements** ([ADR-382](adr/ADR-382-an-organization-and-the-project-may-say-something-to-whoever-opens-studio.md)). Once a day the server reads
+  `https://graticula.com/announcements.json`, a public file, and sends nothing about itself. Its administrators see what
+  concerns their version. System › General turns off only this; `GRATICULA_ANNOUNCEMENTS_URL` names a copy of the file
+  inside a closed network.

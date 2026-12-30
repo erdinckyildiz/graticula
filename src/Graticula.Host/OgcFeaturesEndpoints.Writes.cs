@@ -414,14 +414,21 @@ internal static partial class OgcFeaturesEndpoints
             return;
         }
 
-        EditOutcome outcome = await target.Writer
-            .ApplyAsync(
-                new EditBatch(
-                    [new FeatureAdd(read.Attributes, read.Geometry)], [], [],
-                    Editor: Editor(context),
-                    OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
-                cancellation)
-            .ConfigureAwait(false);
+        (string? kept, EditBatch batch) = await Network.KeptLayers.ComingAsync(
+            context, target.Layer,
+            new EditBatch(
+                [new FeatureAdd(read.Attributes, read.Geometry)], [], [],
+                Editor: Editor(context),
+                OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
+            cancellation).ConfigureAwait(false);
+
+        if (kept is not null)
+        {
+            await RefuseAsync(context, OgcProblem.BadRequest(kept)).ConfigureAwait(false);
+            return;
+        }
+
+        EditOutcome outcome = await target.Writer.ApplyAsync(batch, cancellation).ConfigureAwait(false);
 
         await AuditWriteAsync(context, audit, target, "create", outcome, cancellation)
             .ConfigureAwait(false);
@@ -644,17 +651,24 @@ internal static partial class OgcFeaturesEndpoints
             return;
         }
 
-        EditOutcome outcome = await target.Writer
-            .ApplyAsync(
-                new EditBatch(
-                    [],
-                    [new FeatureUpdate(objectId, read.Attributes, read.Geometry)],
-                    [],
-                    Expects: expects,
-                    Editor: Editor(context),
-                    OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
-                cancellation)
-            .ConfigureAwait(false);
+        (string? kept, EditBatch batch) = await Network.KeptLayers.ComingAsync(
+            context, target.Layer,
+            new EditBatch(
+                [],
+                [new FeatureUpdate(objectId, read.Attributes, read.Geometry)],
+                [],
+                Expects: expects,
+                Editor: Editor(context),
+                OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
+            cancellation).ConfigureAwait(false);
+
+        if (kept is not null)
+        {
+            await RefuseAsync(context, OgcProblem.BadRequest(kept)).ConfigureAwait(false);
+            return;
+        }
+
+        EditOutcome outcome = await target.Writer.ApplyAsync(batch, cancellation).ConfigureAwait(false);
 
         await AuditWriteAsync(
             context, audit, target, replace ? "replace" : "update", outcome, cancellation)
@@ -728,15 +742,22 @@ internal static partial class OgcFeaturesEndpoints
             return;
         }
 
-        EditOutcome outcome = await target.Writer
-            .ApplyAsync(
-                new EditBatch(
-                    [], [], [objectId],
-                    Expects: expects,
-                    Editor: Editor(context),
-                    OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
-                cancellation)
-            .ConfigureAwait(false);
+        (string? kept, EditBatch batch) = await Network.KeptLayers.ComingAsync(
+            context, target.Layer,
+            new EditBatch(
+                [], [], [objectId],
+                Expects: expects,
+                Editor: Editor(context),
+                OwnOnly: Program.OwnOnlyFor(context, target.Layer, target.Described)),
+            cancellation).ConfigureAwait(false);
+
+        if (kept is not null)
+        {
+            await RefuseAsync(context, OgcProblem.BadRequest(kept)).ConfigureAwait(false);
+            return;
+        }
+
+        EditOutcome outcome = await target.Writer.ApplyAsync(batch, cancellation).ConfigureAwait(false);
 
         await AuditWriteAsync(context, audit, target, "delete", outcome, cancellation)
             .ConfigureAwait(false);

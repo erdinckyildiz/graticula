@@ -89,7 +89,11 @@ public sealed record LayerPublication(
     int? ParentLayerIndex = null,
     int? CacheSeconds = null,
     string? Folder = null,
-    string? Symbology = null);
+    string? Symbology = null)
+{
+    /// <summary>How the table is read when it is a class of an enterprise geodatabase — ADR-389 — or null.</summary>
+    public Graticula.Catalog.GeodatabaseReading? Geodatabase { get; init; }
+}
 
 /// <summary>
 /// A publish named a data source this server does not have.
@@ -116,6 +120,17 @@ public sealed class UnknownDataSourceException(Guid dataSourceId)
 {
     /// <summary>The id nothing matched.</summary>
     public Guid DataSourceId { get; } = dataSourceId;
+}
+
+/// <summary>A publish named a service another member owns, and the publisher does not administer content — D-104.</summary>
+/// <param name="service">The service's name, which the publisher gave.</param>
+public sealed class ServiceOfAnotherException(string service)
+    : Exception(
+        $"A service named '{service}' belongs to somebody else, so this layer was not added to it. "
+        + "Choose another name, or ask its owner.")
+{
+    /// <summary>The name that was asked for.</summary>
+    public string Service { get; } = service;
 }
 
 /// <summary>Where a freshly created group layer lives.</summary>
@@ -829,6 +844,14 @@ public interface IAdminCatalog
     /// <returns>Whether the layer had a note to keep.</returns>
     Task<bool> KeepVisibleRangeAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Records how a layer's table is read when it is a class of an enterprise geodatabase — ADR-389.</summary>
+    /// <param name="layerId">The layer.</param>
+    /// <param name="reading">How, or null for a plain table.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Whether a layer was updated.</returns>
+    Task<bool> SetGeodatabaseAsync(
+        Guid layerId, Graticula.Catalog.GeodatabaseReading? reading, CancellationToken cancellationToken);
+
     /// <summary>
     /// Replaces a layer's per-column overrides — ADR-063.
     /// </summary>
@@ -858,6 +881,15 @@ public interface IAdminCatalog
         Guid layerId,
         Graticula.Catalog.ContingentValues? values,
         CancellationToken cancellationToken);
+
+    /// <summary>Makes a layer an oriented imagery layer, changes what it says of its images, or makes it ordinary again — ADR-374.</summary>
+    /// <param name="layerId">The layer.</param>
+    /// <param name="properties">ArcGIS's <c>orientedImageryProperties</c>, checked by the caller, or null.</param>
+    /// <param name="imageStore">The registered data store its images are read from, or null.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Whether a layer was updated.</returns>
+    Task<bool> SetOrientedImageryAsync(
+        Guid layerId, string? properties, Guid? imageStore, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates a feature service with no layers, and its item — ADR-257 §11: the portal's <c>createService</c>, which
@@ -1210,6 +1242,12 @@ public interface IAdminCatalog
     /// <returns>The services, ordered by folder then name.</returns>
     Task<IReadOnlyList<AdminService>> ListServicesAsync(CancellationToken cancellationToken);
 
+    /// <summary>Whether an item has this id, whoever may see it and whatever kind it is.</summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether it is in use among the items this organization's connection reads.</returns>
+    Task<bool> IsItemIdUsedAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>Moves a service's change stamp, without changing anything else.</summary>
     /// <param name="serviceId">The service, by catalogue id.</param>
     /// <param name="cancellationToken">Cancellation.</param>
@@ -1387,11 +1425,13 @@ public interface IAdminCatalog
     /// <param name="sourceServiceId">The source's service.</param>
     /// <param name="layers">Each view layer: its id, the source layer's index it takes, and its filter or null.</param>
     /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="join">For a join view (ADR-368), the joined service and how the rows meet; null otherwise.</param>
     Task MakeViewAsync(
         Guid viewServiceId,
         Guid sourceServiceId,
         IReadOnlyList<(Guid LayerId, int LayerIndex, string? Definition)> layers,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        (Guid ServiceId, JoinDefinition Definition)? join = null);
 
     /// <summary>Sets whether a layer's editors change only the features they added — ADR-115.</summary>
     /// <param name="layerId">The layer.</param>

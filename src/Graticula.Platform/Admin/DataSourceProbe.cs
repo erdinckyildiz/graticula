@@ -93,7 +93,11 @@ public readonly record struct SourceTable(
     string? PrimaryKeyColumn,
     IReadOnlyList<string> IdentityCandidates,
     bool Writable,
-    IReadOnlyList<string>? WideIdentityCandidates = null);
+    IReadOnlyList<string>? WideIdentityCandidates = null)
+{
+    /// <summary>What the table is to an enterprise geodatabase, in a few words, or null — ADR-389.</summary>
+    public string? Geodatabase { get; init; }
+}
 
 /// <summary>What a probe found.</summary>
 /// <param name="Outcome">How far it got.</param>

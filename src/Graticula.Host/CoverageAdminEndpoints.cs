@@ -432,7 +432,8 @@ internal static partial class CoverageAdminEndpoints
             return null;
         }
 
-        string directory = ImageryDirectory(settings);
+        // Beside the images it has: a virtual raster places files of its own directory, and a result's are not the uploads'.
+        string directory = DirectoryOf(coverage);
         List<string> added = [];
         List<string> received = [];
         string? written = null;

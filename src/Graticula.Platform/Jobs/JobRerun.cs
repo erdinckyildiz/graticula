@@ -145,6 +145,18 @@ public static class JobKinds
         JobKind.Analysis => JobRerun.RefusedByTheStore,
         JobKind.Tool => JobRerun.RefusedByTheStore,
 
+        // <b>Reads a package and makes items here, or makes the package's own item — ADR-383.</b> An item keeps the id it had
+        // where it came from, so a second import finds what the first one made and leaves it, or writes the same content over
+        // it when replacing was asked for. An item whose id was already used here has a new one, which a second run cannot
+        // know; and what the first run did to each item is said only in its own report. So a lost lease fails the job, and
+        // whoever asked sees what is here before asking again.
+        JobKind.GroupPackage => JobRerun.RefusedByTheStore,
+
+        // <b>A second claim runs no cell — ADR-385.</b> What the cells had named went with the process, so the runner that
+        // takes the job again ends the session and says why; a session whose process never got ready is started then, with
+        // nothing run before it. It has to be claimed again for that, which is why it is `Harmless` and not failed here.
+        JobKind.Notebook => JobRerun.Harmless,
+
         _ => throw new ArgumentOutOfRangeException(
             nameof(kind),
             kind,

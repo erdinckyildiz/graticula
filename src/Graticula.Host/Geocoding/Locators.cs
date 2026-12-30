@@ -22,15 +22,23 @@ namespace Graticula.Host.Geocoding;
 /// A point-address locator's definition — ADR-326 §5.1: the layer it is built from and its fields' roles. Kept as the
 /// content of its item.
 /// </summary>
-/// <param name="Folder">The source service's folder, or null for the root.</param>
-/// <param name="Service">The source service's name.</param>
-/// <param name="Layer">The source layer's index in it.</param>
-/// <param name="Fields">Each role to the layer field that fills it.</param>
-internal sealed record LocatorDefinition(string? Folder, string Service, int Layer, IReadOnlyDictionary<string, string> Fields)
+/// <param name="Points">Its address points, or null for a locator of streets alone.</param>
+/// <param name="Streets">Its street lines with house numbers along them (ADR-380), or null for a locator of points alone.</param>
+internal sealed record LocatorDefinition(LocatorSource? Points, LocatorSource? Streets)
 {
-    /// <summary>The roles a field may be mapped to, in the order Studio lists them.</summary>
-    public static IReadOnlyList<string> Roles { get; } =
+    /// <summary>The layers it is built from, the points first.</summary>
+    public IEnumerable<LocatorSource> Sources => new[] { Points, Streets }.OfType<LocatorSource>();
+
+    /// <summary>The roles a field of address points may be mapped to, in the order Studio lists them.</summary>
+    public static IReadOnlyList<string> PointRoles { get; } =
         ["houseNumber", "street", "neighborhood", "district", "city", "postal", "unit", "fullAddress"];
+
+    /// <summary>The roles a field of street lines may be mapped to (ADR-380 §5.1). A side's own field stands before the one for both sides.</summary>
+    public static IReadOnlyList<string> StreetRoles { get; } =
+    [
+        "street", "fromLeft", "toLeft", "fromRight", "toRight", "parityLeft", "parityRight", "neighborhood", "neighborhoodRight", "district", "districtRight",
+        "city", "cityRight", "postal", "postalRight",
+    ];
 
     /// <summary>The definition from an item's content, or null with the reason.</summary>
     /// <param name="content">The content.</param>
@@ -43,26 +51,15 @@ internal sealed record LocatorDefinition(string? Folder, string Service, int Lay
         try
         {
             JsonNode? root = content is null ? null : JsonNode.Parse(content);
-            string? service = root?["source"]?["service"]?.GetValue<string>();
-            int? layer = root?["source"]?["layer"]?.GetValue<int>();
+            LocatorDefinition read = new(SourceIn(root), SourceIn(root?["streets"]));
 
-            if (service is null || layer is null || root?["fields"] is not JsonObject fields)
+            if (read.Points is null && read.Streets is null)
             {
                 why = "The locator's definition is not one this server wrote: it names no source layer or no fields.";
                 return null;
             }
 
-            Dictionary<string, string> map = new(StringComparer.Ordinal);
-
-            foreach ((string role, JsonNode? field) in fields)
-            {
-                if (field?.GetValue<string>() is { Length: > 0 } name)
-                {
-                    map[role] = name;
-                }
-            }
-
-            return new LocatorDefinition(root?["source"]?["folder"]?.GetValue<string>(), service, layer.Value, map);
+            return read;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
         {
@@ -71,44 +68,117 @@ internal sealed record LocatorDefinition(string? Folder, string Service, int Lay
         }
     }
 
-    /// <summary>The definition as its item keeps it.</summary>
+    private static LocatorSource? SourceIn(JsonNode? of)
+    {
+        string? service = of?["source"]?["service"]?.GetValue<string>();
+        int? layer = of?["source"]?["layer"]?.GetValue<int>();
+
+        if (service is null || layer is null || of?["fields"] is not JsonObject fields)
+        {
+            return null;
+        }
+
+        Dictionary<string, string> map = new(StringComparer.Ordinal);
+
+        foreach ((string role, JsonNode? field) in fields)
+        {
+            if (field?.GetValue<string>() is { Length: > 0 } name)
+            {
+                map[role] = name;
+            }
+        }
+
+        return new LocatorSource(of?["source"]?["folder"]?.GetValue<string>(), service, layer.Value, map);
+    }
+
+    /// <summary>The definition as its item keeps it: the points where they have been since the first version, the streets beside them.</summary>
     /// <returns>UTF-8 JSON.</returns>
     public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(new
     {
-        version = 1,
-        source = new { folder = Folder, service = Service, layer = Layer },
-        fields = Fields,
+        version = Streets is null ? 1 : 2,
+        source = Points is null ? null : new { folder = Points.Folder, service = Points.Service, layer = Points.Layer },
+        fields = Points?.Fields,
+        streets = Streets is null ? null : new { source = new { folder = Streets.Folder, service = Streets.Service, layer = Streets.Layer }, fields = Streets.Fields },
     });
 
-    /// <summary>Why a field map cannot make a point-address locator, or null when it can (ADR-326 §5.1).</summary>
+    /// <summary>Why a field map cannot make address points, or null when it can (ADR-326 §5.1).</summary>
     /// <param name="fields">The map.</param>
     /// <returns>The sentence, or null.</returns>
-    public static string? Refusal(IReadOnlyDictionary<string, string> fields)
+    public static string? RefusalOfPoints(IReadOnlyDictionary<string, string> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
 
-        if (fields.Keys.FirstOrDefault(role => !Roles.Contains(role)) is { } unknown)
+        if (Unknown(fields, PointRoles) is { } unknown)
         {
-            return $"'{unknown}' is not a role a locator's field can have. The roles are {string.Join(", ", Roles)}.";
+            return unknown;
         }
 
         if (!fields.ContainsKey("street") && !fields.ContainsKey("fullAddress"))
         {
-            return "Map the street field, or the full-address field: a point-address locator finds an address by its street.";
+            return "Map the street field, or the full-address field: a locator finds an address point by its street.";
         }
 
         if (!fields.ContainsKey("houseNumber") && !fields.ContainsKey("fullAddress"))
         {
-            return "Map the house-number field, or the full-address field: without either this would be a street locator, "
-                + "which this server does not build (ADR-326 §5.8).";
+            return "Map the house-number field, or the full-address field: an address point is found by its number. For streets without points, give a layer of street lines.";
         }
 
         return null;
     }
+
+    /// <summary>Why a field map cannot make streets, or null when it can (ADR-380 §5.1).</summary>
+    /// <param name="fields">The map.</param>
+    /// <returns>The sentence, or null.</returns>
+    public static string? RefusalOfStreets(IReadOnlyDictionary<string, string> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+
+        if (Unknown(fields, StreetRoles) is { } unknown)
+        {
+            return unknown;
+        }
+
+        if (!fields.ContainsKey("street"))
+        {
+            return "Map the street name field of the street lines.";
+        }
+
+        foreach ((string from, string to, string side) in new[] { ("fromLeft", "toLeft", "left"), ("fromRight", "toRight", "right") })
+        {
+            if (fields.ContainsKey(from) != fields.ContainsKey(to))
+            {
+                return $"Map both ends of the {side} side's house numbers, or neither.";
+            }
+        }
+
+        if (fields.ContainsKey("fromLeft") && !fields.ContainsKey("fromRight") && fields.Keys.FirstOrDefault(k => k.EndsWith("Right", StringComparison.Ordinal)) is { } right)
+        {
+            return $"'{right}' is of the right side alone, and the street lines have one range for both. Map the right side's house numbers too, or leave it out.";
+        }
+
+        // One range may stand for both sides, and then it is the left one: the right alone would say that the left has none.
+        return fields.ContainsKey("fromRight") && !fields.ContainsKey("fromLeft")
+            ? "Map the left side's house numbers too. When the street lines have one range for both sides, map it as the left side's." : null;
+    }
+
+    private static string? Unknown(IReadOnlyDictionary<string, string> fields, IReadOnlyList<string> roles) =>
+        fields.Keys.FirstOrDefault(role => !roles.Contains(role)) is { } unknown
+            ? $"'{unknown}' is not a role a field of this layer can have. The roles are {string.Join(", ", roles)}." : null;
+}
+
+/// <summary>A layer a locator is built from, and what its fields hold.</summary>
+/// <param name="Folder">The source service's folder, or null for the root.</param>
+/// <param name="Service">The source service's name.</param>
+/// <param name="Layer">The source layer's index in it.</param>
+/// <param name="Fields">Each role to the layer field that fills it.</param>
+internal sealed record LocatorSource(string? Folder, string Service, int Layer, IReadOnlyDictionary<string, string> Fields)
+{
+    /// <summary>The service with its folder, as people write it.</summary>
+    public string QualifiedName => string.IsNullOrEmpty(Folder) ? Service : $"{Folder}/{Service}";
 }
 
 /// <summary>The settings point-address locators run under — ADR-326 §5.3, §5.6.</summary>
-/// <param name="MaximumPoints">The most points one locator indexes; a layer with more is refused.</param>
+/// <param name="MaximumPoints">The most points one locator indexes, and the most street lines; a layer with more is refused.</param>
 /// <param name="RegisteredMaxAge">How old a registered layer's index may be before a request rebuilds it.</param>
 /// <param name="MaxBatchSize">The most records one <c>geocodeAddresses</c> request geocodes.</param>
 /// <param name="Idle">How long an index nobody has asked is kept on a node before it is let go (D-525).</param>
@@ -172,10 +242,12 @@ internal sealed record LocatorSettings(
 /// <param name="BuiltAt">When it was built.</param>
 /// <param name="BuildMilliseconds">How long the build took, reading the layer included.</param>
 /// <param name="Error">Why the last build failed, or null.</param>
+/// <param name="Segments">How many street lines with a name.</param>
+/// <param name="Intersections">How many places where two streets meet.</param>
 /// <param name="Rebuilding">Whether a rebuild is running behind the index that answers.</param>
 internal sealed record LocatorIndexState(
     string State, int Points, int Streets, int Localities, int Words, DateTimeOffset? BuiltAt, long BuildMilliseconds,
-    string? Error, bool Rebuilding);
+    string? Error, bool Rebuilding, int Segments = 0, int Intersections = 0);
 
 /// <summary>
 /// Each locator's index on this node, built from its layer and rebuilt when the layer changes — ADR-326 §5.3.
@@ -241,23 +313,24 @@ internal sealed partial class LocatorIndexes(
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(definition);
 
-        (PublishedLayer? layer, int status, string? why) = await LayerAsync(definition, cancellation).ConfigureAwait(false);
+        (IReadOnlyList<PublishedLayer>? layers, int status, string? why) = await LayersAsync(definition, cancellation).ConfigureAwait(false);
 
-        if (layer is null)
+        if (layers is null)
         {
             return (null, status, why);
         }
 
-        string stamp = StampOf(layer, document);
+        string stamp = StampOf(layers, document);
+        bool registered = layers.Any(l => !l.Definition.IsHosted);
         Entry entry = Track(document.Id);
         Task<(IndexGeocoder? Index, int Status, string? Why)> building;
 
         // D-526: a registered table's own version, where its source can say; null for a hosted layer or one that cannot.
-        string? version = await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false);
+        string? version = await VersionOfAsync(layers, cancellation).ConfigureAwait(false);
 
         lock (entry.Gate)
         {
-            bool stale = entry.Index is null || entry.Stamp != stamp || (!layer.Definition.IsHosted && RegisteredStale(entry, version));
+            bool stale = entry.Index is null || entry.Stamp != stamp || (registered && RegisteredStale(entry, version));
 
             if (!force && !stale)
             {
@@ -301,7 +374,8 @@ internal sealed partial class LocatorIndexes(
             string state = index is not null ? "built" : entry.Building is not null ? "building" : entry.Error is not null ? "failed" : "none";
             return new LocatorIndexState(
                 state, index?.Count ?? 0, index?.StreetCount ?? 0, index?.LocalityCount ?? 0, index?.WordCount ?? 0,
-                index is null ? null : entry.BuiltAt, entry.BuildMilliseconds, entry.Error, index is not null && entry.Building is not null);
+                index is null ? null : entry.BuiltAt, entry.BuildMilliseconds, entry.Error, index is not null && entry.Building is not null,
+                index?.SegmentCount ?? 0, index?.IntersectionCount ?? 0);
         }
     }
 
@@ -515,28 +589,66 @@ internal sealed partial class LocatorIndexes(
         Discard(id);
     }
 
-    /// <summary>The stamp an index is built against: what changes when the layer's rows or the definition change.</summary>
-    internal static string StampOf(PublishedLayer layer, Document document) =>
-        layer.Definition.IsHosted
-            ? FormattableString.Invariant($"{layer.DataChangedAt?.UtcTicks}|{layer.SchemaChangedAt?.UtcTicks}|{document.Modified.UtcTicks}")
-            : FormattableString.Invariant($"registered|{document.Modified.UtcTicks}");
+    /// <summary>The stamp an index is built against: what changes when the layers' rows or the definition change.</summary>
+    internal static string StampOf(IReadOnlyList<PublishedLayer> layers, Document document) =>
+        (layers.Any(l => !l.Definition.IsHosted) ? "registered|" : string.Empty)
+        + string.Concat(layers.Where(l => l.Definition.IsHosted).Select(l => FormattableString.Invariant($"{l.DataChangedAt?.UtcTicks}|{l.SchemaChangedAt?.UtcTicks}|")))
+        + FormattableString.Invariant($"{document.Modified.UtcTicks}");
 
-    /// <summary>The definition's layer, or a status and the sentence saying why it cannot be read.</summary>
-    internal async Task<(PublishedLayer? Layer, int Status, string? Why)> LayerAsync(
-        LocatorDefinition definition, CancellationToken cancellation)
+    /// <summary>The versions of the registered tables among the layers; null when there is none, or when one of them has none to give.</summary>
+    private async Task<string?> VersionOfAsync(IReadOnlyList<PublishedLayer> layers, CancellationToken cancellation)
     {
-        CatalogAnswer answer = await catalog.FindServiceAsync(definition.Folder, definition.Service, cancellation).ConfigureAwait(false);
+        List<string> all = [];
+
+        foreach (PublishedLayer layer in layers.Where(l => !l.Definition.IsHosted))
+        {
+            if (await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false) is not { } version)
+            {
+                return null;
+            }
+
+            all.Add(version);
+        }
+
+        return all.Count == 0 ? null : string.Join('|', all);
+    }
+
+    /// <summary>The layers of the definition, the points first, or a status and the sentence saying why one cannot be read.</summary>
+    internal async Task<(IReadOnlyList<PublishedLayer>? Layers, int Status, string? Why)> LayersAsync(LocatorDefinition definition, CancellationToken cancellation)
+    {
+        List<PublishedLayer> all = [];
+
+        foreach (LocatorSource source in definition.Sources)
+        {
+            (PublishedLayer? layer, int status, string? why) = await LayerAsync(source, cancellation).ConfigureAwait(false);
+
+            if (layer is null)
+            {
+                return (null, status, why);
+            }
+
+            all.Add(layer);
+        }
+
+        return (all, 200, null);
+    }
+
+    /// <summary>A source's layer, or a status and the sentence saying why it cannot be read.</summary>
+    internal async Task<(PublishedLayer? Layer, int Status, string? Why)> LayerAsync(
+        LocatorSource source, CancellationToken cancellation)
+    {
+        CatalogAnswer answer = await catalog.FindServiceAsync(source.Folder, source.Service, cancellation).ConfigureAwait(false);
 
         if (answer.Service is not { } service)
         {
             return answer.Blind
                 ? (null, 503, "The platform store cannot be reached, so the layer this locator is built from cannot be read. Try again shortly.")
-                : (null, 503, "The layer this locator is built from is no longer published. Its owner can choose another layer with Edit fields on its item page.");
+                : (null, 503, "A layer this locator is built from is no longer published. Its owner can choose another layer with Edit fields on its item page.");
         }
 
-        if (service.LayerOrTable(definition.Layer) is not { } layer)
+        if (service.LayerOrTable(source.Layer) is not { } layer)
         {
-            return (null, 503, $"The service this locator is built from has no layer {definition.Layer} any more.");
+            return (null, 503, $"'{source.QualifiedName}', which this locator is built from, has no layer {source.Layer} any more.");
         }
 
         return (layer, 200, null);
@@ -550,8 +662,8 @@ internal sealed partial class LocatorIndexes(
         try
         {
             // D-526: the table's version before its rows, so an edit during the read leaves this build behind it.
-            string? version = (await LayerAsync(definition, CancellationToken.None).ConfigureAwait(false)).Layer is { } layer
-                ? await RegisteredTableVersion.OfAsync(contexts, layer, CancellationToken.None).ConfigureAwait(false)
+            string? version = (await LayersAsync(definition, CancellationToken.None).ConfigureAwait(false)).Layers is { } layers
+                ? await VersionOfAsync(layers, CancellationToken.None).ConfigureAwait(false)
                 : null;
 
             // D-525: the first index after a start, or after one was let go, is read from this node's disk when what was
@@ -577,7 +689,7 @@ internal sealed partial class LocatorIndexes(
                     entry.BuildMilliseconds = onDisk.Milliseconds;
                     entry.Error = null;
                     entry.FromDisk = true;
-                    ReadFromDisk(logger, id, onDisk.Index.Count, watch.ElapsedMilliseconds);
+                    ReadFromDisk(logger, id, onDisk.Index.Count, onDisk.Index.SegmentCount, watch.ElapsedMilliseconds);
                     return (entry.Index, 200, null);
                 }
             }
@@ -602,7 +714,7 @@ internal sealed partial class LocatorIndexes(
                 entry.BuildMilliseconds = watch.ElapsedMilliseconds;
                 entry.Error = null;
                 entry.FromDisk = false;
-                Built(logger, id, index.Count, watch.ElapsedMilliseconds);
+                Built(logger, id, index.Count, index.SegmentCount, watch.ElapsedMilliseconds);
             }
 
             // Kept for the next start (D-525); the request this build answers does not wait for the write.
@@ -622,105 +734,185 @@ internal sealed partial class LocatorIndexes(
         }
     }
 
-    /// <summary>Reads the layer's points through the field map and builds the index — ADR-326 §5.3.</summary>
+    /// <summary>Reads the layers through their field maps and builds the index — ADR-326 §5.3, ADR-380 §5.2.</summary>
     internal async Task<(AddressIndex? Index, int Status, string? Why)> ReadAsync(LocatorDefinition definition, CancellationToken cancellation)
     {
-        (PublishedLayer? layer, int status, string? why) = await LayerAsync(definition, cancellation).ConfigureAwait(false);
+        List<AddressPoint> points = [];
+        List<StreetSegment> segments = [];
+
+        if (definition.Points is { } at
+            && await RowsAsync(at, lines: false, (oid, shape, text) =>
+                {
+                    Point? place = shape switch
+                    {
+                        Point { IsEmpty: false } p => p,
+                        MultiPoint { IsEmpty: false } m => m.Parts[0],
+                        _ => null,
+                    };
+
+                    if (place is not null)
+                    {
+                        points.Add(new AddressPoint(oid, place.X, place.Y)
+                        {
+                            HouseNumber = text("houseNumber"),
+                            Street = text("street"),
+                            Neighborhood = text("neighborhood"),
+                            District = text("district"),
+                            City = text("city"),
+                            Postal = text("postal"),
+                            Unit = text("unit"),
+                            FullAddress = text("fullAddress"),
+                        });
+                    }
+                }, cancellation).ConfigureAwait(false) is { } refused)
+        {
+            return (null, refused.Status, refused.Why);
+        }
+
+        if (definition.Streets is { } along
+            && await RowsAsync(along, lines: true, (oid, shape, text) =>
+                {
+                    bool sided = along.Fields.Keys.Any(k => k.EndsWith("Right", StringComparison.Ordinal));
+                    segments.Add(new StreetSegment(oid, text("street"), LineOf(shape), Side("Left"), sided ? Side("Right") : null));
+
+                    // A locality that has no field of its own for the right side is that of both.
+                    AddressSide Side(string which)
+                    {
+                        string? Local(string role) => which == "Right" && along.Fields.ContainsKey(role + "Right") ? text(role + "Right") : text(role);
+                        return new AddressSide(text("from" + which), text("to" + which))
+                        {
+                            Parity = ParityOf(text("parity" + which)),
+                            Neighborhood = Local("neighborhood"),
+                            District = Local("district"),
+                            City = Local("city"),
+                            Postal = Local("postal"),
+                        };
+                    }
+                }, cancellation).ConfigureAwait(false) is { } off)
+        {
+            return (null, off.Status, off.Why);
+        }
+
+        return (AddressIndex.Build(points, segments), 200, null);
+    }
+
+    /// <summary>The words a street layer says a side's numbers with; anything else leaves the ends of the range to say it.</summary>
+    internal static AddressParity ParityOf(string? said) => said?.Trim().ToUpperInvariant() switch
+    {
+        "O" or "ODD" => AddressParity.Odd,
+        "E" or "EVEN" => AddressParity.Even,
+        "B" or "BOTH" or "M" or "MIXED" => AddressParity.Both,
+        "Z" or "ZERO" or "N" or "NONE" => AddressParity.None,
+        _ => AddressParity.Unknown,
+    };
+
+    /// <summary>A street line's places in their order; the parts of one with several follow each other, as its numbers do.</summary>
+    private static List<(double X, double Y)> LineOf(Geometry? shape)
+    {
+        List<(double X, double Y)> all = [];
+
+        foreach (LineString part in shape switch
+        {
+            LineString one => [one],
+            MultiLineString several => several.Parts,
+            _ => (IEnumerable<LineString>)[],
+        })
+        {
+            for (int i = 0; i < part.Coordinates.Count; i++)
+            {
+                all.Add((part.Coordinates.X(i), part.Coordinates.Y(i)));
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>Every row of a source with its values by their roles; the refusal when the layer cannot be this source.</summary>
+    private async Task<(int Status, string Why)?> RowsAsync(
+        LocatorSource source, bool lines, Action<long, Geometry?, Func<string, string?>> row, CancellationToken cancellation)
+    {
+        (PublishedLayer? layer, int status, string? why) = await LayerAsync(source, cancellation).ConfigureAwait(false);
 
         if (layer is null)
         {
-            return (null, status, why);
+            return (status, why!);
         }
 
-        if (layer.GeometryType is not (GeometryKind.Point or GeometryKind.MultiPoint))
+        if (NotOfItsKind(layer, lines) is { } wrong)
         {
-            return (null, 400, "A point-address locator is built from a point layer, one point per address; this layer is not one.");
+            return (400, wrong);
         }
 
-        (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+        (IFeatureSource features, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
         Dictionary<string, string> actual = new(StringComparer.Ordinal);
 
-        foreach ((string role, string field) in definition.Fields)
+        foreach ((string role, string field) in source.Fields)
         {
             if (described.Fields.FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name })
             {
-                return (null, 400, $"The {role} field, '{field}', is not a field of the layer any more.");
+                return (400, $"The {role} field, '{field}', is not a field of '{layer.Definition.Name}' any more.");
             }
 
             actual[role] = name;
         }
 
-        long count = await source.CountUpToAsync(new FeatureQuery(1), settings.MaximumPoints + 1L, cancellation).ConfigureAwait(false);
+        long count = await features.CountUpToAsync(new FeatureQuery(1), settings.MaximumPoints + 1L, cancellation).ConfigureAwait(false);
 
         if (count > settings.MaximumPoints)
         {
-            return (null, 400,
-                $"The layer has more than {settings.MaximumPoints} points, the most one locator indexes "
+            return (400,
+                $"'{layer.Definition.Name}' has more than {settings.MaximumPoints} {(lines ? "street lines" : "points")}, the most one locator indexes "
                 + "(Graticula:Locators:MaximumPoints). Nothing was indexed rather than part of it.");
         }
 
         string[] asked = [.. actual.Values.Distinct(StringComparer.Ordinal)];
-        string? Text(Feature feature, string role) =>
-            actual.TryGetValue(role, out string? name) && feature[name] is { } value
-                ? Convert.ToString(value, CultureInfo.InvariantCulture)
-                : null;
-
-        List<AddressPoint> points = new((int)Math.Min(count, settings.MaximumPoints));
         int page = FeatureQuery.MaximumLimit;
+        long all = 0;
 
         for (int offset = 0; ; offset += page)
         {
             int read = 0;
 
-            await foreach (Feature feature in source
+            await foreach (Feature feature in features
                 .ReadAsync(new FeatureQuery(page, fields: asked, offset: offset, outSrid: 4326), cancellation).ConfigureAwait(false))
             {
                 read++;
-                Point? at = feature.Geometry switch
-                {
-                    Point { IsEmpty: false } p => p,
-                    MultiPoint { IsEmpty: false } m => m.Parts[0],
-                    _ => null,
-                };
 
-                if (at is null || !long.TryParse(feature.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out long oid))
+                if (long.TryParse(feature.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out long oid))
                 {
-                    continue;
+                    row(oid, feature.Geometry, role => actual.TryGetValue(role, out string? name) && feature[name] is { } value
+                        ? Convert.ToString(value, CultureInfo.InvariantCulture) : null);
                 }
-
-                points.Add(new AddressPoint(oid, at.X, at.Y)
-                {
-                    HouseNumber = Text(feature, "houseNumber"),
-                    Street = Text(feature, "street"),
-                    Neighborhood = Text(feature, "neighborhood"),
-                    District = Text(feature, "district"),
-                    City = Text(feature, "city"),
-                    Postal = Text(feature, "postal"),
-                    Unit = Text(feature, "unit"),
-                    FullAddress = Text(feature, "fullAddress"),
-                });
             }
 
-            if (read < page || points.Count >= settings.MaximumPoints)
+            all += read;
+
+            if (read < page || all >= settings.MaximumPoints)
             {
-                break;
+                return null;
             }
         }
-
-        return (AddressIndex.Build(points), 200, null);
     }
 
+    /// <summary>Why a layer cannot hold address points, or street lines; null when it can.</summary>
+    internal static string? NotOfItsKind(PublishedLayer layer, bool lines) =>
+        lines
+            ? layer.GeometryType is GeometryKind.LineString or GeometryKind.MultiLineString ? null
+                : $"'{layer.Definition.Name}' is not a line layer. The streets of a locator are lines, one for each piece of a street."
+            : layer.GeometryType is GeometryKind.Point or GeometryKind.MultiPoint ? null
+                : $"'{layer.Definition.Name}' is not a point layer. Address points are one point for each address.";
+
     [LoggerMessage(EventId = 2590, Level = LogLevel.Information,
-        Message = "Locator {Id}: index of {Points} points built in {Milliseconds} ms. ADR-326.")]
-    private static partial void Built(ILogger logger, string id, int points, long milliseconds);
+        Message = "Locator {Id}: index of {Points} points and {Segments} street lines built in {Milliseconds} ms. ADR-326.")]
+    private static partial void Built(ILogger logger, string id, int points, int segments, long milliseconds);
 
     [LoggerMessage(EventId = 2592, Level = LogLevel.Information,
         Message = "Locator {Id}: its index was let go, nobody having asked for it in {Minutes} minutes; the next request builds it again. D-525.")]
     private static partial void Evicted(ILogger logger, string id, double minutes);
 
     [LoggerMessage(EventId = 2593, Level = LogLevel.Information,
-        Message = "Locator {Id}: index of {Points} points read from this node's disk in {Milliseconds} ms, its layer unchanged since it was built. D-525.")]
-    private static partial void ReadFromDisk(ILogger logger, string id, int points, long milliseconds);
+        Message = "Locator {Id}: index of {Points} points and {Segments} street lines read from this node's disk in {Milliseconds} ms, its layer unchanged since it was built. D-525.")]
+    private static partial void ReadFromDisk(ILogger logger, string id, int points, int segments, long milliseconds);
 
     [LoggerMessage(EventId = 2594, Level = LogLevel.Warning,
         Message = "Locator {Id}: the index could not be kept on this node's disk: {Reason} The next start builds it again. D-525.")]

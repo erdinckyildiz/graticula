@@ -18,6 +18,10 @@
     details: { button: "Suggest with the assistant", ask: "Anything to say about it (optional)", go: "Suggest" },
   };
 
+  /** A sentence with its values, in the reader's language (ADR-349); as written without i18n.js. */
+  const asstHelpT = (key, ...values) => (typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t(key, ...values)
+    : String(key).replace(/\{(\d+)\}/g, (m, i) => values[Number(i)] ?? m));
+
   /** The body of a helper's request. */
   function asstHelpBody(place, request, context) {
     const body = { place, request: String(request || "").trim() };
@@ -27,13 +31,13 @@
 
   /** What the status line says once a helper has answered. */
   function asstHelpDoneWords(place, answer) {
-    const cut = answer && answer.truncated ? " It was cut off at its length limit." : "";
+    const cut = answer && answer.truncated ? ` ${asstHelpT("It was cut off at its length limit.")}` : "";
     if (place === "form") {
       const n = Array.isArray(answer && answer.json) ? answer.json.length : 0;
-      return `${n === 1 ? "1 question" : `${n} questions`} added. Check them before you save.${cut}`;
+      return (n === 1 ? asstHelpT("1 question added. Check it before you save.") : asstHelpT("{0} questions added. Check them before you save.", n)) + cut;
     }
-    if (place === "details") return `Suggested. Check each field before you save.${cut}`;
-    return `Written. Check it before you save.${cut}`;
+    if (place === "details") return asstHelpT("Suggested. Check each field before you save.") + cut;
+    return asstHelpT("Written. Check it before you save.") + cut;
   }
 
   /** The XLSForm types the form helper may add — the ones its instruction names. */
@@ -164,7 +168,7 @@
     // the error colour is --alert, which each theme sets, so it reads in dark as in light.
     style.textContent = `
       .assthelp-open { margin-top: var(--gap-1, 4px); font-size: var(--t-small, 13.5px); min-block-size: 32px; padding: 0 var(--gap-2, 8px); }
-      .assthelp { margin-top: var(--gap-2, 8px); padding: var(--gap-2, 8px); border: 1px solid var(--rule, #c9ced6); border-radius: var(--round, 5px);
+      .assthelp { margin-block: var(--gap-2, 8px); padding: var(--gap-2, 8px); border: 1px solid var(--rule, #c9ced6); border-radius: var(--round, 5px);
         display: grid; gap: var(--gap-2, 8px); max-width: 35rem; }
       .assthelp label { font-size: var(--t-small, 13.5px); font-weight: 600; }
       .assthelp textarea { width: 100%; box-sizing: border-box; min-height: 3.2em; font: inherit; }
@@ -173,7 +177,10 @@
       .assthelp-says { margin: 0; font-size: var(--t-small, 13.5px); }
       .assthelp-says.bad { color: var(--alert, #a5342a); }
       .assthelp-note { margin: 0; font-size: var(--t-small, 13.5px); color: var(--muted, #566275); }
-      .assthelp-suggested { outline: 2px solid var(--accent, #1f6feb); outline-offset: 1px; }`;
+      /* Dashed, and not while the field has the focus: the focus ring is the solid one (ux review 2026-12-27). */
+      .assthelp-suggested:not(:focus-visible) { outline: 2px dashed var(--accent, #1f6feb); outline-offset: 1px; }
+      /* What the focus or the page is moved to clears the pinned bar (WCAG 2.4.11 at 390 px). */
+      .assthelp-open, .assthelp, .assthelp *, .assthelp-field { scroll-margin-block: 72px 8px; }`;
     document.head.append(style);
   }
 
@@ -195,6 +202,7 @@
     asstHelpStyle();
     const words = ASST_HELP_LABELS[options.place];
     const n = ++asstHelpCount;
+    field.classList.add("assthelp-field");
     const open = document.createElement("button");
     open.type = "button";
     open.className = "assthelp-open";
@@ -242,7 +250,12 @@
         ask.removeAttribute("aria-invalid");
         ask.setAttribute("aria-describedby", `asstHelpKeys${n}`);
       }
-      if (text) sayTimer = setTimeout(() => { says.textContent = text; }, 30);
+      // Seen as well as heard: on a short screen the line is under the fold (ux review 2026-12-27).
+      if (text) sayTimer = setTimeout(() => {
+        says.textContent = text;
+        // On the next frame, once the page has put it in the reader's language: the English fits one line, German two.
+        requestAnimationFrame(() => { if (box.contains(document.activeElement)) says.scrollIntoView({ block: "nearest" }); });
+      }, 30);
     };
     ask.addEventListener("input", () => {
       if (ask.getAttribute("aria-invalid")) { ask.removeAttribute("aria-invalid"); ask.setAttribute("aria-describedby", `asstHelpKeys${n}`); }
@@ -250,7 +263,7 @@
     const toggle = show => {
       box.hidden = !show;
       open.setAttribute("aria-expanded", String(show));
-      if (show) ask.focus(); else open.focus();
+      if (show) { ask.focus(); box.scrollIntoView({ block: "nearest" }); } else open.focus();
     };
 
     open.addEventListener("click", () => toggle(box.hidden));
@@ -271,10 +284,16 @@
         let context = {};
         // A screen may need to read something first (a layer's fields), so its account may be a promise.
         try { context = (options.context && await options.context()) || {}; } catch { context = {}; }
-        const answer = await asstHelpApi("/content/assistant/help", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(asstHelpBody(options.place, ask.value, context)),
-        });
+        let answer;
+        try {
+          answer = await asstHelpApi("/content/assistant/help", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(asstHelpBody(options.place, ask.value, context)),
+          });
+        } catch (e) {
+          // No status is no answer at all: the browser's own "Failed to fetch" is not for the reader.
+          throw e && typeof e.status === "number" ? e : new Error("The assistant could not be reached. Try again.");
+        }
         let said = null;
         if (options.apply) {
           before = typeof options.snapshot === "function" ? options.snapshot() : null;
@@ -326,8 +345,13 @@
   function asstHelpDetailsAttach(fields, options) {
     const present = Object.entries(fields || {}).filter(([, el]) => el);
     if (!present.length) return;
-    const word = k => (k === "snippet" ? "summary" : k);
-    const list = names => names.join(", ").replace(/, ([^,]*)$/, " and $1");
+    // The fields by the names on the screen, joined as the reader's language joins them.
+    const words = { title: "Title", snippet: "Summary", description: "Description", tags: "Tags" };
+    const word = k => asstHelpT(words[k] || k);
+    const list = names => {
+      try { return new Intl.ListFormat(document.documentElement.lang || undefined, { type: "conjunction" }).format(names); } catch { return names.join(", "); }
+    };
+    for (const [, el] of present) el.classList.add("assthelp-field");
     // What the assistant wrote in each field, so Undo puts back only the fields still holding it: what the person typed
     // after the suggestion is theirs (ux review 2026-12-12).
     let written = {};
@@ -351,7 +375,7 @@
         }
         written = {};
         restored = first;
-        return kept_.length ? `Put back as it was, except the ${list(kept_)}, which you changed after the suggestion.` : "Put back as it was.";
+        return kept_.length ? asstHelpT("Put back as it was, except what you changed after the suggestion: {0}.", list(kept_)) : "Put back as it was.";
       },
       focusAfterUndo: () => restored,
       apply: answer => {
@@ -369,11 +393,12 @@
           filled.push(word(k));
         }
         if (!filled.length) throw new Error("The assistant suggested nothing these fields take. Try again.");
-        return `Suggested the ${list(filled)}; each is outlined. Check them before you save; Undo puts them back.`;
+        return asstHelpT("Suggested: {0}. Each is outlined. Check them before you save; Undo puts them back.", list(filled));
       },
     });
   }
 
+  root.asstHelpT = asstHelpT;
   root.asstHelpAttach = asstHelpAttach;
   root.asstHelpDetailsAttach = asstHelpDetailsAttach;
   root.asstHelpQuestions = asstHelpQuestions;

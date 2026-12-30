@@ -143,6 +143,24 @@ None recorded.
 ## Conditions
 
 1. **A form made from a sentence through a real client.** In claude.ai (or Claude Desktop), ask for a form for a hosted
-   layer in words, open it in Studio and submit one answer through its web form. Not yet done.
+   layer in words, open it in Studio and submit one answer through its web form. **DISCHARGED 2026-12-27**: Claude Desktop
+   19.39161 (Opus 5.6), with the stdio program in its `claude_desktop_config.json`, was asked in one sentence for a form over
+   a hosted point layer on the dev server. It read the layer, made the form with four questions and a location, and said
+   what it had made and that it was a draft. The form was published from Studio, an empty submission was refused for the
+   required question, and one answer sent from the web form was read back from the layer with its point. It signed in as a
+   publisher made for the test, not as an administrator. **Found:** Studio's confirmation said publishing would make a new
+   service, while it writes to the layer the form names; it now shows that layer (ADR-287 §5.17).
 2. **The same through ChatGPT.** The owner has a ChatGPT account: connect it to this server's `/mcp` as a connector and
-   make one item. Not yet tried with any ChatGPT client.
+   make one item. **DISCHARGED 2026-12-27**, in two runs. First the agent inside ChatGPT's desktop app (`codex` 0.180, GPT-6.2 Sol, signed
+   in with the ChatGPT account), run as its own process with the stdio program configured, made and published a form over
+   the same layer, and an answer sent from its web form reached the layer. Its first `create_form` was refused and its second
+   succeeded. **Found:** this client speaks 2026-07-28, and the stdio program sent none of
+   the headers that revision needs, so the server refused every message; fixed the same day (ADR-341 condition 2).
+   Then the app's own window, started again: in its Codex mode, which runs on the computer, it made and published the form
+   in 17 seconds over the stdio program, and in 19 seconds over `/mcp` itself, signed in through OAuth as the test member. Its
+   ChatGPT mode runs in OpenAI's cloud and sees no server set up on the computer; chatgpt.com's own connector was not
+   added to the owner's account. **Found, and fixed the same day:** (a) the refused first call: `questions` was declared an
+   array without saying of what, the client took it for strings, and twelve arguments of nine tools carried the same gap;
+   each now has the shape of one element, and a test refuses an array without it; (b) a connector signed in through OAuth
+   was offered the form tools and refused by their address, and was offered sharing and deleting and could use them (ADR-342 §5.5);
+   (c) the sign-in page did not say that a connector can make and change items.

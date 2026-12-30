@@ -20,7 +20,11 @@ public sealed record ItemCategory(Guid Id, Guid? ParentId, string Name, int Item
 public sealed record ItemAnnotationSnapshot(
     IReadOnlyDictionary<Guid, string> Licenses,
     IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> Categories,
-    IReadOnlyList<ItemCategory> Tree);
+    IReadOnlyList<ItemCategory> Tree)
+{
+    /// <summary>The services that have a summary beside their description, and it.</summary>
+    public IReadOnlyDictionary<Guid, string> Summaries { get; init; } = new Dictionary<Guid, string>();
+}
 
 /// <summary>
 /// Terms of use, content categories and favourites — what ArcGIS's portal keeps beside an item and this one did not
@@ -36,6 +40,9 @@ public interface IItemAnnotationStore
 
     /// <summary>Replaces an item's terms of use; null clears them.</summary>
     Task<bool> SetLicenseAsync(Guid item, string? license, CancellationToken cancellationToken);
+
+    /// <summary>Replaces a service item's own summary; null shows its description as the summary.</summary>
+    Task<bool> SetSummaryAsync(Guid item, string? summary, CancellationToken cancellationToken);
 
     /// <summary>Replaces an item's categories; false when the item or a category does not exist.</summary>
     Task<bool> SetCategoriesAsync(Guid item, IReadOnlyList<Guid> categories, CancellationToken cancellationToken);

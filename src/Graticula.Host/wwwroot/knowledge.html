@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge graph · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's knowledge graphs — ADR-388 §5.6. `?id=` names a Knowledge Graph item: its chart (`#entity=<id>` with one entity on it),
+  its entities as tables (`#entities=<type>`), questions (`#ask`) and its types (`#types`).
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="workflow.css">
+<link rel="stylesheet" href="knowledge.css">
+</head>
+<body class="workflow knowledge">
+<a class="wfSkip" href="#wfMain">Skip to the content</a>
+<header id="wfHead">
+  <div id="wfBar">
+    <a id="wfHome" href="/studio/knowledge">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><circle cx="24" cy="11" r="4"/><circle cx="12" cy="24" r="4"/><path d="M12 8.8l8 1.4M8.9 12l2 8M21.2 14l-6.4 7"/></g></svg>
+      <span class="vh">Knowledge graphs in Graticula Studio</span></a>
+    <h1 id="wfTitle" dir="auto"></h1>
+    <nav id="wfTabs" aria-label="Knowledge graph" hidden>
+      <a href="#" id="kgToChart">Chart</a><a href="#entities" id="kgToEntities">Entities</a><a href="#ask" id="kgToAsk">Questions</a><a href="#types" id="kgToTypes">Types</a>
+    </nav>
+    <span class="wfEnd">
+      <a id="wfSignIn" href="/studio/" hidden>Sign in</a>
+      <a id="wfItem" href="/studio/content" hidden>Item details</a>
+      <button type="button" id="kgLoad" hidden>Load data…</button>
+      <button type="button" class="primary" id="kgNew" hidden>New entity…</button>
+    </span>
+  </div>
+</header>
+<p id="wfSays" role="status" aria-live="polite">Loading&hellip;</p>
+<p id="wfHeard" class="vh" aria-live="polite"></p>
+<main id="wfMain" tabindex="-1"></main>
+<script src="number-text.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
+<script src="page-kit.js" defer></script>
+<script src="knowledge-core.js" defer></script>
+<script src="knowledge.js" defer></script>
+<script src="knowledge-types.js" defer></script>
+</body>
+</html>

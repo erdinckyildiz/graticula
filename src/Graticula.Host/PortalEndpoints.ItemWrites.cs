@@ -158,43 +158,36 @@ internal static partial class PortalEndpoints
             : null;
     }
 
-    /// <summary>
-    /// The one text a service item's update writes, from the <c>description</c> and <c>snippet</c> it was sent and the
-    /// text held; or, when the two were both changed to different texts, why nothing is written.
-    /// </summary>
+    /// <summary>What a service item's update writes, from the <c>description</c> and <c>snippet</c> it was sent and those held.</summary>
     /// <remarks>
     /// <para>
-    /// <b>The ArcGIS veteran's review of 2026-11-02, C: a summary was dropped and the update answered success.</b> A
-    /// service keeps one text, which its item shows as both <c>snippet</c> and <c>description</c>. Until today the
-    /// description won whenever both were sent and it had changed, so <c>item.update({"snippet": a, "description": b})</c>
-    /// wrote <i>b</i>, lost <i>a</i> and said <c>success:true</c> — the silent success this file exists to remove.
+    /// <b>A summary of its own since migration 164.</b> A service kept one text that its item showed as both, and an update that changed them
+    /// to two different ones was refused — every feature result of the ArcGIS API for Python's raster analytics is such an update.
     /// </para>
     /// <para>
-    /// <b>Refused only when both are changes, and to different texts.</b> The JS SDK's <c>PortalItem.update</c> sends
-    /// every property it read, so a description edited in a client arrives beside the summary it read — the held text,
-    /// unchanged. That is one change and an echo, and it is written; so is either field sent alone, and both sent as
-    /// the same new text. Two different new texts cannot both be kept in one, and the answer says so by name rather
-    /// than choosing. Keeping a summary of its own is a column this server does not have, and not added here.
+    /// <b>An echo is not a change.</b> The JS SDK's <c>PortalItem.update</c> sends every property it read, so a description edited in a client
+    /// arrives beside the summary it was shown. A service without a summary of its own goes on without one, and shows its new description.
     /// </para>
     /// </remarks>
     /// <param name="description">The <c>description</c> sent, trimmed, or null.</param>
     /// <param name="snippet">The <c>snippet</c> sent, trimmed, or null.</param>
-    /// <param name="held">The service's text as held, or null.</param>
-    /// <returns>The text to write (null for no change), or the reason nothing is written.</returns>
-    internal static (string? Text, string? Conflict) ServiceTextOf(string? description, string? snippet, string? held)
+    /// <param name="held">The service's description as held, or null.</param>
+    /// <param name="summary">The service's own summary as held, or null.</param>
+    /// <returns>The description to write, null for no change; and the summary, with whether it is written at all.</returns>
+    internal static (string? Description, bool Summarises, string? Summary) ServiceTextsOf(string? description, string? snippet, string? held, string? summary)
     {
         string current = held ?? string.Empty;
-        bool describes = description is not null && description != current;
-        bool summarises = snippet is not null && snippet != current;
+        string? describes = description is not null && description != current ? description : null;
 
-        if (describes && summarises && description != snippet)
+        if (snippet is null || snippet == (summary ?? current))
         {
-            return (null,
-                "a service item's 'snippet' and 'description' are one text here, and this update changes them to two "
-                + "different ones. Send one of them, or the same text in both.");
+            return (describes, false, null);
         }
 
-        return (describes ? description : summarises ? snippet : null, null);
+        // Sent alone to a service that says nothing yet: it is what the service is about, and its page says it.
+        return describes is null && current.Length == 0 && snippet.Length > 0
+            ? (snippet, summary is not null, null)
+            : (describes, true, snippet.Length == 0 || snippet == (describes ?? current) ? null : snippet);
     }
 
     /// <summary>Whether the caller may change an item: its owner, or whoever may manage all content.</summary>
@@ -260,6 +253,9 @@ internal static partial class PortalEndpoints
                     new Microsoft.AspNetCore.Http.Features.FormOptions
                     {
                         MultipartBodyLengthLimit = item.Document is not null ? readLimit + (1024 * 1024) : 128L * 1024 * 1024,
+
+                        // As every other form (Program.cs): the framework's own 4 MB refused an app's JSON that addItem took.
+                        ValueLengthLimit = 48 * 1024 * 1024,
                     },
                     cancellation).ConfigureAwait(false);
             }
@@ -348,7 +344,7 @@ internal static partial class PortalEndpoints
 
         if (item.Document is { } file)
         {
-            if (await UpdateDocumentAsync(file, Given, form, documentLimit, readLimit, documents, context.RequestServices, cancellation).ConfigureAwait(false) is { } why)
+            if (await UpdateDocumentAsync(context, file, Given, form, documentLimit, readLimit, documents, context.RequestServices, cancellation).ConfigureAwait(false) is { } why)
             {
                 return why;
             }
@@ -379,12 +375,12 @@ internal static partial class PortalEndpoints
                 return PortalError(400, $"'{service.Title}' was not changed: a title is at most {WebMaps.MaximumTitleLength} characters.");
             }
 
-            // One text is both the summary and the description of a service here (Item: snippet = description).
-            (string? text, string? conflict) = ServiceTextOf(Given("description"), Given("snippet"), service.Description);
+            (string? text, bool summarises, string? summary) = ServiceTextsOf(
+                Given("description"), Given("snippet"), service.Description, Annotations(context).SummaryOf(item.ItemGuid));
 
-            if (conflict is not null)
+            if (summary is { Length: > WebMaps.MaximumSnippetLength })
             {
-                return PortalError(400, $"'{service.Name}' was not changed: {conflict}");
+                return PortalError(400, $"'{service.Name}' was not changed: a summary is at most {WebMaps.MaximumSnippetLength:N0} characters.");
             }
 
             if (text is { Length: > AdminEndpoints.MaximumDescriptionLength })
@@ -421,6 +417,14 @@ internal static partial class PortalEndpoints
             {
                 await catalog.SetServiceDescriptionAsync(service.Name, service.Folder, text.Length == 0 ? null : text, cancellation)
                     .ConfigureAwait(false);
+            }
+
+            if (summarises)
+            {
+                await annotations.SetSummaryAsync(item.ItemGuid, summary, cancellation).ConfigureAwait(false);
+
+                // Shown from what is held, so the answer that follows would say the old one for up to a minute.
+                await held.RefreshAsync(cancellation).ConfigureAwait(false);
             }
 
             if (tags is not null)
@@ -535,7 +539,7 @@ internal static partial class PortalEndpoints
     /// whole before any is written, by the console's own rules (ADR-188). Null when it is done, or the refusal.
     /// </summary>
     private static async Task<IResult?> UpdateDocumentAsync(
-        Document document, Func<string, string?> given, IFormCollection form, long limit, long packageLimit, IDocumentStore documents,
+        HttpContext context, Document document, Func<string, string?> given, IFormCollection form, long limit, long packageLimit, IDocumentStore documents,
         IServiceProvider services, CancellationToken cancellation)
     {
         string title = given("title") is { Length: > 0 } named ? named : document.Title;
@@ -585,8 +589,7 @@ internal static partial class PortalEndpoints
 
         // ADR-274 condition 3: a scene layer package above the document limit is streamed to a file, as an upload is.
         if (form.Files.GetFile("file") is { } large && large.Length > limit && large.Length <= packageLimit
-            && (large.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)
-                || large.FileName.EndsWith(".3tz", StringComparison.OrdinalIgnoreCase)))
+            && Documents.MayBeLarge(large.FileName))
         {
             (DocumentKind? kind, (string Recorded, string Sha256, long Size)? kept, string? refusal) =
                 await AdminEndpoints.KeepLargePackageAsync(services, large, cancellation).ConfigureAwait(false);
@@ -599,7 +602,7 @@ internal static partial class PortalEndpoints
             replacement = (Documents.CleanFileName(large.FileName, kind!), kind!, []);
             replacementFile = kept;
         }
-        else if (form.Files.GetFile("file") is { } file)
+        else if (!Documents.IsApp(document.Kind) && form.Files.GetFile("file") is { } file)
         {
             if (file.Length == 0 || file.Length > limit)
             {
@@ -653,9 +656,10 @@ internal static partial class PortalEndpoints
         string? url = document.Url;
         IReadOnlyList<string>? keywords = document.TypeKeywords;
 
-        if (app && given("text") is { } text)
+        if (app && (await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? given("text")) is { } text)
         {
-            if (AppTextRefusal(text, limit) is { } notJson)
+            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(document.Kind, text)
+                ?? await Knowledge.KnowledgeEndpoints.FitAsync(services, document, text, cancellation).ConfigureAwait(false)) is { } notJson)
             {
                 return PortalError(400, $"'{document.Title}' was not changed: {notJson}");
             }
@@ -707,6 +711,7 @@ internal static partial class PortalEndpoints
                     .ConfigureAwait(false)
                 : await documents.ReplaceAsync(document.Id, replaced.FileName, replaced.Kind, replaced.Content, cancellation)
                     .ConfigureAwait(false);
+            await Workflows.WorkflowDesk.SavedAsync(context, document, replaced.Content, cancellation).ConfigureAwait(false);
 
             // ADR-268, before the owner's own picture below, which then takes the slot as an owner's.
             await DocumentPictures.DrawAsync(services, document with { Kind = replaced.Kind }, replaced.Content,

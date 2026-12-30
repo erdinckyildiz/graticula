@@ -12,6 +12,9 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Widened 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md) §5.4.** The embed view is framable by this server's own origin
+> as well as by the listed sites, because a story shows a scene in a frame. *Added rather than rewritten.*
+
 ---
 
 ## 1. Context

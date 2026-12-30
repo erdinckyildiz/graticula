@@ -2,7 +2,7 @@
    widget's settings at the end. Everything here is under body.xbDesigning, so a reader's page is untouched. Colours are
    the console's tokens (dashboard.css carries them, light and dark), so the builder follows the reader's theme. */
 body.xbDesigning {
-  display: grid; height: 100vh; overflow: hidden;
+  display: grid; height: calc(100vh - var(--org-banner, 0px)); overflow: hidden;
   grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "bar bar bar" "insert page settings" "insert path settings";
   /* The page stands on a dark stage, so its edge is plain, as in ArcGIS's builder (owner decision 2026-12-21). */
@@ -16,7 +16,7 @@ body.xbDesigning #xbSettings { grid-area: settings; }
 /* A narrow window stacks them, the page first, so nothing is laid out at no width (ux review 1 of ADR-361 §5.35: at
    390 px the page was 0 px wide and the document 528 px). */
 @media (max-width: 900px) {
-  body.xbDesigning { height: auto; min-height: 100vh; overflow: visible; grid-template-columns: minmax(0, 1fr);
+  body.xbDesigning { height: auto; min-height: calc(100vh - var(--org-banner, 0px)); overflow: visible; grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 70vh auto auto auto; grid-template-areas: "bar" "page" "path" "settings" "insert"; }
 }
 body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 24px rgba(0, 0, 0, .45); overflow: auto; }

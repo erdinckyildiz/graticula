@@ -47,6 +47,78 @@ const AG_APPS = {
     noneFavorite: "No experience is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
   },
+  // ADR-384 §5.7: StoryMaps' home — stories, briefings and collections — and Instant Apps'.
+  stories: {
+    kind: "storymap", title: "Stories", one: "story", many: "stories",
+    mine: "My stories", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Words, pictures, maps and charts told in order: stories, briefings and collections.",
+    make: "New story",
+    none: "You have no stories yet.", noneShared: "No story is shared with you.",
+    noneOrganization: "Nobody else in the organization has a story.",
+    noneFavorite: "No story is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M8 8h7M8 12h5"/>',
+    page: "/studio/story.html", tile: "kindStory",
+  },
+  instantapps: {
+    kind: "webmappingapplication", variant: "instantapp", title: "Instant apps", one: "app", many: "apps",
+    mine: "My apps", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "A map or a scene with the tools you choose around it, made by answering a few questions.",
+    make: "New app",
+    none: "You have no instant apps yet.", noneShared: "No instant app is shared with you.",
+    noneOrganization: "Nobody else in the organization has an instant app.",
+    noneFavorite: "No instant app is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>',
+    page: "/studio/experience.html", tile: "kindInstantApp",
+  },
+  // ADR-386 §5.8: sites, of ArcGIS Enterprise's kind and of ArcGIS Hub's; a site's pages are found in its builder.
+  sites: {
+    kind: "site", variant: "site", anyKind: true, title: "Sites", one: "site", many: "sites",
+    mine: "My sites", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Web sites of your maps, apps and data, each with its pages, its search and its downloads.",
+    make: "New site",
+    none: "You have no sites yet.", noneShared: "No site is shared with you.",
+    noneOrganization: "Nobody else in the organization has a site.",
+    noneFavorite: "No site is among your favorites. Add one from a card's menu.",
+    glyph: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    page: "/studio/site.html", tile: "kindSite",
+  },
+  // ADR-385 §5.7: notebooks, opened on the page that runs them; there is no second door for editing.
+  notebooks: {
+    kind: "notebook", title: "Notebooks", one: "notebook", many: "notebooks",
+    mine: "My notebooks", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Python run on the server, cell by cell, over your layers and images.",
+    make: "New notebook",
+    none: "You have no notebooks yet.", noneShared: "No notebook is shared with you.",
+    noneOrganization: "Nobody else in the organization has a notebook.",
+    noneFavorite: "No notebook is among your favorites. Add one from a card's menu.",
+    glyph: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/>',
+    page: "/studio/notebook.html", tile: "kindNotebook", oneDoor: true,
+  },
+  // ADR-387 §5.6: workflows, opened at their jobs; the design is a tab of the same page.
+  workflows: {
+    kind: "workflow", title: "Workflows", one: "workflow", many: "workflows",
+    mine: "My workflows", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Jobs that go from step to step, with who does each and what is written down on the way.",
+    more: ["/studio/workflow.html", "See the jobs that wait on you"],
+    make: "New workflow",
+    none: "You have no workflows yet.", noneShared: "No workflow is shared with you.",
+    noneOrganization: "Nobody else in the organization has a workflow.",
+    noneFavorite: "No workflow is among your favorites. Add one from a card's menu.",
+    glyph: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>',
+    page: "/studio/workflow.html", tile: "kindWorkflow", oneDoor: true,
+  },
+  // ADR-388 §5.6: knowledge graphs, opened at their chart.
+  knowledge: {
+    kind: "knowledge", title: "Knowledge graphs", one: "knowledge graph", many: "knowledge graphs",
+    mine: "My knowledge graphs", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "People, things, places and papers, and what ties them to one another.",
+    make: "New knowledge graph",
+    none: "You have no knowledge graphs yet.", noneShared: "No knowledge graph is shared with you.",
+    noneOrganization: "Nobody else in the organization has a knowledge graph.",
+    noneFavorite: "No knowledge graph is among your favorites. Add one from a card's menu.",
+    glyph: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="9" cy="18" r="3"/><path d="M8.9 6.5l6.2 1M7 8.8l1.3 6.3M15.9 10.2l-4.8 5.6"/>',
+    page: "/studio/knowledge.html", tile: "kindKnowledge", oneDoor: true,
+  },
 };
 
 /** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
@@ -57,6 +129,18 @@ const AG_SAYS = {
     none: "No dashboard matches “{0}”.", one: "1 dashboard", many: "{0} dashboards" },
   experiences: { search: "Search experiences", reading: "Reading your experiences…", failed: "Your experiences could not be read: {0}",
     none: "No experience matches “{0}”.", one: "1 experience", many: "{0} experiences" },
+  stories: { search: "Search stories", reading: "Reading your stories…", failed: "Your stories could not be read: {0}",
+    none: "No story matches “{0}”.", one: "1 story", many: "{0} stories" },
+  instantapps: { search: "Search instant apps", reading: "Reading your instant apps…", failed: "Your instant apps could not be read: {0}",
+    none: "No instant app matches “{0}”.", one: "1 app", many: "{0} apps" },
+  sites: { search: "Search sites", reading: "Reading your sites…", failed: "Your sites could not be read: {0}",
+    none: "No site matches “{0}”.", one: "1 site", many: "{0} sites" },
+  notebooks: { search: "Search notebooks", reading: "Reading your notebooks…", failed: "Your notebooks could not be read: {0}",
+    none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
+  workflows: { search: "Search workflows", reading: "Reading your workflows…", failed: "Your workflows could not be read: {0}",
+    none: "No workflow matches “{0}”.", one: "1 workflow", many: "{0} workflows" },
+  knowledge: { search: "Search knowledge graphs", reading: "Reading your knowledge graphs…", failed: "Your knowledge graphs could not be read: {0}",
+    none: "No knowledge graph matches “{0}”.", one: "1 knowledge graph", many: "{0} knowledge graphs" },
 };
 const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 
@@ -86,6 +170,7 @@ async function showAppGallery(app, scope) {
   document.title = `${a.title} · Graticula Studio`;
   $("agTitle").textContent = a.title;
   $("agAbout").textContent = a.about;
+  if (a.more) { const way = document.createElement("a"); [way.href, way.textContent] = a.more; $("agAbout").append(" ", way); }
   $("agNew").textContent = a.make;
   $("agFilter").value = agState.filter;
   const search = agSay("search");
@@ -111,10 +196,14 @@ async function showAppGallery(app, scope) {
   $("agTitle").focus();
   try {
     // Survey123's favourites (June 2024) are the member's own list, the one Content's Favorites scope reads.
-    const [answer] = await Promise.all([api("/content/documents"),
-      typeof loadFavorites === "function" ? loadFavorites() : null]);
-    agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind);
+    // ADR-385: a notebook Python is on for says so on its card, since four may be on and each is ended where it runs.
+    const [answer, , running] = await Promise.all([api("/content/documents"),
+      typeof loadFavorites === "function" ? loadFavorites() : null,
+      a.kind === "notebook" ? api("/content/notebooks").catch(() => null) : null]);
+    agState.on = new Set((running?.open || []).map(o => o.item));
+    agState.docs = (answer?.documents || []).filter(d => (a.anyKind || d.kind === a.kind) && (!a.variant || d.variant === a.variant));
     agState.mayCreate = answer?.mayCreate !== false;
+    if (!agState.mayCreate) $("agNew").hidden = true;
   } catch (e) {
     agState.docs = null;
     $("agSays").textContent = agSay("failed", e.message || e);
@@ -173,6 +262,7 @@ function agInstall() {
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
     #agGrid .agthumb { position: relative; }
+    #agGrid .agthumb .agsketch { line-height: 0; color: var(--accent-ink, var(--accent)); } #agGrid .agthumb.agnopic .agsketch svg { width: 96px; height: 64px; }
     #agGrid .agrecords { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 999px;
       background: rgba(16, 24, 38, .82); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     #agGrid .agrecords:empty { display: none; }
@@ -363,14 +453,18 @@ function agCard(d) {
   const id = encodeURIComponent(d.id);
   const item = pathOf(`#/item/${id}`);
   const tab = t => pathOf(`#/item/${id}?tab=${t}`);
-  const picture = d.thumbnail
+  const instant = agState.app === "instantapps" && window.GraticulaInstant || null, template = instant ? instant.templateOf(d) : "";
+  const picture = !d.thumbnail && instant && instant.TEMPLATES[template] ? `<span class="agsketch">${instant.sketchOf(template)}</span>` : d.thumbnail
     ? `<img src="${h(d.thumbnail)}" alt="" loading="lazy">`
     : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
         stroke-linejoin="round" aria-hidden="true" focusable="false">${a.glyph}</svg>`;
   const published = a.kind === "form" ? (d.url ? "Published" : "Not published") : "";
+  const which = d.variant === "briefing" ? "Briefing" : d.variant === "collection" ? "Collection" : instant && instant.TEMPLATES[template] ? instant.TEMPLATES[template].name : "";
   const ways = a.kind === "form"
     ? [["Overview", item, "o"], ...(d.manages ? [["Design", pathOf(`#/item/${id}/design`), "d"]] : []),
        ["Analyze", tab("analyze"), "a"], ["Data", tab("data"), "t"], ...(d.manages ? [["Collaborate", tab("collaborate"), "c"]] : [])]
+    : a.page
+    ? [["Open", `${a.page}?id=${id}`, "o"], ...(d.manages && !a.oneDoor ? [["Edit", `${a.page}?id=${id}#mode=edit`, "e"]] : []), ["Details", item, "i"]]
     : a.kind === "webexperience"
     ? [["Open", `/studio/experience.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/experience.html?id=${id}&draft=true#mode=edit`, "e"]] : []),
        ["Details", item, "i"]]
@@ -381,11 +475,11 @@ function agCard(d) {
     <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}${a.kind === "form" && d.url
       ? `<span class="agrecords" data-ag-records="${h(d.id)}"></span>` : ""}</div>
     <div class="agbody">
-      <h2><a href="${a.kind === "form" ? item : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <h2><a href="${a.kind === "form" ? item : a.page ? `${a.page}?id=${id}` : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" id="agt-${h(d.id)}" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
-      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
+      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}${which ? ` <span class="hint">${which}</span>` : ""}${agState.on?.has(d.id) ? ' <span class="hint">Python is on</span>' : ""}</div>
     </div>
-    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
+    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-labelledby="agt-${h(d.id)}"><span class="aglinks">${ways.map(([label, href, key]) =>
       `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
       a.kind === "form" ? `<button type="button" class="agfav" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v" aria-pressed="${agFavorite(d)}"
         aria-label="${h(`Favorite: ${title}`)}" title="Favorite">${AG_STAR}</button>` : ""}${agMenu(d, title)}</nav>
@@ -467,6 +561,7 @@ function agClick(event) {
   if (t.closest("#agNew, [data-ag-new]")) {
     if (agState.app === "dashboards") { agNewItem("kindDashboard"); return; }
     if (agState.app === "experiences") { agNewItem("kindExperience"); return; }
+    if (AG_APPS[agState.app].tile) { agNewItem(AG_APPS[agState.app].tile); return; }
     agOpenMake();
     return;
   }

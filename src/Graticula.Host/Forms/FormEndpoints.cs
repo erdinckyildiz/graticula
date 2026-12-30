@@ -254,6 +254,8 @@ public static partial class FormEndpoints
             refusals = Issues(refusals),
             notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             plan = plan is null ? null : PlanJson(plan),
+            // ADR-287 §5.17: a form that names a layer makes none, so the plan is not what publishing does.
+            writesTo = await WritesToAsync(context, check, plan, cancellation).ConfigureAwait(false),
 
             // The form as the client fills it in, for the designer's preview — what form.json serves once it is saved.
             form = refusals.Count == 0 && check.Definition is { } compiled

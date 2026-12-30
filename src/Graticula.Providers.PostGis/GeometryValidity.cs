@@ -111,6 +111,33 @@ public sealed record GeometryValidity(long Rows, long Invalid, IReadOnlyList<str
                 .ConfigureAwait(false))!;
         }
 
+        return await ReadAsync(dataSource, measure, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The same measurement of a relation this server wrote — a class of a geodatabase as it is read, ADR-389.</summary>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="relation">The relation, already quoted, without an alias.</param>
+    /// <param name="shape">Its geometry column, already quoted.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>What was found.</returns>
+    public static Task<GeometryValidity> MeasureAsync(
+        NpgsqlDataSource dataSource, string relation, string shape, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+
+        return ReadAsync(
+            dataSource,
+            $"""
+            select count(*) as rows, count(*) filter (where not v) as invalid,
+                   coalesce(array_agg(distinct st_isvalidreason(g)) filter (where not v), array[]::text[]) as why
+              from (select {shape} as g, st_isvalid({shape}) as v from {relation} r where {shape} is not null) s
+            """,
+            cancellationToken);
+    }
+
+    private static async Task<GeometryValidity> ReadAsync(
+        NpgsqlDataSource dataSource, string measure, CancellationToken cancellationToken)
+    {
         await using NpgsqlCommand command = dataSource.CreateCommand(measure);
 
         await using NpgsqlDataReader reader =

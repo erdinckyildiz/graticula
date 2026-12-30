@@ -22,8 +22,9 @@ internal static class ViewFlags
     /// <param name="isView">Whether it is a view's.</param>
     /// <param name="hasViews">Whether it is a source's with views.</param>
     /// <param name="capabilities">What it offers, which says whether a view takes edits.</param>
+    /// <param name="joins">Whether the view joins another layer, which ArcGIS says with <c>isMultiServicesView</c> (ADR-368).</param>
     /// <returns>The document to write.</returns>
-    public static object Apply(HttpContext context, object document, bool isView, bool hasViews, string capabilities)
+    public static object Apply(HttpContext context, object document, bool isView, bool hasViews, string capabilities, bool joins = false)
     {
         if (!isView && !hasViews)
         {
@@ -45,6 +46,11 @@ internal static class ViewFlags
             written["isUpdatableView"] = capabilities.Contains("Create", System.StringComparison.Ordinal)
                 || capabilities.Contains("Update", System.StringComparison.Ordinal)
                 || capabilities.Contains("Delete", System.StringComparison.Ordinal);
+        }
+
+        if (joins)
+        {
+            written["isMultiServicesView"] = true;
         }
 
         if (hasViews)

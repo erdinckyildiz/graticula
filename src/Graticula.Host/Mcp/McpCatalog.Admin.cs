@@ -40,7 +40,7 @@ internal static partial class McpCatalog
                 .Integer("srid", "Its spatial reference (EPSG).")
                 .Text("sharing", "Who may see it. Default private. 'group' needs the groups named afterwards with share_item; 'allorganizations' is every organisation on a multi-organisation server.", false, "private", "group", "organization", "allorganizations", "public")
                 .Text("description", "What somebody finding it needs to know.")
-                .Json("definition", "The whole composition, as POST /admin/publish takes it; overrides every other argument.", "object")
+                .Json("definition", "The whole composition, as POST /admin/publish takes it; overrides every other argument.")
                 .Build(),
             c => c.HoldsAny(Privilege.ContentPublishFeatures), PublishAsync),
 
@@ -333,7 +333,7 @@ internal static partial class McpCatalog
         }
 
         return Pass(await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/share", Form: form), t)
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/share", Form: form), t)
             .ConfigureAwait(false), id);
     }
 
@@ -355,7 +355,7 @@ internal static partial class McpCatalog
         }
 
         return Pass(await c.Rest.SendAsync(
-            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(owner)}/items/{id}/delete", Form: form), t)
+            new RestRequest("POST", $"/sharing/rest/content/users/{Uri.EscapeDataString(WritesAs(c, owner))}/items/{id}/delete", Form: form), t)
             .ConfigureAwait(false), id);
     }
 

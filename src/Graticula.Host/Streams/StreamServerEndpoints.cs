@@ -385,15 +385,11 @@ internal static partial class StreamServerEndpoints
             }
 
             told = true;
-            await hub.PublishAsync(document!.Id, definition!, accepted, cancellation, admitted: true).ConfigureAwait(false);
+            StreamSent sent = await context.RequestServices.GetRequiredService<StreamPipeline>()
+                .SendAsync(context.RequestServices, document!, definition!, accepted, current.QualifiedName, admitted: true, fed: false, cancellation)
+                .ConfigureAwait(false);
 
-            if (definition!.Latest is not null)
-            {
-                await context.RequestServices.GetRequiredService<StreamLatestWriter>()
-                    .WriteAsync(context, document, definition, accepted, cancellation).ConfigureAwait(false);
-            }
-
-            return Results.Json(new { received = accepted.Count });
+            return sent.Dropped == 0 ? Results.Json(new { received = accepted.Count }) : Results.Json(new { received = accepted.Count, dropped = sent.Dropped });
         }
         finally
         {

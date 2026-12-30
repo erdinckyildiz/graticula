@@ -274,6 +274,8 @@ public sealed class PostgresRecycleBin : IRecycleBin
             return e.SqlState == PostgresErrorCodes.UniqueViolation
                 ? $"Something with the same name or id has been made since it was deleted ({e.ConstraintName}). Rename or "
                     + "delete that first; nothing was restored."
+                : e.ConstraintName is "service_view_of_fkey" or "service_joins_service_fkey"
+                ? "It is a view, and a service it reads has been deleted since. Restore that first; nothing was restored."
                 : $"Something it belonged to has been deleted since — a folder, an owner's account or a data source "
                     + $"({e.ConstraintName}). Nothing was restored.";
         }

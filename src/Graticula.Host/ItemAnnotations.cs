@@ -44,6 +44,9 @@ internal sealed partial class ItemAnnotations(IItemAnnotationStore store, ILogge
     /// <summary>An item's terms of use, or null.</summary>
     public string? LicenseOf(Guid item) => _held.Licenses.TryGetValue(item, out string? text) ? text : null;
 
+    /// <summary>A service's own summary, or null where its description is its summary.</summary>
+    public string? SummaryOf(Guid item) => _held.Summaries.TryGetValue(item, out string? text) ? text : null;
+
     /// <summary>An item's categories, as paths.</summary>
     public string[] CategoriesOf(Guid item)
     {

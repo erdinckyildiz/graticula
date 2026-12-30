@@ -13,6 +13,9 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Amended 2026-12-29 by [ADR-384](ADR-384-studio-runs-and-builds-stories-and-instant-apps.md) §5.6.** The form designer tells the author before it writes over a
+> change made in another tab or by somebody else. *Added rather than rewritten.*
+
 ---
 
 ## 1. Context
@@ -349,7 +352,7 @@ measurable question. The two device claims are, so they are conditions and not a
     **Settings sheet.** Supported: `form_title`, `form_id` (the layer's name), `version`, `instance_name`,
     `default_language`, `style` (`pages`; any other value is drawn the default way), `allow_choice_duplicates` (and **since §5.19 (4) a duplicate choice name in a `select_one` list is accepted without it**, as Survey123 accepts it),
     `clean_text_values`, `name`. `submission_url` is supported **when it names a feature layer of this server**, and the
-    form then writes to that layer instead of making one; any other address is refused. **Built 2026-11-15 as §5.17; until then the column was read and nothing used it, publishing made a new layer, and this sentence was untrue.** `namespaces` is accepted and
+    form then writes to that layer instead of making one; any other address is refused. **Studio's confirmation shows that layer since 2026-12-27** (`writesTo` in `/check`: the service, its fields, or what stops the form writing to it); before that it described a new service that publishing did not make. **Built 2026-11-15 as §5.17; until then the column was read and nothing used it, publishing made a new layer, and this sentence was untrue.** `namespaces` is accepted and
     has no effect, which the upload says. Refused: `public_key` (encrypted submissions).
 
     **Appearances.** Supported because they change what is captured: `multiline` (on `text`; on `image` and `file`,

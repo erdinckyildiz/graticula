@@ -31,10 +31,10 @@ public sealed class IndexGeocoder(AddressIndex index, double defaultRadiusMeters
 
     /// <inheritdoc/>
     public Task<GeocodePlace?> ReverseAsync(
-        double longitude, double latitude, double? radiusMeters, string? language, CancellationToken cancellationToken)
+        double longitude, double latitude, double? radiusMeters, string? language, IReadOnlySet<GeocodePlaceKind>? kinds, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         double radius = Math.Min(MaximumRadiusMeters, radiusMeters ?? defaultRadiusMeters);
-        return Task.FromResult(Index.Reverse(longitude, latitude, radius));
+        return Task.FromResult(Index.Reverse(longitude, latitude, radius, kinds));
     }
 }

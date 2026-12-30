@@ -56,6 +56,13 @@
    * 2026-12-16 ("genel ayarlarda dil ne ise o olacak"), which reversed ADR-351's order.
    */
   function choose() {
+    // An app its author offers in several languages (ADR-384 §5.7), in the one its reader chose: this page only.
+    var app = /\/experience\.html$/.test((root.location && root.location.pathname) || "") && /[?&]id=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(root.location.search);
+    if (app) {
+      var here = null;
+      try { here = root.localStorage && root.localStorage.getItem("graticula-page-lang:" + app[1]); } catch (e) { here = null; }
+      if (here && LANGUAGES[here]) return here;
+    }
     if (ORG.language) return ORG.language;
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }
@@ -92,11 +99,21 @@
       // though the value is glued to it (ux review 17: counting it bare left every plural English).
       var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
+      var counted = false;
+      // Two values and a small word — "{0} of {1}" — would take apart what people wrote: on the page they are two numbers.
+      var tight = /^\{\d+\} [a-z]+ \{\d+\}$/.test(key);
       var source = "^" + parts.map(function (part, i) {
         var m = /^\{(\d+)\}$/.exec(part);
         // Empty is a value too: English's plural {1} is "" for one ("1 item").
         if (m) {
           order.push(Number(m[1]));
+          if (tight) return "(\\d[\\d.,\\s]*)";
+          // A value the translation does not use is English's plural ending ("service{1}"), and an ending is not several
+          // words: "A service or layer named 'x' already exists." read "A servis" and lost the rest (ux review 2026-12-27).
+          if (i > 0 && /[A-Za-z]$/.test(parts[i - 1]) && !new RegExp("\\{" + m[1] + "[#}]").test(value)) {
+            counted = true;
+            return "([A-Za-z]{0,3})";
+          }
           var glued = bare && i > 0 && /[A-Za-z]$/.test(parts[i - 1]);
           return glued ? "((?![A-Za-z\\u00C0-\\u024F\\u0370-\\u06FF\\u0900-\\u097F])[\\s\\S]*?)" : "([\\s\\S]*?)";
         }
@@ -107,7 +124,7 @@
       // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
       // meant — "{0} layer{1} from {2}.{3}" over "{0} from {1}." (ux review 2026-12-13).
       var weight = key.replace(/\{\d+\}/g, "").length;
-      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight });
+      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted });
       count++;
     }
     return { exact: exact, byWord: byWord, patterns: count };
@@ -131,7 +148,9 @@
       if (ch >= "0" && ch <= "9" || ch === "-") kept += ch;
       else if (ch === decimalMark) kept += ".";
     }
-    return Number(kept);
+    // No digit is no number, not zero: "read and edit" chose Arabic's zero form, and the MCP card said it offered no
+    // tools (ux review 2026-12-27).
+    return /\d/.test(kept) ? Number(kept) : NaN;
   }
 
   function words() {
@@ -212,6 +231,11 @@
       for (var j = 0; j < list.length; j++) {
         if (best && list[j].weight <= best.weight) continue;
         var m = list[j].re.exec(core);
+        // What a plural counts is a number, or a word or two for one ("no", "all of"): not the start of another sentence.
+        if (m && list[j].counted && !/\d/.test(m.slice(1).join(" ")) && m.slice(1).some(function (v) { return / \S+ /.test(v); })) continue;
+        // "{0} is {1}." has almost no words of its own, and took "…is already registered here. The database is healthy; …"
+        // apart: the reader got half of each language. Such a pattern is one sentence, so its values do not hold the end of one.
+        if (m && list[j].weight < 8 && m.slice(1).some(function (v) { return /[a-z][.!?] [A-Z]/.test(v); })) continue;
         if (m) { best = list[j]; found = m; }
       }
     }
@@ -223,7 +247,9 @@
       // alone: that is where a name goes, and a layer called "Content" is not the word Content. A count with its word
       // — "6 places" — is matched as a text of its own. The value is shorter than the text it came from, so this ends.
       var v = found[k + 1];
-      if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
+      if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
+        // What Python said of somebody's tool or raster function is theirs, however like one of our patterns it is (ADR-395).
+      } else if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
         var inner = match(w, v, rules);
         if (inner !== null) v = inner;
       } else if (v && /\S \S/.test(v) && /[.!?…]\s*$/.test(v)) {
@@ -231,6 +257,11 @@
         // not several words ending in a full stop.
         var said = v.replace(/^\s+|\s+$/g, "");
         if (w.exact[said] !== undefined) v = v.replace(said, w.exact[said]);
+        else if (/^\S+( \S+){5}/.test(said) && !/[.!?] [A-Z]/.test(said)) {
+          // One of ours with a name in it, as long as the ones the next case takes ("There is no class named X with …").
+          var ours = match(w, said, rules);
+          if (ours !== null) v = v.replace(said, ours);
+        }
       } else if (v && /\S+ \S+ \S+ \S+ \S/.test(v)) {
         // A sentence of ours whose full stop the outer pattern took — "It could not be read: {0}." around "The map has
         // no layer "x" that can be read here." — read with the stop put back (ux round 89, C5). Five words at least: a
@@ -357,6 +388,13 @@
     return out;
   }
 
+  /** A sentence of the server's in the reader's language, which the page's own translation then leaves alone. */
+  function say(text) {
+    var out = translate(text);
+    if (out !== text) remember(out);
+    return out;
+  }
+
   // ------------------------------------------------------------------------------------------------ the page itself
   var written = typeof WeakMap === "function" ? new WeakMap() : null;
 
@@ -406,6 +444,7 @@
     if (written) written.set(node, out);
   }
 
+  var drawnNames = typeof WeakMap === "function" ? new WeakMap() : null;
   function doAttributes(element) {
     if (leftAlone(element.nodeName === "TEXTAREA" ? element.parentNode : element)) return;
     for (var i = 0; i < ATTRIBUTES.length; i++) {
@@ -413,8 +452,13 @@
       if (name === "label" && element.nodeName !== "OPTION" && element.nodeName !== "OPTGROUP" && element.nodeName !== "TRACK") continue;
       var value = element.getAttribute(name);
       if (!value) continue;
+      // What was written here is not read again: "Not defterlerinde ara" is a sentence of ours that fits the pattern "Not {0}".
+      var had = drawnNames && drawnNames.get(element);
+      if (had && had[name] === value) continue;
       var out = translateText(value);
-      if (out !== value) element.setAttribute(name, out);
+      if (out === value) continue;
+      if (drawnNames) { if (!had) drawnNames.set(element, had = {}); had[name] = out; }
+      element.setAttribute(name, out);
     }
     for (var d = 0; d < DRAWN.length; d++) {
       var drawn = element.getAttribute(DRAWN[d]);
@@ -560,7 +604,7 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, say: say, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
     _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };

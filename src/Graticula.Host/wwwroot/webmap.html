@@ -5,6 +5,7 @@
 <!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
 <script src="org-locale.js"></script>
 <script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Map · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -28,6 +29,9 @@
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="webmap-form.css">
 <link rel="stylesheet" href="webmap-popup.css">
+<link rel="stylesheet" href="webmap-charts.css">
+<link rel="stylesheet" href="webmap-trace.css">
+<link rel="stylesheet" href="oriented-viewer.css">
 <link rel="stylesheet" href="webmap-assistant.css">
 <script src="ol.js"></script>
 
@@ -317,7 +321,34 @@
   .lstyle label.check { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
   .lstyle label.lkind { display: block; margin-top: 6px; }
   .lslegend li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-  @media (max-width: 600px) { .lstyle select, .lstyle input, .lstyle button { min-height: 44px; } }
+  /* ADR-373: a symbol's layers, the top one first. */
+  .symlayers { margin-top: 10px; }
+  .symlayers select[id^="symPreset"] { flex: 1 1 10rem; width: auto; min-width: 0; }
+  .sympreview { width: 64px; height: 26px; flex: none; border: 1px solid var(--rule); border-radius: 3px; background: #dfe4e9; }
+  .symlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+  .symlayer { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; }
+  .symlayer.off .row, .symlayer.off .symname { color: var(--muted); }
+  .symhead { display: flex; align-items: center; gap: 6px; }
+  .symhead .symname { flex: 1; font-weight: 600; font-size: 13px; }
+  .symhead button.tiny { min-width: 28px; min-height: 28px; padding: 0; font-size: 14px; }
+  .symhead > input { width: 24px; height: 24px; margin: 0; flex: none; }
+  .symhead > img { width: 28px; height: 18px; flex: none; background: #dfe4e9; border: 1px solid var(--rule); border-radius: 2px; }
+  /* What applies the style stays in sight, however many symbol layers there are. */
+  .styapply { position: sticky; bottom: -18px; z-index: 1; margin: 10px 0 0; padding: 8px 0 14px; background: var(--surface); border-top: 1px solid var(--rule); }
+  .styapply button { min-height: 32px; }
+  .lstyle :is(button, input, select) { scroll-margin-block: 24px 64px; }
+  .symlist + .row button.tiny { min-height: 26px; }
+  .symlayer .row { align-items: end; gap: 6px 10px; }
+  .symlayer .row:empty { display: none; }
+  .symfield { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+  .symfield input[type="number"] { width: 5.2em; }
+  .symfield input[type="color"] { width: 44px; height: 30px; padding: 2px; }
+  .symfield select { width: auto; }
+  .symlayer label.check, .symlayers > label.check { margin: 6px 0 0; font-size: 13px; }
+  .symlayers > label.check { align-items: flex-start; }
+  .symlist + .row { margin-top: 8px; }
+  @media (max-width: 600px) { .symlayers > label.check { align-items: center; } .lstyle :is(button, input, select) { scroll-margin-block: 24px 132px; } }
+  @media (max-width: 600px) { .lstyle select, .lstyle input:not([type="checkbox"]), .lstyle button { min-height: 44px; } }
   #layerList > li { border: 1px solid var(--rule); border-radius: 4px; padding: 7px 9px; margin-bottom: 7px; }
   #layerList > li.off { background: var(--surface-2); }
   .lhead { display: flex; align-items: flex-start; gap: 7px; }
@@ -363,6 +394,8 @@
   .lctl [data-act="remove"] { margin-inline-start: auto; }
   .lctl [data-act="pixels"][aria-pressed="true"] { font-weight: 600; }
   img.swatch { object-fit: cover; }
+  img.swatch.drawn { box-shadow: none; object-fit: contain; }
+  .lslegend img.swatch.drawn { width: 28px; height: 18px; margin-top: 0; }
   table.pixel td { text-align: end; font-variant-numeric: tabular-nums; }
   .lctl input[type="range"] { width: 90px; }
   .lfilter { margin-block: 7px 0; margin-inline: 22px 0; }
@@ -574,6 +607,8 @@
   #strip { position: absolute; z-index: 30; left: 12px; bottom: 12px; display: flex; gap: 12px; direction: ltr;
            align-items: center; padding: 5px 10px; border-radius: var(--round); background: var(--veil);
            border: 1px solid var(--rule-strong); font-size: 12px; color: var(--ink); }
+  /* A short window under an organization's banner has no room for the scale beside the zoom buttons (ADR-382). */
+  @media (max-height: 480px) { html.has-org-banner #strip { display: none; } }
   #strip .ol-scale-line, #strip .ol-mouse-position { position: static; background: none; padding: 0; margin: 0; }
   #strip .ol-scale-line-inner { margin: 0; color: var(--ink); border-color: var(--ink); font-size: 11px; }
   #stripWhere { font-family: var(--mono); color: var(--muted); }
@@ -583,13 +618,20 @@
 
   /* The map's own buttons, at least 40 px whatever the width (UX sweep M2: they were 19 by 19). */
   /* At the start of the line in either direction: in Arabic the pop-up docks at the left and covered them (ux round 92, 2D 4). */
-  .ol-zoom { top: 12px; inset-inline-start: 12px; left: auto; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+  .ol-zoom { top: 12px; left: auto; right: auto; inset-inline-start: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
              border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
   .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
                     border-radius: 0; background: var(--surface); color: var(--ink); }
   .ol-zoom button + button { border-top: 1px solid var(--rule); }
   .ol-zoom button:hover, .ol-zoom button:focus { background: var(--surface-2); color: var(--ink); outline: 0; }
   .ol-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* ADR-373: stops and starts what moves, under the zoom buttons. */
+  .cimplay { top: 102px; inset-inline-start: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+             border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
+  .cimplay button { width: 40px; height: 40px; margin: 0; display: grid; place-items: center; border-radius: 0;
+                    background: var(--surface); color: var(--ink); }
+  .cimplay button:hover, .cimplay button:focus { background: var(--surface-2); color: var(--ink); outline: 0; }
+  .cimplay button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .ol-control button { min-width: 28px; min-height: 28px; }
   .ol-attribution { background: var(--veil); color: var(--muted); }
   .ol-attribution a { color: var(--accent-ink); }
@@ -635,7 +677,7 @@
     #rtools .tl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     #rtools .rsep { margin: 2px 6px; }
     /* One Layer tool on a phone: a column of eight unlabelled icons reached under a tall sheet (UX review 2026-11-03). */
-    #rtools #tool-style, #rtools #tool-filter, #rtools #tool-popup, #rtools #tool-form, #rtools #tool-labels { display: none; }
+    #rtools #tool-style, #rtools #tool-filter, #rtools #tool-popup, #rtools #tool-form, #rtools #tool-labels, #rtools #tool-charts { display: none; }
     #layerSwitch button { min-height: 44px; flex: none; }
     /* Six settings in one row that scrolls sideways: wrapped to two rows they took the sheet's room (ADR-313 review, finding 8). */
     #layerSwitch { flex: none; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
@@ -665,7 +707,9 @@
     /* Touch targets of at least 44 px where a finger is the pointer (WCAG 2.5.5). */
     button.tiny, #identify [data-close], .ol-zoom button, #headSave, #studio {
       min-height: 44px; min-width: 44px; }
-    .ol-zoom button { width: 44px; }
+    .ol-zoom button, .cimplay button { width: 44px; height: 44px; }
+    .cimplay { top: 110px; }
+    .symhead button.tiny { min-width: 44px; }
     .lctl input[type="range"] { min-height: 44px; }
     /* Add's controls outrank button.tiny by their id: 24 px on the first-run path (ADR-259's re-check, 2026-11-04). */
     #addList .addone, #addFind .segs button, #addFind .chips button { min-height: 44px; }
@@ -679,12 +723,16 @@
 </style>
 <!-- ADR-350: the organization's theme, after the page's own styles so it wins; empty for Graticula's own. -->
 <link rel="stylesheet" href="/studio/org-theme.css">
+<link rel="stylesheet" href="analysis-forms.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11h4v9M10 20V5h4v15M16 20v-6h4v6M3 20h18"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+  <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h10M12 6v9a3 3 0 0 0 3 3h2"/></symbol>
   <symbol id="i-analysis" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><circle cx="15" cy="14" r="5"/><path d="M3 21h18"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"/></symbol>
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/></symbol>
@@ -704,7 +752,7 @@
   <header id="studioBar">
     <a id="brand" href="/studio/content" aria-label="Graticula Studio, Content">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><g fill="none"><circle class="m-a" cx="16" cy="16" r="13.5" stroke="#1565d8" stroke-width="2"/><ellipse class="m-b" cx="16" cy="16" rx="6.5" ry="13.5" stroke="#8fb4ea" stroke-width="1.2"/><path class="m-b" d="M2.5 16h27M4.3 9.3h23.4M4.3 22.7h23.4" stroke="#8fb4ea" stroke-width="1.2"/><path class="m-a" d="M3.4 20.6 28.6 11.4" stroke="#1565d8" stroke-width="2"/></g></svg></span>
-      <span class="name">Graticula</span>
+      <span class="name" translate="no" lang="en">Graticula</span>
       <span class="surf">Studio</span>
     </a>
     <nav id="studioNav" aria-label="Studio">
@@ -886,6 +934,7 @@
         <span class="sr" id="timeAnnounce" role="status" aria-live="polite"></span>
       </section>
       <!-- ADR-130: a layer's features as a table under the map. -->
+      <section id="picturePanel" aria-label="Oriented imagery" hidden></section>
       <section id="tablePanel" aria-labelledby="tableTitle" hidden>
         <div class="tablehead">
           <h2 id="tableTitle" tabindex="-1">Table</h2>
@@ -901,6 +950,22 @@
         </div>
         <div class="tablescroll"><table id="tableGrid"></table></div>
       </section>
+      <!-- ADR-367: a layer's chart under the map, in the table's place; webmap-charts.js draws it. -->
+      <section id="chartPanel" aria-labelledby="chartTitle" hidden>
+        <div class="charthead">
+          <h2 id="chartTitle" tabindex="-1" translate="no">Chart</h2>
+          <span class="said" id="chartStatus" role="status" aria-live="polite"></span>
+          <div class="chartacts">
+          <button type="button" class="tiny" id="chartZoom" hidden>Zoom to the marked features</button>
+          <button type="button" class="tiny" id="chartClear" hidden>Clear the selection</button>
+          <label class="check"><input type="checkbox" id="chartByExtent"> Only features in view</label>
+          <button type="button" class="tiny" id="chartAsTable" aria-pressed="false">Show as a table</button>
+          <button type="button" class="tiny" id="chartSave">Save as CSV</button>
+          </div>
+          <button type="button" class="tiny" id="chartClose" aria-label="Close the chart">&times;</button>
+        </div>
+        <div id="chartBody"></div>
+      </section>
     </div>
 
 
@@ -911,10 +976,15 @@
       <button type="button" id="tool-popup" data-tool="popup" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-popup"/></svg><span class="tl">Pop-ups</span></button>
       <button type="button" id="tool-form" data-tool="form" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-form"/></svg><span class="tl">Forms</span></button>
       <button type="button" id="tool-labels" data-tool="labels" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-label"/></svg><span class="tl">Labels</span></button>
+      <button type="button" id="tool-charts" data-tool="charts" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span class="tl">Charts</span></button>
       <span class="rsep" aria-hidden="true"></span>
       <button type="button" id="tool-search" data-tool="search" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="tl">Search</span></button>
       <button type="button" id="tool-measure" data-tool="measure" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-ruler"/></svg><span class="tl">Measure</span></button>
       <button type="button" id="tool-analysis" data-tool="analysis" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span class="tl">Analysis</span></button>
+      <!-- ADR-370: shown when a layer of the map belongs to a service with a utility or trace network (webmap-trace.js). -->
+      <button type="button" id="tool-trace" data-tool="trace" hidden aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-trace"/></svg><span class="tl">Trace</span></button>
+      <!-- ADR-374: shown when a layer of the map holds oriented imagery (webmap-oriented.js). -->
+      <button type="button" id="tool-imagery" data-tool="imagery" hidden aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span class="tl">Oriented imagery</span></button>
       <!-- ADR-348 §3: the assistant, shown only when the organization has given the map a connection (assistant-studio.js).
            It shares the right panel's place with the tools; webmap-assistant.js keeps the two from being open together. -->
       <button type="button" id="asstOpen" data-tool="assistant" hidden aria-expanded="false" aria-controls="asstPanel"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span class="tl">Assistant</span></button>
@@ -934,6 +1004,7 @@
         <button type="button" data-tool="popup" aria-pressed="false">Pop-ups</button>
         <button type="button" data-tool="form" aria-pressed="false">Forms</button>
         <button type="button" data-tool="labels" aria-pressed="false">Labels</button>
+        <button type="button" data-tool="charts" aria-pressed="false">Charts</button>
       </div>
       <section class="tabpanel" id="pane-layer" hidden>
         <div id="layerTool"></div>
@@ -976,6 +1047,25 @@
         <div id="analyzeBody"></div>
         <div class="azfoot" id="analyzeFoot"></div>
       </section>
+
+      <!-- ADR-374: which pictures are explored; webmap-oriented.js draws it, and oriented-viewer.js the picture beside the map. -->
+      <section class="tabpanel wmoi" id="pane-imagery" hidden>
+        <div id="imageryBody"></div>
+        <p class="said" id="imageryStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- ADR-370: traces of a utility or trace network; webmap-trace.js draws the body and the result. -->
+      <section class="tabpanel wmtr" id="pane-trace" hidden>
+        <div id="traceBody"></div>
+        <div id="traceResult" role="group" aria-labelledby="traceResultTitle" hidden></div>
+        <div class="wmtr-foot">
+          <p class="said" id="traceStatus" role="status" aria-live="polite"></p>
+          <a id="traceNet" href="#" target="_blank" rel="noopener" hidden>Open the network page<span class="sr"> (new tab)</span></a>
+          <button type="button" id="traceStop" data-wmtr="stop" hidden>Stop adding</button>
+          <button type="button" id="traceClear" data-wmtr="clear" hidden>Clear</button>
+          <button type="button" class="primary" id="traceRun" data-wmtr="run">Run the trace</button>
+        </div>
+      </section>
     </aside>
 
     <!--
@@ -994,9 +1084,10 @@
         <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg class="i" viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
+      <div id="asstLog" class="asstlog" role="log" aria-live="off" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <p id="asstSaid" class="sr-only" aria-live="polite"></p>
       <!-- What the assistant did to the map, said here because asstStatus is rewritten at the end of every turn. -->
       <p id="asstMapSays" class="hint asststatus asstmapsays" role="status" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
@@ -1042,17 +1133,31 @@
 <!-- For OSM_TILES and OSM_CREDIT, the one place the ground is decided. Declares those names, so
      webmap.js must not. -->
 <script src="ground.js" defer></script>
+<script src="analysis-forms.js" defer></script>
 <script src="analysis.js" defer></script>
 <!-- ADR-313: Studio's Arcade and a layer's form; webmap-form.js after webmap.js, whose helpers it reads. -->
 <script src="arcade.js" defer></script>
 <script src="number-text.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
 <script src="form-info.js" defer></script>
+<script src="cim-symbols.js" defer></script>
 <script src="esri-symbols.js" defer></script>
 <script src="vector-tiles.js" defer></script>
 <script src="graticula.js" defer></script>
 <script src="popup-card.js" defer></script>
+<script src="chart-core.js" defer></script>
 <script src="webmap.js" defer></script>
+<!-- ADR-373: the Style panel's symbol layers. -->
+<script src="webmap-symbols.js" defer></script>
+<script src="webmap-charts.js" defer></script>
+<!-- ADR-370: the Trace tool, after webmap.js, whose helpers it reads. -->
+<script src="trace-core.js" defer></script>
+<script src="webmap-trace.js" defer></script>
+<!-- ADR-374: oriented imagery: the arithmetic, the viewer, and Map Viewer's tool. -->
+<script src="oriented-core.js" defer></script>
+<script src="oriented-source.js" defer></script>
+<script src="oriented-viewer.js" defer></script>
+<script src="webmap-oriented.js" defer></script>
 <script src="studio-menu.js" defer></script>
 <script src="app-launcher.js" defer></script>
 <script src="contingent.js" defer></script>

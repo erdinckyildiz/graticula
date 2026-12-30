@@ -341,6 +341,21 @@ internal static class HostedDataEndpoints
             }
         }
 
+        // ADR-390: the types the request declares, for what the file cannot say of its own columns.
+        if (form["fieldTypes"].ToString() is { Length: > 0 } declared)
+        {
+            try
+            {
+                using JsonDocument types = JsonDocument.Parse(declared);
+                DeclaredTypes.Declare(types.RootElement, dataset!.Columns);
+            }
+            catch (JsonException e)
+            {
+                await Fail(context, 400, $"'fieldTypes' is not JSON: {e.Message}").ConfigureAwait(false);
+                return;
+            }
+        }
+
         SharingScope sharing = ParseSharing(form["sharing"].ToString());
 
         if (sharing == SharingScope.Public
@@ -1018,6 +1033,12 @@ internal static class HostedDataEndpoints
         int? CacheSeconds = null,
         int? Srid = null);
 
+    /// <summary>The label a designed field asks for, or null when it is the column's own name.</summary>
+    private static string? LabelOf(FieldDesign field, string column) =>
+        string.IsNullOrWhiteSpace(field.Alias) || string.Equals(field.Alias.Trim(), column, StringComparison.Ordinal)
+            ? null
+            : field.Alias.Trim();
+
     /// <summary>One designed column.</summary>
     /// <param name="Name">Its name.</param>
     /// <param name="Type">Its type.</param>
@@ -1033,7 +1054,8 @@ internal static class HostedDataEndpoints
     /// <b>Added 2026-10-17 by owner decision</b> — ADR-087 §6: domains are chosen, and made, where a layer is
     /// designed, so a column is bound from its first moment rather than on a second visit to its Fields page.
     /// </param>
-    internal sealed record FieldDesign(string? Name, string? Type, bool? Nullable, int? Length = null, Guid? Domain = null);
+    /// <param name="Alias">What it is called to a reader, or null for its name. Kept as the layer's label (ADR-063).</param>
+    internal sealed record FieldDesign(string? Name, string? Type, bool? Nullable, int? Length = null, Guid? Domain = null, string? Alias = null);
 
     /// <summary>
     /// Creates an empty hosted feature class from a schema.
@@ -1109,8 +1131,15 @@ internal static class HostedDataEndpoints
 
         foreach (FieldDesign asked in design.Fields ?? [])
         {
+            string? label = LabelOf(asked, PostGisImporter.ColumnNameFor(asked.Name!));
+
             if (asked.Domain is not { } domainId)
             {
+                if (label is not null)
+                {
+                    bound.Add(new Graticula.Catalog.FieldOverride(PostGisImporter.ColumnNameFor(asked.Name!), label, Hidden: false));
+                }
+
                 continue;
             }
 
@@ -1134,7 +1163,7 @@ internal static class HostedDataEndpoints
             // The column as the table names it — the importer lowers and cleans a designed name — since an
             // override is matched to the table's column, ordinally.
             bound.Add(new Graticula.Catalog.FieldOverride(
-                PostGisImporter.ColumnNameFor(column.Name), null, Hidden: false, Domain: shared.Domain));
+                PostGisImporter.ColumnNameFor(column.Name), label, Hidden: false, Domain: shared.Domain));
         }
 
         SharingScope sharing = ParseSharing(design.Sharing);
@@ -1215,7 +1244,7 @@ internal static class HostedDataEndpoints
                 {
                     table = $"{result.SchemaName}.{result.TableName}",
                     fields = fields.Count,
-                    domains = bound.Count,
+                    domains = bound.Count(b => b.Domain is not null),
                     geometryType = kind?.ToString() ?? "Table",
                 }),
                 true),
@@ -1481,12 +1510,25 @@ internal static class HostedDataEndpoints
         bool shapefile = kind.ArcGisType == "Shapefile";
         bool geodatabase = kind.ArcGisType == "File Geodatabase";
 
+        using System.IO.MemoryStream bytes = new(content, writable: false);
+
+        if (Graticula.Platform.Catalog.Documents.IsExportPackage(kind))
+        {
+            try
+            {
+                using System.IO.Compression.ZipArchive package = new(bytes, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+                return package.GetEntry(GroupPackage.ManifestName) is null ? GroupPackage.NotOurs : null;
+            }
+            catch (System.IO.InvalidDataException)
+            {
+                return GroupPackage.NotOurs;
+            }
+        }
+
         if (!shapefile && !geodatabase)
         {
             return null;
         }
-
-        using System.IO.MemoryStream bytes = new(content, writable: false);
 
         if (RecogniseArchive(bytes) == ForeignArchive.Geodatabase)
         {
@@ -2200,6 +2242,7 @@ internal static class HostedDataEndpoints
     /// <param name="audit">The log.</param>
     /// <param name="cancellation">The caller's.</param>
     /// <returns>The column as the table spells it, or null when a refusal was written.</returns>
+    /// <remarks>An alias sent with it is kept as the field's label, in the same request.</remarks>
     internal static async Task<string?> AddFieldToAsync(
         HttpContext context,
         PublishedLayer found,
@@ -2261,6 +2304,14 @@ internal static class HostedDataEndpoints
                 .ConfigureAwait(false);
 
             return null;
+        }
+
+        if (LabelOf(field, column) is { } label)
+        {
+            await catalog.SetFieldOverridesAsync(
+                found.Id,
+                [.. found.FieldOverrides.IsDefault ? [] : found.FieldOverrides, new Graticula.Catalog.FieldOverride(column, label, Hidden: false)],
+                cancellation).ConfigureAwait(false);
         }
 
         await AfterSchemaChangeAsync(found, contexts, tiles, catalog, cancellation, webhooks: context.RequestServices.GetService<WebhookRaiser>())
@@ -2861,6 +2912,12 @@ internal static class HostedDataEndpoints
         IAuditLog audit,
         CancellationToken cancellation)
     {
+        if (!attachmentsOnly && await Graticula.Host.Network.KeptLayers.EmptyRefusalAsync(context, found, cancellation).ConfigureAwait(false) is { } kept)
+        {
+            await Fail(context, 409, kept).ConfigureAwait(false);
+            return false;
+        }
+
         // Protection covers the rows too (owner decisions 2026-10-01, for overwrite and for truncate).
         if (!attachmentsOnly
             && !await AdminEndpoints.NotProtectedAsync(context, catalog, found.ServiceName, found.Folder, cancellation, "emptied")
@@ -3098,7 +3155,7 @@ internal static class HostedDataEndpoints
         if (found.HasViews && what is "overwrite" or "drop a field from")
         {
             string views = string.Join(", ", (await layers.ListServicesAsync(cancellation).ConfigureAwait(false))
-                .Where(s => s.ViewOf == found.ServiceId)
+                .Where(s => s.Reads(found.ServiceId))
                 .Select(s => $"'{s.Name}'"));
 
             await Fail(
@@ -3214,7 +3271,7 @@ internal static class HostedDataEndpoints
             if (System.Text.Json.Nodes.JsonNode.Parse(document) is System.Text.Json.Nodes.JsonObject body
                 && Cim.IsRenderer(body))
             {
-                return Cim.Project(body).AllFields();
+                return [.. Cim.Project(body).AllFields(), .. LayerLabels.Fields(LayerLabels.Of(document))];
             }
 
             return SymbologyPlan.Compile(document).Fields;
@@ -3523,6 +3580,11 @@ internal static class HostedDataEndpoints
         LayerConnections connections,
         CancellationToken cancellation, WebhookRaiser? webhooks = null)
     {
+        if (found.Definition.Geodatabase is not null)
+        {
+            return new(409, $"The edits of '{found.Definition.Name}' are not tracked: {GeodatabaseSources.ReadOnly}.", []);
+        }
+
         (_, LayerDescription table) = await contexts.TableAsync(found, cancellation)
             .ConfigureAwait(false);
 

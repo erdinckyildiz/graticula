@@ -29,6 +29,27 @@ public sealed class McpAuthorizationTests
         return context.Request;
     }
 
+    // ---------------------------------------------------------------- what a connector opens under /admin
+
+    [Theory]
+    [InlineData("POST", "/admin/forms", true)]
+    [InlineData("GET", "/admin/forms/0123456789abcdef0123456789abcdef", true)]
+    [InlineData("PUT", "/admin/forms/0123456789abcdef0123456789abcdef/model", true)]
+    [InlineData("POST", "/admin/forms/0123456789abcdef0123456789abcdef/publish", true)]
+    [InlineData("GET", "/admin/forms", false)]
+    [InlineData("DELETE", "/admin/forms/0123456789abcdef0123456789abcdef", false)]
+    [InlineData("PUT", "/admin/forms/0123456789abcdef0123456789abcdef/sharing", false)]
+    [InlineData("POST", "/admin/forms/0123456789abcdef0123456789abcdef/model", false)]
+    [InlineData("GET", "/admin/forms/0123456789abcdef0123456789abcdef/inbox", false)]
+    [InlineData("POST", "/admin/forms/0123456789abcdef0123456789abcdef/publish/x", false)]
+    [InlineData("GET", "/admin/forms/", false)]
+    [InlineData("GET", "/admin/forms/..", false)]
+    [InlineData("POST", "/admin/formsx", false)]
+    [InlineData("POST", "/admin/members", false)]
+    [InlineData("POST", null, false)]
+    public void A_connector_opens_the_form_tools_requests_and_nothing_else_there(string method, string? path, bool opens) =>
+        Assert.Equal(opens, McpPipeline.IsAnEditToolsRequest(method, path));
+
     // ---------------------------------------------------------------- the switches
 
     [Fact]

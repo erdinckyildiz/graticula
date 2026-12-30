@@ -90,6 +90,12 @@ public static class CimEsri
             built["visualVariables"] = variables;
         }
 
+        // Whether each symbol layer is drawn across all features before the next one is (ADR-373).
+        if (renderer["symbolLayerDrawing"] is JsonObject across)
+        {
+            built["symbolLayerDrawing"] = across.DeepClone();
+        }
+
         if (Number(drawingInfo["transparency"]) is { } transparency and > 0)
         {
             Fold(built, Math.Clamp(100 - transparency, 0, 100) / 100.0);
@@ -118,6 +124,12 @@ public static class CimEsri
                     values[3] = Num(Math.Clamp((Number(values[3]) ?? 100) * factor, 0, 100));
 
                     return;
+                }
+
+                // The same colour as a web map writes it, an array with its alpha 0 to 255.
+                if (body["color"] is JsonArray { Count: > 3 } plain)
+                {
+                    plain[3] = Num(Math.Clamp((Number(plain[3]) ?? 255) * factor, 0, 255));
                 }
 
                 foreach (KeyValuePair<string, JsonNode?> each in body)
@@ -456,6 +468,15 @@ public static class CimEsri
             built["minimumBreak"] = Num(minimum);
         }
 
+        // What is drawn outside the classes, as `Unique` reads it. It was dropped in silence until ADR-377.
+        if (renderer["defaultSymbol"] is not null and not JsonValue)
+        {
+            built["useDefaultSymbol"] = true;
+            built["defaultLabel"] = Text(renderer["defaultLabel"]) ?? "Other";
+            built["defaultSymbol"] = Reference(
+                renderer["defaultSymbol"], geometry, "the default symbol", losses);
+        }
+
         return built;
     }
 
@@ -622,11 +643,15 @@ public static class CimEsri
     /// <returns>The reference.</returns>
     private static JsonObject Reference(
         JsonNode? node, GeometryKind geometry, string where, List<string> losses) =>
-        new()
-        {
-            ["type"] = "CIMSymbolReference",
-            ["symbol"] = Symbol(node, geometry, where, losses),
-        };
+
+        // A map may already draw with a multilayer symbol, which is kept as it is written (ADR-373).
+        node is JsonObject whole && Text(whole["type"]) == "CIMSymbolReference"
+            ? (JsonObject)whole.DeepClone()
+            : new()
+            {
+                ["type"] = "CIMSymbolReference",
+                ["symbol"] = Symbol(node, geometry, where, losses),
+            };
 
     /// <summary>
     /// One Esri symbol as a CIM symbol.
@@ -958,13 +983,16 @@ public static class CimEsri
 
         JsonObject built = projection.Kind switch
         {
-            Cim.Simple => new JsonObject
-            {
-                ["type"] = "simple",
-                ["symbol"] = Flatten(projection.Classes[0].Symbol, "this layer", losses),
-                ["label"] = projection.Classes[0].Label,
-                ["description"] = string.Empty,
-            },
+            Cim.Simple => Whole(
+                new JsonObject
+                {
+                    ["type"] = "simple",
+                    ["symbol"] = Flatten(projection.Classes[0].Symbol, "this layer", losses),
+                    ["label"] = projection.Classes[0].Label,
+                    ["description"] = string.Empty,
+                },
+                "cimSymbol",
+                projection.Classes[0].Symbol),
 
             Cim.UniqueValue => UniqueOut(projection, losses),
             Cim.ClassBreaks => BreaksOut(projection, losses),
@@ -985,6 +1013,11 @@ public static class CimEsri
         if (Continuous(projection, losses) is { Count: > 0 } variables)
         {
             built["visualVariables"] = variables;
+        }
+
+        if (renderer["symbolLayerDrawing"] is JsonObject across)
+        {
+            built["symbolLayerDrawing"] = across.DeepClone();
         }
 
         return new DerivedDrawingInfo(
@@ -1011,17 +1044,20 @@ public static class CimEsri
             // and drop two without saying so.
             foreach (string value in one.Values.Count == 0 ? [string.Empty] : one.Values)
             {
-                infos.Add(new JsonObject
-                {
-                    ["value"] = value,
-                    ["label"] = one.Label,
-                    ["description"] = string.Empty,
-                    ["symbol"] = Flatten(one.Symbol, $"the class '{one.Label}'", losses),
-                });
+                infos.Add((JsonNode)Whole(
+                    new JsonObject
+                    {
+                        ["value"] = value,
+                        ["label"] = one.Label,
+                        ["description"] = string.Empty,
+                        ["symbol"] = Flatten(one.Symbol, $"the class '{one.Label}'", losses),
+                    },
+                    "cimSymbol",
+                    one.Symbol));
             }
         }
 
-        return new JsonObject
+        JsonObject built = new()
         {
             ["type"] = "uniqueValue",
             ["field1"] = projection.Field,
@@ -1039,6 +1075,91 @@ public static class CimEsri
             ["defaultLabel"] = projection.Default is null ? null : "Other",
             ["uniqueValueInfos"] = infos,
         };
+
+        return Whole(built, "defaultCimSymbol", projection.Default);
+    }
+
+    /// <summary>Puts the whole symbol beside the one an Esri symbol can carry, where the two differ — ADR-373.</summary>
+    /// <remarks>
+    /// <b>Beside it and not in its place.</b> `symbol` stays what every client reads; this server's own maps read this one
+    /// and draw all its layers, in their order and moving where they move.
+    /// </remarks>
+    /// <param name="entry">The renderer, or one class of it.</param>
+    /// <param name="name">What the whole symbol is published as.</param>
+    /// <param name="symbol">The symbol.</param>
+    /// <returns><paramref name="entry"/>.</returns>
+    private static JsonObject Whole(JsonObject entry, string name, CimSymbol? symbol)
+    {
+        if (symbol?.Document is { } document && Richer(document))
+        {
+            entry[name] = new JsonObject
+            {
+                ["type"] = "CIMSymbolReference",
+                ["symbol"] = document.DeepClone(),
+            };
+        }
+
+        return entry;
+    }
+
+    /// <summary>Whether a symbol holds more than one fill, one stroke or one plain circle.</summary>
+    private static bool Richer(JsonObject symbol)
+    {
+        int fills = 0;
+        int strokes = 0;
+        int marks = 0;
+
+        foreach (JsonObject layer in Objects(symbol["symbolLayers"]))
+        {
+            if (layer["enable"] is JsonValue enabled && enabled.TryGetValue(out bool on) && !on)
+            {
+                continue;
+            }
+
+            if (layer["animations"] is JsonArray { Count: > 0 } || layer["markerPlacement"] is JsonObject)
+            {
+                return true;
+            }
+
+            switch (Text(layer["type"]))
+            {
+                case "CIMSolidFill":
+                    fills++;
+                    break;
+
+                case "CIMSolidStroke":
+                    strokes++;
+                    break;
+
+                case "CIMVectorMarker" when Shaped(layer):
+                    return true;
+
+                case "CIMVectorMarker" or "CIMPictureMarker":
+                    marks++;
+                    break;
+
+                case "CIMHatchFill":
+                    return true;
+
+                default:
+                    break;
+            }
+        }
+
+        return fills > 1 || strokes > 1 || marks > 1 || (marks > 0 && fills + strokes > 0);
+    }
+
+    /// <summary>Whether a vector marker is something other than the disc it is published as.</summary>
+    /// <remarks>A circle is written with an arc, or with many short sides; what has a few long ones is a shape.</remarks>
+    private static bool Shaped(JsonObject marker)
+    {
+        JsonObject[] graphics = [.. Objects(marker["markerGraphics"])];
+
+        return graphics.Length > 1
+            || graphics.Any(graphic => graphic["textString"] is not null
+                || (graphic["geometry"] is JsonObject shape
+                    && shape["rings"] is JsonArray { Count: > 0 } rings
+                    && (rings.Count > 1 || rings[0] is JsonArray { Count: < 12 })));
     }
 
     /// <summary>One class key split back into a value per field.</summary>
@@ -1087,25 +1208,36 @@ public static class CimEsri
 
         foreach (CimClass one in projection.Classes)
         {
-            infos.Add(new JsonObject
-            {
-                ["classMinValue"] = previous is { } bottom ? Num(bottom) : null,
-                ["classMaxValue"] = one.UpperBound is { } top ? Num(top) : null,
-                ["label"] = one.Label,
-                ["description"] = string.Empty,
-                ["symbol"] = Flatten(one.Symbol, $"the break '{one.Label}'", losses),
-            });
+            infos.Add((JsonNode)Whole(
+                new JsonObject
+                {
+                    ["classMinValue"] = previous is { } bottom ? Num(bottom) : null,
+                    ["classMaxValue"] = one.UpperBound is { } top ? Num(top) : null,
+                    ["label"] = one.Label,
+                    ["description"] = string.Empty,
+                    ["symbol"] = Flatten(one.Symbol, $"the break '{one.Label}'", losses),
+                },
+                "cimSymbol",
+                one.Symbol));
 
             previous = one.UpperBound;
         }
 
-        return new JsonObject
+        JsonObject built = new()
         {
             ["type"] = "classBreaks",
             ["field"] = projection.Field,
             ["minValue"] = Num(projection.Floor ?? 0),
             ["classBreakInfos"] = infos,
         };
+
+        if (projection.Default is { } outside)
+        {
+            built["defaultSymbol"] = Flatten(outside, "the default symbol", losses);
+            built["defaultLabel"] = "Other";
+        }
+
+        return built;
     }
 
     /// <summary>
@@ -1125,6 +1257,14 @@ public static class CimEsri
         // <b>A picture and a vector marker are both the one marker an Esri symbol has</b>, so the
         // topmost of the two is published — ADR-099.
         CimPaint? topMarker = symbol.Paints.LastOrDefault(p => p is CimMarker or CimPicture);
+
+        // <b>A mark along a line, or inside an area, does not make a point symbol of it.</b> A client that is given one for
+        // a layer of lines draws nothing (ADR-373).
+        if (Text(symbol.Document?["type"]) is "CIMLineSymbol" or "CIMPolygonSymbol" && (fill is not null || stroke is not null))
+        {
+            topMarker = null;
+        }
+
         CimMarker? marker = topMarker as CimMarker;
 
         int carried = (fill is null ? 0 : 1) + (stroke is null ? 0 : 1) + (topMarker is null ? 0 : 1);

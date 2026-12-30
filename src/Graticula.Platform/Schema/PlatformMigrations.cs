@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(157);
+    public static SchemaVersion ComponentSchemaVersion => new(175);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -185,7 +185,1331 @@ public static class PlatformMigrations
         TheBuiltInRolesUseTheAssistantV155,
         TheAssistantsTokensAreCountedV156,
         GraticulaFormsSignsInV157,
+        AViewMayJoinAnotherLayerV158,
+        AServiceMayKeepBranchVersionsV159,
+        AServiceMayBeANetworkV160,
+        AServiceMayBeAParcelFabricV161,
+        DeploymentsCollaborateV162,
+        ALayerMayHoldOrientedImageryV163,
+        AServiceHasASummaryOfItsOwnV164,
+        AServiceMayBeLinearlyReferencedV165,
+        TheRustGisExtensionSignsInV166,
+        AStreamProcessesWhatItReceivesV167,
+        AnAnnouncementMayBeDismissedV168,
+        AGroupMayBeCarriedV169,
+        TheQgisPluginSignsInV170,
+        ANotebookMayBeRunV171,
+        AWorkflowHasJobsV172,
+        AGraphHasEntitiesV173,
+        ALayerMayBeAGeodatabaseClassV174,
+        ARasterFunctionMayBeRegisteredV175,
     ]);
+
+    /// <summary>
+    /// A raster function may be registered — ADR-395: its files as they were sent, and what it says it takes. Its organization's own,
+    /// and one name in it.
+    /// </summary>
+    /// <remarks><b>Expand</b>: a node older than this refuses such a function's name as one it does not have.</remarks>
+    private static Migration ARasterFunctionMayBeRegisteredV175 => Migration.Expand(
+        new SchemaVersion(175),
+        "A raster function may be registered with the server (ADR-395).",
+
+        """
+        create table if not exists raster_function (
+            id                 uuid        not null primary key,
+            tenant_id          uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name               text        not null,
+            description        text        not null default '',
+            module             text        not null,
+            package_name       text        not null,
+            template_name      text        not null default '',
+            package            bytea       not null,
+            parameters         jsonb       not null,
+            owner_principal_id uuid        references principal (id) on delete set null,
+            revision           integer     not null default 1,
+            created_at         timestamptz not null default now(),
+            updated_at         timestamptz not null default now()
+        )
+        """,
+
+        "alter table raster_function enable row level security",
+
+        "alter table raster_function force row level security",
+
+        "drop policy if exists tenant_floor on raster_function",
+
+        """
+        create policy tenant_floor on raster_function
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create unique index if not exists raster_function_name on raster_function (tenant_id, lower(name))");
+
+    /// <summary>
+    /// A layer may be a class of an enterprise geodatabase — ADR-389: which of its table's rows are the class's rows now, and
+    /// whether its shape is Esri's <c>ST_GEOMETRY</c>. Null for every other layer.
+    /// </summary>
+    /// <remarks><b>Expand</b>: a node older than this reads such a layer's table plainly until it is upgraded.</remarks>
+    private static Migration ALayerMayBeAGeodatabaseClassV174 => Migration.Expand(
+        new SchemaVersion(174),
+        "A layer may be a versioned, archived or ST_GEOMETRY class of an enterprise geodatabase (ADR-389).",
+
+        "alter table layer add column if not exists geodatabase jsonb");
+
+    /// <summary>
+    /// A graph has entities and relationships — ADR-388: what a <c>Knowledge Graph</c> item's types describe, and the functions a
+    /// question's values are compared and reckoned with.
+    /// </summary>
+    /// <remarks>
+    /// <b>The functions read only what they are given</b>, so that they may stand in an index and in a parallel plan. <b>Expand</b>: a
+    /// node older than this has no door to these tables. The item's removal takes them with it, into the recycle bin and back.
+    /// </remarks>
+    private static Migration AGraphHasEntitiesV173 => Migration.Expand(
+        new SchemaVersion(173),
+        "A graph has entities and relationships, and questions are asked of them (ADR-388).",
+
+        """
+        create table if not exists knowledge_entity (
+            id             uuid        not null primary key,
+            tenant_id      uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id        uuid        not null references document (item_id) on delete cascade,
+            type           text        not null,
+            properties     jsonb       not null default '{}'::jsonb,
+            key_value      text,
+            words          tsvector    not null default ''::tsvector,
+            created_by     text        not null default '',
+            created_at     timestamptz not null default now(),
+            changed_by     text        not null default '',
+            changed_at     timestamptz not null default now(),
+            version        bigint      not null default 1
+        )
+        """,
+
+        "alter table knowledge_entity enable row level security",
+
+        "alter table knowledge_entity force row level security",
+
+        "drop policy if exists tenant_floor on knowledge_entity",
+
+        """
+        create policy tenant_floor on knowledge_entity
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists knowledge_entity_of_type on knowledge_entity (item_id, type, id)",
+
+        "create unique index if not exists knowledge_entity_key on knowledge_entity (item_id, type, key_value) where key_value is not null",
+
+        "create index if not exists knowledge_entity_properties on knowledge_entity using gin (properties jsonb_path_ops)",
+
+        "create index if not exists knowledge_entity_words on knowledge_entity using gin (words)",
+
+        """
+        create table if not exists knowledge_relation (
+            id             uuid        not null primary key,
+            tenant_id      uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id        uuid        not null references document (item_id) on delete cascade,
+            type           text        not null,
+            origin_id      uuid        not null references knowledge_entity (id) on delete cascade,
+            destination_id uuid        not null references knowledge_entity (id) on delete cascade,
+            properties     jsonb       not null default '{}'::jsonb,
+            created_by     text        not null default '',
+            created_at     timestamptz not null default now(),
+            changed_by     text        not null default '',
+            changed_at     timestamptz not null default now(),
+            version        bigint      not null default 1
+        )
+        """,
+
+        "alter table knowledge_relation enable row level security",
+
+        "alter table knowledge_relation force row level security",
+
+        "drop policy if exists tenant_floor on knowledge_relation",
+
+        """
+        create policy tenant_floor on knowledge_relation
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists knowledge_relation_of_type on knowledge_relation (item_id, type, id)",
+
+        "create index if not exists knowledge_relation_origin on knowledge_relation (origin_id, type)",
+
+        "create index if not exists knowledge_relation_destination on knowledge_relation (destination_id, type)",
+
+        """
+        create or replace function kg_number(j jsonb) returns numeric language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'number' then (j #>> '{}')::numeric end
+        $$
+        """,
+
+        """
+        create or replace function kg_tidy(n numeric) returns numeric language sql immutable parallel safe as $$
+            select case when n = trunc(n) and scale(n) > 0 then round(n, 1) else trim_scale(n) end
+        $$
+        """,
+
+        """
+        create or replace function kg_text(j jsonb) returns text language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'string' then j #>> '{}' end
+        $$
+        """,
+
+        """
+        create or replace function kg_properties(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then case when j ? 'object' and j ? 'properties' then j -> 'properties' else j end end
+        $$
+        """,
+
+        """
+        create or replace function kg_property(j jsonb, k text) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then nullif(case when j ? 'object' and j ? 'properties' then j -> 'properties' -> k else j -> k end, 'null'::jsonb) end
+        $$
+        """,
+
+        """
+        create or replace function kg_keys(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'object' then (select coalesce(jsonb_agg(k order by k), '[]'::jsonb) from jsonb_object_keys(j) k) end
+        $$
+        """,
+
+        """
+        create or replace function kg_size(j jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case jsonb_typeof(j) when 'array' then to_jsonb(jsonb_array_length(j)) when 'string' then to_jsonb(length(j #>> '{}')) when 'object' then case when j ->> 'object' = 'path' then to_jsonb(jsonb_array_length(j -> 'path') / 2) end end
+        $$
+        """,
+
+        """
+        create or replace function kg_at(j jsonb, n jsonb) returns jsonb language sql immutable parallel safe as $$
+            select nullif(case when jsonb_typeof(j) = 'array' and jsonb_typeof(n) = 'number' and abs((n #>> '{}')::numeric) < 1000000000 then j -> (n #>> '{}')::numeric::integer when jsonb_typeof(n) = 'string' then kg_property(j, n #>> '{}') end, 'null'::jsonb)
+        $$
+        """,
+
+        """
+        create or replace function kg_slice(j jsonb, a numeric, b numeric) returns jsonb language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j) = 'array' then (
+                select coalesce(jsonb_agg(x order by i), '[]'::jsonb) from jsonb_array_elements(j) with ordinality e(x, i)
+                where i > case when coalesce(a, 0) < 0 then jsonb_array_length(j) + a else coalesce(a, 0) end
+                  and i <= case when b < 0 then jsonb_array_length(j) + b else coalesce(b, jsonb_array_length(j)) end) end
+        $$
+        """,
+
+        """
+        create or replace function kg_in(x jsonb, l jsonb) returns boolean language sql immutable parallel safe as $$
+            select case when l is null then null when jsonb_typeof(l) <> 'array' then x = l when jsonb_array_length(l) = 0 then false when x is null then null
+                when exists (select 1 from jsonb_array_elements(l) e(v) where v = x) then true
+                when exists (select 1 from jsonb_array_elements(l) e(v) where jsonb_typeof(v) = 'null') then null else false end
+        $$
+        """,
+
+        """
+        create or replace function kg_compare(a jsonb, b jsonb) returns integer language sql immutable parallel safe as $$
+            select case when jsonb_typeof(a) <> jsonb_typeof(b) then null
+                when jsonb_typeof(a) = 'number' then sign(kg_number(a) - kg_number(b))::integer
+                when jsonb_typeof(a) in ('string', 'boolean') then case when (a #>> '{}') collate "C" < (b #>> '{}') collate "C" then -1 when a = b then 0 else 1 end end
+        $$
+        """,
+
+        """
+        create or replace function kg_add(a jsonb, b jsonb) returns jsonb language sql immutable parallel safe as $$
+            select case when a is null or b is null then null
+                when jsonb_typeof(a) = 'number' and jsonb_typeof(b) = 'number' then to_jsonb(kg_number(a) + kg_number(b))
+                when jsonb_typeof(a) = 'array' and jsonb_typeof(b) = 'array' then a || b
+                when jsonb_typeof(a) = 'array' then a || jsonb_build_array(b) when jsonb_typeof(b) = 'array' then jsonb_build_array(a) || b
+                when jsonb_typeof(a) = 'string' or jsonb_typeof(b) = 'string' then to_jsonb((a #>> '{}') || (b #>> '{}')) end
+        $$
+        """,
+
+        """
+        create or replace function kg_reckon(op text, a numeric, b numeric) returns jsonb language sql immutable parallel safe as $$
+            select to_jsonb(case op when '-' then a - b when '*' then a * b
+                when '/' then case when scale(a) = 0 and scale(b) = 0 then trunc(a / nullif(b, 0)) else kg_tidy(a / nullif(b, 0)) end
+                when '%' then a % nullif(b, 0)
+                when '^' then case when abs(b) <= 100 and abs(a) <= 1e15 and (a > 0 or b = trunc(b)) and (a <> 0 or b >= 0) then kg_tidy(power(a, b)) end end)
+        $$
+        """,
+
+        """
+        create or replace function kg_to_number(j jsonb, whole boolean) returns jsonb language sql immutable parallel safe as $$
+            select to_jsonb(case when whole then trunc(n) else n end) from (select case when jsonb_typeof(j) in ('number', 'string')
+                and (j #>> '{}') ~ '^\s*[+-]?(\d{1,60}(\.\d{0,60})?|\.\d{1,60})([eE][+-]?\d{1,2})?\s*$' then (j #>> '{}')::numeric end n) v
+        $$
+        """,
+
+        """
+        create or replace function kg_in_box(j jsonb, west numeric, south numeric, east numeric, north numeric) returns boolean language sql immutable parallel safe as $$
+            select case when jsonb_typeof(j -> 'bbox') = 'array' then
+                (case when west <= east then kg_number(j #> '{bbox,0}') <= east and kg_number(j #> '{bbox,2}') >= west
+                      else kg_number(j #> '{bbox,0}') <= east or kg_number(j #> '{bbox,2}') >= west end)
+                and kg_number(j #> '{bbox,1}') <= north and kg_number(j #> '{bbox,3}') >= south end
+        $$
+        """);
+
+    /// <summary>
+    /// A workflow has jobs — ADR-387: the jobs made from its templates, what happened to each, the files added to them, and who
+    /// saved the workflow as it is, with whose rights the server does what a job asks of it.
+    /// </summary>
+    /// <remarks>
+    /// <b>A job keeps the template it was created from</b>, as text, so that changing the workflow changes no job already under way.
+    /// The item's removal takes the jobs with it, into the recycle bin and back. <b>Expand</b>: a node older than this has no door to
+    /// these tables, and does nothing for the jobs in them.
+    /// </remarks>
+    private static Migration AWorkflowHasJobsV172 => Migration.Expand(
+        new SchemaVersion(172),
+        "A workflow has jobs, moved through its steps by people and by the server (ADR-387).",
+
+        """
+        create table if not exists workflow_author (
+            item_id      uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            hash         text        not null
+        )
+        """,
+
+        "alter table workflow_author enable row level security",
+
+        "alter table workflow_author force row level security",
+
+        "drop policy if exists tenant_floor on workflow_author",
+
+        """
+        create policy tenant_floor on workflow_author
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists workflow_job (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            template_id  text        not null,
+            template     text        not null,
+            author_id    uuid,
+            number       integer     not null,
+            title        text        not null,
+            status       text        not null check (status in ('open', 'held', 'done', 'cancelled')),
+            priority     text        not null,
+            creator      text        not null,
+            assigned     jsonb       not null,
+            due          date,
+            fields       jsonb       not null default '{}'::jsonb,
+            answers      jsonb       not null default '{}'::jsonb,
+            location     text,
+            at           jsonb       not null default '[]'::jsonb,
+            waits_on     text[]      not null default '{}',
+            working      boolean     not null default false,
+            parent_id    uuid,
+            origin       text        not null default '',
+            version      bigint      not null default 1,
+            created_at   timestamptz not null default now(),
+            changed_at   timestamptz not null default now(),
+            closed_at    timestamptz,
+            unique (item_id, number)
+        )
+        """,
+
+        "alter table workflow_job enable row level security",
+
+        "alter table workflow_job force row level security",
+
+        "drop policy if exists tenant_floor on workflow_job",
+
+        """
+        create policy tenant_floor on workflow_job
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_job_waits on workflow_job using gin (waits_on)",
+
+        "create index if not exists workflow_job_working on workflow_job (changed_at) where working",
+
+        "create index if not exists workflow_job_parent on workflow_job (parent_id) where parent_id is not null",
+
+        """
+        create table if not exists workflow_event (
+            id           bigserial   not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            job_id       uuid        not null references workflow_job (id) on delete cascade,
+            kind         text        not null,
+            by_name      text        not null default '',
+            step         text,
+            said         text,
+            created_at   timestamptz not null default now()
+        )
+        """,
+
+        "alter table workflow_event enable row level security",
+
+        "alter table workflow_event force row level security",
+
+        "drop policy if exists tenant_floor on workflow_event",
+
+        """
+        create policy tenant_floor on workflow_event
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_event_of_job on workflow_event (job_id, id)",
+
+        """
+        create table if not exists workflow_file (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            job_id       uuid        not null references workflow_job (id) on delete cascade,
+            name         text        not null,
+            size         bigint      not null,
+            by_name      text        not null,
+            content      bytea       not null,
+            created_at   timestamptz not null default now()
+        )
+        """,
+
+        "alter table workflow_file enable row level security",
+
+        "alter table workflow_file force row level security",
+
+        "drop policy if exists tenant_floor on workflow_file",
+
+        """
+        create policy tenant_floor on workflow_file
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists workflow_file_of_job on workflow_file (job_id)");
+
+    /// <summary>
+    /// A notebook may be run on this server — ADR-385: the sessions people open and the runs made whole, the cells sent to each
+    /// with what they answered, and what is run on a schedule.
+    /// </summary>
+    /// <remarks>
+    /// <b>A session's id is its job's</b>, and its cells are a queue in the store, so that any node answers a request about a process
+    /// another one holds. A cell's <c>version</c> grows with every change, which is how a page asks for what is new.
+    /// <b>Expand</b>, with migration 61's consequence: a node older than this does not know the job's kind.
+    /// </remarks>
+    private static Migration ANotebookMayBeRunV171 => Migration.Expand(
+        new SchemaVersion(171),
+        "A notebook may be run here, by a person or on a schedule (ADR-385).",
+
+        "alter table job drop constraint if exists job_kind_known",
+
+        """
+        alter table job add constraint job_kind_known
+          check (kind in ('geodatabase.inspect', 'geodatabase.import', 'tile.seed', 'tile.export', 'feature.export',
+                          'analysis.run', 'tool.run', 'group.package', 'notebook.run'))
+        """,
+
+        """
+        create table if not exists portal_task (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            title        text        not null,
+            type         text        not null,
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            cron         text        not null,
+            parameters   jsonb       not null default '{}'::jsonb,
+            most         integer     check (most > 0),
+            times        integer     not null default 0,
+            active       boolean     not null default true,
+            origin       text        not null default '',
+            created_at   timestamptz not null default now(),
+            changed_at   timestamptz not null default now(),
+            last_run_at  timestamptz
+        )
+        """,
+
+        "alter table portal_task enable row level security",
+
+        "alter table portal_task force row level security",
+
+        "drop policy if exists tenant_floor on portal_task",
+
+        """
+        create policy tenant_floor on portal_task
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists portal_task_of_member on portal_task (principal_id)",
+
+        """
+        create table if not exists notebook_session (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            item_id      uuid        not null references document (item_id) on delete cascade,
+            principal_id uuid        not null references principal (id) on delete cascade,
+            whole        boolean     not null,
+            state        text        not null default 'starting' check (state in ('starting', 'ready', 'ended')),
+            why          text,
+            origin       text        not null default '',
+            parameters   jsonb,
+            keep         boolean     not null default false,
+            task_id      uuid,
+            stop_asked   boolean     not null default false,
+            failed       boolean     not null default false,
+            created_at   timestamptz not null default now(),
+            ended_at     timestamptz
+        )
+        """,
+
+        "alter table notebook_session enable row level security",
+
+        "alter table notebook_session force row level security",
+
+        "drop policy if exists tenant_floor on notebook_session",
+
+        """
+        create policy tenant_floor on notebook_session
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists notebook_session_of_item on notebook_session (item_id, created_at desc)",
+
+        "create index if not exists notebook_session_of_task on notebook_session (task_id, created_at desc) where task_id is not null",
+
+        "create sequence if not exists notebook_cell_version",
+
+        """
+        create table if not exists notebook_cell (
+            session_id   uuid        not null references notebook_session (id) on delete cascade,
+            sequence     integer     not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            cell         text        not null,
+            code         text        not null,
+            state        text        not null default 'queued' check (state in ('queued', 'running', 'ok', 'error', 'stopped', 'skipped')),
+            count        integer,
+            outputs      jsonb       not null default '[]'::jsonb,
+            seconds      double precision,
+            version      bigint      not null default nextval('notebook_cell_version'),
+            primary key (session_id, sequence)
+        )
+        """,
+
+        "alter table notebook_cell enable row level security",
+
+        "alter table notebook_cell force row level security",
+
+        "drop policy if exists tenant_floor on notebook_cell",
+
+        """
+        create policy tenant_floor on notebook_cell
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>The QGIS plugin is an app that people sign in to with their browser — ADR-393.</summary>
+    /// <remarks><b>Expand</b>, and migration 166's row for another client: an administrator's own row under this id stays.</remarks>
+    private static Migration TheQgisPluginSignsInV170 => Migration.Expand(
+        new SchemaVersion(170),
+        "The QGIS plugin is registered to sign people in with their browser (ADR-393).",
+
+        """
+        insert into oauth_app (client_id, title, redirect_uris, builtin)
+        values ('graticula-qgis', 'Graticula for QGIS', array['http://127.0.0.1/'], true)
+        on conflict do nothing
+        """);
+
+    /// <summary>
+    /// A layer of camera points may hold oriented imagery — ADR-374: what its images are, and the registered data store they
+    /// are read from.
+    /// </summary>
+    /// <remarks>
+    /// <b>Expand</b>: null for every layer before this, and a node older than this serves the layer as a feature layer.
+    /// The data store is not a foreign key inside the document: a store that is gone leaves images that do not open, not a
+    /// layer that cannot be read.
+    /// </remarks>
+    private static Migration ALayerMayHoldOrientedImageryV163 => Migration.Expand(
+        new SchemaVersion(163),
+        "A layer of camera points may hold oriented imagery (ADR-374).",
+
+        "alter table layer add column if not exists oriented_imagery jsonb",
+
+        "alter table layer add column if not exists image_store uuid");
+
+    /// <summary>A group's items may be packed into a file, and unpacked from one, as a job — ADR-383.</summary>
+    /// <remarks><b>Expand</b>, with migration 61's consequence: a node older than this does not know the kind.</remarks>
+    private static Migration AGroupMayBeCarriedV169 => Migration.Expand(
+        new SchemaVersion(169),
+        "Packing a group's content, and unpacking it, is a job (ADR-383).",
+
+        "alter table job drop constraint if exists job_kind_known",
+
+        """
+        alter table job add constraint job_kind_known
+          check (kind in ('geodatabase.inspect', 'geodatabase.import', 'tile.seed', 'tile.export', 'feature.export',
+                          'analysis.run', 'tool.run', 'group.package'))
+        """);
+
+    /// <summary>Which of the project's announcements an administrator has put away — ADR-382.</summary>
+    /// <remarks><b>Expand</b>: a node older than this shows no announcements.</remarks>
+    private static Migration AnAnnouncementMayBeDismissedV168 => Migration.Expand(
+        new SchemaVersion(168),
+        "An administrator may dismiss an announcement (ADR-382).",
+
+        """
+        create table if not exists announcement_dismissed (
+            principal_id    uuid        not null references principal (id) on delete cascade,
+            announcement_id text        not null,
+            tenant_id       uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            dismissed_at    timestamptz not null default now(),
+            primary key (principal_id, announcement_id)
+        )
+        """,
+
+        "alter table announcement_dismissed enable row level security",
+
+        "alter table announcement_dismissed force row level security",
+
+        "drop policy if exists tenant_floor on announcement_dismissed",
+
+        """
+        create policy tenant_floor on announcement_dismissed
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A stream processes what it receives — ADR-381: its rules, where each of its tracks was last and what has been said of it, and
+    /// the alerts that were raised.
+    /// </summary>
+    /// <remarks>
+    /// <b>The rules are not in the stream's document</b>, whose content everyone it is shared with may read: a feed's address, a
+    /// webhook's and the layers looked in are its owner's. The two secrets are sealed together. A track's <c>state</c> is what the
+    /// processor needs of it and nothing a client reads. <b>Expand</b>: a node older than this delivers a stream as it was sent.
+    /// </remarks>
+    private static Migration AStreamProcessesWhatItReceivesV167 => Migration.Expand(
+        new SchemaVersion(167),
+        "A stream may read a feed, compute on what it receives and raise alerts (ADR-381).",
+
+        """
+        create table if not exists stream_rules (
+            stream_id   uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id   uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition  jsonb       not null,
+            version     bigint      not null default 1,
+            origin      text        not null default '',
+            secret      bytea,
+            key_version integer,
+            next_at     timestamptz,
+            feed        jsonb       not null default '{}'::jsonb,
+            changed_at  timestamptz not null default now()
+        )
+        """,
+
+        "alter table stream_rules enable row level security",
+
+        "alter table stream_rules force row level security",
+
+        "drop policy if exists tenant_floor on stream_rules",
+
+        """
+        create policy tenant_floor on stream_rules
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_rules_next on stream_rules (next_at) where next_at is not null",
+
+        """
+        create table if not exists stream_track (
+            stream_id  uuid        not null references stream_rules (stream_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            track      text        not null,
+            heard_at   timestamptz not null,
+            state      jsonb       not null,
+            primary key (stream_id, track)
+        )
+        """,
+
+        "alter table stream_track enable row level security",
+
+        "alter table stream_track force row level security",
+
+        "drop policy if exists tenant_floor on stream_track",
+
+        """
+        create policy tenant_floor on stream_track
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_track_heard on stream_track (stream_id, heard_at)",
+
+        """
+        create table if not exists stream_alert (
+            id         bigint      generated always as identity primary key,
+            stream_id  uuid        not null references stream_rules (stream_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name       text        not null,
+            kind       text        not null,
+            track      text        not null,
+            area       text,
+            raised_at  timestamptz not null default now(),
+            observed_at timestamptz,
+            detail     jsonb       not null default '{}'::jsonb,
+            delivery   text        check (delivery in ('waiting', 'sent', 'failed')),
+            attempts   integer     not null default 0,
+            next_at    timestamptz,
+            error      text
+        )
+        """,
+
+        "alter table stream_alert enable row level security",
+
+        "alter table stream_alert force row level security",
+
+        "drop policy if exists tenant_floor on stream_alert",
+
+        """
+        create policy tenant_floor on stream_alert
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists stream_alert_recent on stream_alert (stream_id, id desc)",
+
+        "create index if not exists stream_alert_due on stream_alert (next_at) where delivery = 'waiting'");
+
+    /// <summary>The RustGIS extension is an app that people sign in to with their browser — ADR-391.</summary>
+    /// <remarks>
+    /// <b>One row, and not over an administrator's.</b> The address is this machine's, at whatever port the extension got. The table's key is the organisation and the id, so the conflict names no column.
+    /// </remarks>
+    private static Migration TheRustGisExtensionSignsInV166 => Migration.Expand(
+        new SchemaVersion(166),
+        "The RustGIS extension is registered to sign people in with their browser (ADR-391).",
+
+        """
+        insert into oauth_app (client_id, title, redirect_uris, builtin)
+        values ('graticula-rustgis', 'Graticula for RustGIS', array['http://127.0.0.1/'], true)
+        on conflict do nothing
+        """);
+
+    /// <summary>
+    /// A hosted feature service may have a linear referencing system — ADR-378: its description, who holds which route while they
+    /// edit it, and what each person has set for their edits.
+    /// </summary>
+    /// <remarks>
+    /// <b>A lock is of a network's route or line, or of an event layer on it</b> (<c>event_layer</c> is -1 for the route itself), and one
+    /// person has it in one version. The version is not referred to, because the default has no row; it is written as the service's own
+    /// id. A system that is taken down is kept with <c>removed_at</c>, so that setting it up again on the same layers starts from what
+    /// it was. <b>Expand</b>: a node older than this serves the layers, and has no linear referencing of them.
+    /// </remarks>
+    private static Migration AServiceMayBeLinearlyReferencedV165 => Migration.Expand(
+        new SchemaVersion(165),
+        "A hosted feature service may have a linear referencing system, for LRServer (ADR-378).",
+
+        """
+        create table if not exists lrs (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now(),
+            removed_at timestamptz
+        )
+        """,
+
+        "alter table lrs enable row level security",
+
+        "alter table lrs force row level security",
+
+        "drop policy if exists tenant_floor on lrs",
+
+        """
+        create policy tenant_floor on lrs
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists lrs_lock (
+            id          bigint      generated always as identity primary key,
+            service_id  uuid        not null references lrs (service_id) on delete cascade,
+            tenant_id   uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            network_id  integer     not null,
+            route       text        not null,
+            event_layer integer     not null default -1,
+            user_name   text        not null,
+            version_id  uuid        not null,
+            taken_at    timestamptz not null default now(),
+            edited      boolean     not null default false,
+            unique (service_id, network_id, route, event_layer)
+        )
+        """,
+
+        "alter table lrs_lock enable row level security",
+
+        "alter table lrs_lock force row level security",
+
+        "drop policy if exists tenant_floor on lrs_lock",
+
+        """
+        create policy tenant_floor on lrs_lock
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists lrs_habit (
+            service_id    uuid not null references lrs (service_id) on delete cascade,
+            tenant_id     uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            user_name     text not null,
+            calibration   text not null default 'include' check (calibration in ('include', 'exclude')),
+            carto_realign text not null default 'proportionalsnap' check (carto_realign in ('proportionalsnap', 'delete', 'ignore')),
+            primary key (service_id, user_name)
+        )
+        """,
+
+        "alter table lrs_habit enable row level security",
+
+        "alter table lrs_habit force row level security",
+
+        "drop policy if exists tenant_floor on lrs_habit",
+
+        """
+        create policy tenant_floor on lrs_habit
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A service item's summary is a text of its own — ADR-376 §5.13. It was its description, and the ArcGIS API for Python writes two
+    /// different ones on every result it keeps.
+    /// </summary>
+    /// <remarks><b>Expand</b>: null is what every item had, the description shown as the summary.</remarks>
+    private static Migration AServiceHasASummaryOfItsOwnV164 => Migration.Expand(
+        new SchemaVersion(164),
+        "A service item may have a summary beside its description (ADR-376).",
+
+        "alter table item add column if not exists summary text");
+
+    /// <summary>
+    /// Deployments collaborate — ADR-372: a collaboration, who takes part, its workspaces and the group each side links, the
+    /// invitations, what was sent and received, each synchronisation, and the keys of services shown without signing in.
+    /// </summary>
+    /// <remarks>
+    /// <b>One set of tables for both sides</b>: a host and a guest hold the same rows about the same collaboration, and
+    /// <c>hosting</c> says which this deployment is. A participant's secret is sealed (ADR-020) and never the shared key's
+    /// parts in the open. <b>Expand</b>: a node older than this has no collaboration to serve.
+    /// </remarks>
+    private static Migration DeploymentsCollaborateV162 => Migration.Expand(
+        new SchemaVersion(162),
+        "Deployments may collaborate, sending and receiving a group's items (ADR-372).",
+
+        """
+        create table if not exists collaboration (
+            id          uuid not null primary key,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name        text not null,
+            description text not null default '',
+            hosting     boolean not null,
+            state       text not null check (state in ('active', 'pending', 'ended')),
+            host_portal text not null,
+            host_url    text not null,
+            host_name   text not null default '',
+            config      jsonb not null default '{}'::jsonb,
+            created_by  text not null,
+            created_at  timestamptz not null default now(),
+            changed_at  timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration enable row level security",
+
+        "alter table collaboration force row level security",
+
+        "drop policy if exists tenant_floor on collaboration",
+
+        """
+        create policy tenant_floor on collaboration
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_participant (
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            portal     text not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            hosting    boolean not null,
+            status     text not null,
+            url        text not null,
+            name       text not null default '',
+            config     jsonb not null default '{}'::jsonb,
+            secret     bytea,
+            key_version integer,
+            seen_at    timestamptz,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now(),
+            primary key (collaboration_id, portal)
+        )
+        """,
+
+        "alter table collaboration_participant enable row level security",
+
+        "alter table collaboration_participant force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_participant",
+
+        """
+        create policy tenant_floor on collaboration_participant
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_workspace (
+            id         uuid not null primary key,
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name       text not null,
+            description text not null default '',
+            config     jsonb not null default '{}'::jsonb,
+            asked_at   timestamptz,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration_workspace enable row level security",
+
+        "alter table collaboration_workspace force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_workspace",
+
+        """
+        create policy tenant_floor on collaboration_workspace
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_link (
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            portal     text not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            access     text not null check (access in ('send', 'receive', 'sendAndReceive')),
+            group_id   uuid references sharing_group (id) on delete set null,
+            linked     boolean not null default false,
+            config     jsonb not null default '{}'::jsonb,
+            acts_as    text,
+            origin     text,
+            ran_at     timestamptz,
+            primary key (workspace_id, portal)
+        )
+        """,
+
+        "alter table collaboration_link enable row level security",
+
+        "alter table collaboration_link force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_link",
+
+        """
+        create policy tenant_floor on collaboration_link
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create unique index if not exists collaboration_link_group on collaboration_link (group_id) where group_id is not null",
+
+        """
+        create table if not exists collaboration_invitation (
+            id         uuid not null primary key,
+            collaboration_id uuid not null references collaboration (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            guest_url  text not null,
+            guest_portal text,
+            status     text not null,
+            body       jsonb not null,
+            secret     bytea not null,
+            key_version integer not null,
+            created_at timestamptz not null default now(),
+            changed_at timestamptz not null default now(),
+            expires_at timestamptz not null
+        )
+        """,
+
+        "alter table collaboration_invitation enable row level security",
+
+        "alter table collaboration_invitation force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_invitation",
+
+        """
+        create policy tenant_floor on collaboration_invitation
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists collaboration_item (
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            peer       text not null,
+            local_item uuid not null,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer_item  text not null default '',
+            received   boolean not null,
+            form       text not null check (form in ('item', 'copy', 'reference')),
+            two_way    boolean not null default false,
+            title      text not null default '',
+            kind       text not null default '',
+            source_portal text not null default '',
+            source_name text not null default '',
+            state      jsonb not null default '{}'::jsonb,
+            synced_at  timestamptz not null default now(),
+            primary key (workspace_id, peer, local_item)
+        )
+        """,
+
+        "alter table collaboration_item enable row level security",
+
+        "alter table collaboration_item force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_item",
+
+        """
+        create policy tenant_floor on collaboration_item
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists collaboration_item_local on collaboration_item (local_item)",
+
+        """
+        create table if not exists collaboration_sync (
+            id         uuid not null primary key,
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer       text not null,
+            kind       text not null,
+            status     text not null,
+            started_at timestamptz not null default now(),
+            ended_at   timestamptz,
+            detail     jsonb not null default '{}'::jsonb
+        )
+        """,
+
+        "alter table collaboration_sync enable row level security",
+
+        "alter table collaboration_sync force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_sync",
+
+        """
+        create policy tenant_floor on collaboration_sync
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        "create index if not exists collaboration_sync_recent on collaboration_sync (workspace_id, started_at desc)",
+
+        """
+        create table if not exists collaboration_reference (
+            key_hash   bytea not null primary key,
+            workspace_id uuid not null references collaboration_workspace (id) on delete cascade,
+            tenant_id  uuid not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            peer       text not null,
+            service    text not null,
+            created_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table collaboration_reference enable row level security",
+
+        "alter table collaboration_reference force row level security",
+
+        "drop policy if exists tenant_floor on collaboration_reference",
+
+        """
+        create policy tenant_floor on collaboration_reference
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A hosted feature service may be a parcel fabric — ADR-371: which of its layers is what, and what the features of each
+    /// version were when its topology was last validated.
+    /// </summary>
+    /// <remarks>
+    /// Kept as a network's is (V160): one compressed body a version, the default under the service's own id, all of it gone with
+    /// the service. <b>Expand</b>: a node older than this serves the layers, and has no fabric of them.
+    /// </remarks>
+    private static Migration AServiceMayBeAParcelFabricV161 => Migration.Expand(
+        new SchemaVersion(161),
+        "A hosted feature service may be a parcel fabric, for ParcelFabricServer and ValidationServer (ADR-371).",
+
+        """
+        create table if not exists parcel_fabric (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table parcel_fabric enable row level security",
+
+        "alter table parcel_fabric force row level security",
+
+        "drop policy if exists tenant_floor on parcel_fabric",
+
+        """
+        create policy tenant_floor on parcel_fabric
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists parcel_topology (
+            service_id   uuid        not null references parcel_fabric (service_id) on delete cascade,
+            version_id   uuid        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            body         bytea       not null,
+            validated_at timestamptz not null default now(),
+            stamp        uuid        not null,
+            primary key (service_id, version_id)
+        )
+        """,
+
+        "alter table parcel_topology enable row level security",
+
+        "alter table parcel_topology force row level security",
+
+        "drop policy if exists tenant_floor on parcel_topology",
+
+        """
+        create policy tenant_floor on parcel_topology
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A hosted feature service may be a utility or a trace network — ADR-370: its description, what each version was when
+    /// it was last validated, what was done to it, and the traces kept by name.
+    /// </summary>
+    /// <remarks>
+    /// <b>The topology is one compressed body a version</b>, not rows: it is read whole, held in memory and written whole, and
+    /// the features themselves stay where they are. The version is not referred to, because the default has no row; it is written
+    /// as the service's own id, as its lock is. All of it goes with the service. <b>Expand</b>: a node older than this serves the
+    /// layers, and has no network of them.
+    /// </remarks>
+    private static Migration AServiceMayBeANetworkV160 => Migration.Expand(
+        new SchemaVersion(160),
+        "A hosted feature service may be a utility or a trace network, for UtilityNetworkServer and TraceNetworkServer (ADR-370).",
+
+        """
+        create table if not exists utility_network (
+            service_id uuid        not null primary key references service (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            definition jsonb       not null,
+            changed_at timestamptz not null default now()
+        )
+        """,
+
+        "alter table utility_network enable row level security",
+
+        "alter table utility_network force row level security",
+
+        "drop policy if exists tenant_floor on utility_network",
+
+        """
+        create policy tenant_floor on utility_network
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists utility_topology (
+            service_id uuid        not null references utility_network (service_id) on delete cascade,
+            version_id uuid        not null,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            body       bytea       not null,
+            built_at   timestamptz not null default now(),
+            stamp      uuid        not null,
+            errors     jsonb       null,
+            primary key (service_id, version_id)
+        )
+        """,
+
+        "alter table utility_topology enable row level security",
+
+        "alter table utility_topology force row level security",
+
+        "drop policy if exists tenant_floor on utility_topology",
+
+        """
+        create policy tenant_floor on utility_topology
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists utility_moment (
+            service_id   uuid        not null references utility_network (service_id) on delete cascade,
+            version_id   uuid        not null,
+            moment       text        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            at           timestamptz not null default now(),
+            milliseconds bigint      not null default 0,
+            primary key (service_id, version_id, moment)
+        )
+        """,
+
+        "alter table utility_moment enable row level security",
+
+        "alter table utility_moment force row level security",
+
+        "drop policy if exists tenant_floor on utility_moment",
+
+        """
+        create policy tenant_floor on utility_moment
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists trace_configuration (
+            id              uuid        not null primary key,
+            service_id      uuid        not null references utility_network (service_id) on delete cascade,
+            tenant_id       uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name            text        not null,
+            description     text        not null default '',
+            trace_type      text        not null,
+            configuration   jsonb       not null,
+            result_types    jsonb       null,
+            starting_points text        not null default 'many',
+            tags            text[]      not null default '{}',
+            creator         text        not null default '',
+            created_at      timestamptz not null default now(),
+            constraint trace_configuration_name_shape check (length(name) between 1 and 128),
+            constraint trace_configuration_starts_known check (starting_points in ('none', 'one', 'many'))
+        )
+        """,
+
+        "create unique index if not exists trace_configuration_name on trace_configuration (service_id, lower(name))",
+
+        "alter table trace_configuration enable row level security",
+
+        "alter table trace_configuration force row level security",
+
+        "drop policy if exists tenant_floor on trace_configuration",
+
+        """
+        create policy tenant_floor on trace_configuration
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A hosted feature service may keep branch versions: when it began, each version, and who holds which — ADR-369.
+    /// </summary>
+    /// <remarks>
+    /// <b>What a version changed is not here</b>: it is kept beside each table in the datastore, as the history is. These rows
+    /// go with the service, into the recycle bin and back. A lock names its version without referring to it, because the
+    /// default version has a lock and no row; it is written as the service's own id. <b>Expand</b>: a node older than this
+    /// serves the default version, which is the table, and offers no other.
+    /// </remarks>
+    private static Migration AServiceMayKeepBranchVersionsV159 => Migration.Expand(
+        new SchemaVersion(159),
+        "A hosted feature service may keep branch versions, for VersionManagementServer (ADR-369).",
+
+        "alter table service add column if not exists branch_versioned_at timestamptz null",
+
+        """
+        create table if not exists branch_version (
+            id                 uuid        not null primary key,
+            number             bigint      generated always as identity,
+            tenant_id          uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            service_id         uuid        not null references service (id) on delete cascade,
+            owner_principal_id uuid        not null references principal (id) on delete cascade,
+            name               text        not null,
+            description        text        not null default '',
+            access             text        not null default 'private',
+            created_at         timestamptz not null default now(),
+            modified_at        timestamptz not null default now(),
+            common_at          timestamptz not null,
+            previous_at        timestamptz null,
+            reconciled_at      timestamptz null,
+            evaluated_at       timestamptz null,
+            constraint branch_version_access_known check (access in ('private', 'public', 'protected', 'hidden')),
+            constraint branch_version_name_shape check (length(name) between 1 and 62 and name !~ '[.;''"]')
+        )
+        """,
+
+        "create unique index if not exists branch_version_name on branch_version (service_id, owner_principal_id, lower(name))",
+
+        "alter table branch_version enable row level security",
+
+        "alter table branch_version force row level security",
+
+        "drop policy if exists tenant_floor on branch_version",
+
+        """
+        create policy tenant_floor on branch_version
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists branch_version_lock (
+            session_id   uuid        not null,
+            service_id   uuid        not null references service (id) on delete cascade,
+            version_id   uuid        not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            kind         text        not null,
+            locked_at    timestamptz not null default now(),
+            seconds      integer     not null,
+            can_post     boolean     not null default false,
+            primary key (version_id, principal_id),
+            constraint branch_version_lock_kind_known check (kind in ('read', 'write'))
+        )
+        """,
+
+        "create index if not exists branch_version_lock_service on branch_version_lock (service_id)",
+
+        // One writer at a time, whatever two requests arriving together find.
+        "create unique index if not exists branch_version_one_writer on branch_version_lock (version_id) where kind = 'write'",
+
+        "alter table branch_version_lock enable row level security",
+
+        "alter table branch_version_lock force row level security",
+
+        "drop policy if exists tenant_floor on branch_version_lock",
+
+        """
+        create policy tenant_floor on branch_version_lock
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A view may put another layer's fields beside its source's — ADR-368, ArcGIS's hosted join view.
+    /// </summary>
+    /// <remarks>
+    /// <b>The joined service is a column, as the source is</b>, and restricts its deletion for the same reason: the
+    /// view's rows are read from it. How the rows meet is the layer's, kept as it was asked for. <b>Expand</b>: a node
+    /// older than this serves the view, which is a relation like any other, and does not read either column.
+    /// </remarks>
+    private static Migration AViewMayJoinAnotherLayerV158 => Migration.Expand(
+        new SchemaVersion(158),
+        "A view may join another hosted layer: the joined service, and how the rows meet (ADR-368).",
+
+        "alter table service add column if not exists joins_service uuid null references service(id) on delete restrict",
+
+        "create index if not exists service_joins_service on service (joins_service) where joins_service is not null",
+
+        "alter table layer add column if not exists join_definition jsonb null");
 
     /// <summary>
     /// A registered database may name the address its publishers reach it at, beside the one this server uses — ADR-299,

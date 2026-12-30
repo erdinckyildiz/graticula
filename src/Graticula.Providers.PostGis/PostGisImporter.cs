@@ -665,10 +665,15 @@ public sealed partial class PostGisImporter
 
         string attachments = tableName + PostGisAttachmentStore.Suffix;
 
+        // Its versions (ADR-369) are read through views over it, and their changes are kept beside it.
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
+
         // The history (ADR-078) goes with the layer: its trigger dies with the table, and a history of
         // a layer that no longer exists is a table nothing would ever read or remove.
         foreach (string table in (string[])[
-            attachments + PostGisAttachmentStore.ChunkSuffix, attachments, tableName + PostGisFeatureHistory.Suffix, tableName])
+            attachments + PostGisAttachmentStore.ChunkSuffix, attachments, tableName + PostGisFeatureHistory.Suffix,
+            tableName + PostGisBranchVersions.Suffix, tableName + PostGisAttachmentStore.BranchSuffix + PostGisAttachmentStore.ChunkSuffix,
+            tableName + PostGisAttachmentStore.BranchSuffix, tableName])
         {
             await ExecuteAsync(
                 connection, transaction, $"drop table if exists {Qualified(table)}", cancellationToken)
@@ -679,6 +684,11 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(
             connection, transaction,
             $"drop function if exists {Qualified(tableName + PostGisFeatureHistory.FunctionSuffix)}()", cancellationToken)
+            .ConfigureAwait(false);
+
+        await ExecuteAsync(
+            connection, transaction,
+            $"drop function if exists {Qualified(tableName + PostGisBranchVersions.FunctionSuffix)}()", cancellationToken)
             .ConfigureAwait(false);
 
         // The attachment changes recorded for the table (ADR-290) are in the schema's one record, not in a table of its own.
@@ -1313,6 +1323,7 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken)
             .ConfigureAwait(false);
 
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(
             connection,
             transaction,
@@ -1413,6 +1424,7 @@ public sealed partial class PostGisImporter
         await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken)
             .ConfigureAwait(false);
 
+        await PostGisBranchVersions.DropViewsAsync(connection, transaction, HostedSchema, tableName, cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(
             connection,
             transaction,
@@ -1483,6 +1495,10 @@ public sealed partial class PostGisImporter
     /// filter that names its reader (ADR-300 §5.7): a member adds and changes only rows that stay theirs; and asked for by a
     /// form's Inbox for its repeats, so a repeat row is added only under a record the reader has.
     /// </param>
+    /// <param name="join">
+    /// The table whose columns stand beside the source's — ADR-368 — or null for a view of one table. The joined columns
+    /// are given an index when they have none, which every read of the view then uses.
+    /// </param>
     public async Task CreateViewAsync(
         string sourceTable,
         string viewTable,
@@ -1490,7 +1506,8 @@ public sealed partial class PostGisImporter
         string? filterSql,
         IReadOnlyList<object?> parameters,
         CancellationToken cancellationToken,
-        bool checkOption = false)
+        bool checkOption = false,
+        PostGisJoin? join = null)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         RefuseOutsideHosted(HostedSchema, sourceTable, "make a view of");
@@ -1546,6 +1563,45 @@ public sealed partial class PostGisImporter
         bool perReader = parameters.Any(p => p is string text && string.Equals(text, ReaderSession.Marker, StringComparison.Ordinal));
         string check = filter.Length > 0 && (checkOption || perReader) ? " with cascaded check option" : string.Empty;
 
+        if (join is not null)
+        {
+            RefuseOutsideHosted(HostedSchema, join.Table, "join to");
+
+            if (join.Mode == "all")
+            {
+                await using NpgsqlCommand largest = new(
+                    $"select greatest((select max({LayerDefinition.Quote(identityColumn)}) from {Qualified(sourceTable)})::bigint, "
+                    + $"(select max({LayerDefinition.Quote(join.JoinIdentity)}) from {Qualified(join.Table)})::bigint)",
+                    connection, transaction);
+
+                if (await largest.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long id and > PostGisJoin.LargestPaired)
+                {
+                    throw new JoinTooLargeException(
+                        $"An object id here is {id}, and a join with a row for each match takes ids up to {PostGisJoin.LargestPaired}: past "
+                        + "that its rows' own ids are larger than a browser reads exactly. Join the first match, or figures of them.");
+                }
+            }
+
+            string keys = string.Join(", ", join.On.Select(p => LayerDefinition.Quote(p.Join)));
+            string index = "join_" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                Encoding.UTF8.GetBytes(join.Table + "|" + keys)))[..16].ToLowerInvariant();
+
+            await ExecuteAsync(
+                connection, transaction,
+                $"create index if not exists {LayerDefinition.Quote(index)} on {Qualified(join.Table)} ({keys})",
+                cancellationToken).ConfigureAwait(false);
+
+            // The join's own query carries xmin already, so it is not named again beside the star. No check option: a
+            // view over two tables takes no writes (ADR-368 §5.4).
+            await ExecuteAsync(
+                connection, transaction,
+                $"create or replace view {Qualified(viewTable)} as select s.* from "
+                + $"({join.Sql(Qualified(sourceTable), Qualified(join.Table), identityColumn)}) s{filter}",
+                cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         // CREATE OR REPLACE replaces a view's options too, so a filter remade without one loses its check option.
         await ExecuteAsync(
             connection, transaction,
@@ -1573,6 +1629,32 @@ public sealed partial class PostGisImporter
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether anything in a join meets, or null when that takes longer than its answer is worth. A join on the wrong fields
+    /// makes a view whose joined fields are all empty, and nothing else about it is odd (ux review 2026-12-27).
+    /// </summary>
+    /// <param name="table">The view's source table.</param>
+    /// <param name="join">The join.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether any row matched.</returns>
+    public async Task<bool?> JoinMatchesAsync(string table, PostGisJoin join, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(join);
+        await using NpgsqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await ExecuteAsync(connection, transaction, "set local statement_timeout = '3s'", cancellationToken).ConfigureAwait(false);
+            await using NpgsqlCommand command = new(join.MatchesSql(Qualified(table), Qualified(join.Table)), connection, transaction);
+            return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+        catch (PostgresException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Drops a view layer's PostgreSQL views, and never a table — ADR-113.</summary>
@@ -2029,7 +2111,7 @@ public sealed partial class PostGisImporter
 
             // A date the source declared and every value read as (DeclaredDates, 2026-11-20): the instant, in UTC.
             case FieldType.Date when value.ValueKind == JsonValueKind.String
-                && OgrDateText.TryParse(value.GetString(), out DateTimeOffset instant):
+                && DateText.TryParse(value.GetString(), out DateTimeOffset instant):
                 await writer.WriteAsync(instant.UtcDateTime, NpgsqlDbType.TimestampTz, cancellationToken)
                     .ConfigureAwait(false);
                 break;

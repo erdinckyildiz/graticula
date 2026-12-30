@@ -168,6 +168,13 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        if (!request.Enabled && layer.ServiceBranchVersioned)
+        {
+            await Refuse(context, 409, "The service keeps versions, which compare with this history. Turn versions off first.")
+                .ConfigureAwait(false);
+            return;
+        }
+
         IFeatureHistory history = connections.HistoryFor(layer);
         long features = 0;
 
@@ -519,6 +526,11 @@ internal static partial class AdminEndpoints
                 + "which has neither (ADR-066).";
         }
 
+        if (layer.Definition.Geodatabase is not null)
+        {
+            return "A history is a trigger and a table beside the layer's, and this layer's table is a geodatabase's: "
+                + GeodatabaseSources.ReadOnly + ".";
+        }
 
         if (layer.Definition.IntegerIdentityColumn is null)
         {

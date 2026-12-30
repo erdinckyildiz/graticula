@@ -28,7 +28,7 @@ def _type_of(values):
     return "String"
 
 
-def geojson_to_gpkg(source: str, target: str) -> None:
+def geojson_to_gpkg(source: str, target: str, srid: int = 4326) -> None:
     with open(source, encoding="utf-8") as read:
         collection = json.load(read)
     features = collection.get("features", [])
@@ -43,7 +43,7 @@ def geojson_to_gpkg(source: str, target: str) -> None:
     geometries = [shape(f["geometry"]) if f.get("geometry") else None for f in features]
     # RFC 7946 positions may carry an elevation: a layer whose geometries have it becomes a Z class (GeoJSON has no m).
     has_z = any(g is not None and not g.is_empty and shapely.has_z(g) for g in geometries)
-    _gpkg.create(target, kind, 4326, columns, has_z)
+    _gpkg.create(target, kind, srid, columns, has_z)
     connection, table = _gpkg.table_of(target)
     try:
         quoted = ", ".join([_gpkg.shape_sql(connection, table), *[f'"{c.name}"' for c in columns]])
@@ -53,7 +53,7 @@ def geojson_to_gpkg(source: str, target: str) -> None:
                 geometry = {"Polyline": shapely.MultiLineString, "Polygon": shapely.MultiPolygon}[kind]([geometry])
             values = [(feature.get("properties") or {}).get(c.name) for c in columns]
             values = [json.dumps(v) if isinstance(v, (dict, list)) else v for v in values]
-            connection.execute(f'insert into "{table}" ({quoted}) values ({marks})', [_gpkg.encode(geometry, 4326, has_z, False), *values])
+            connection.execute(f'insert into "{table}" ({quoted}) values ({marks})', [_gpkg.encode(geometry, srid, has_z, False), *values])
         connection.commit()
     finally:
         connection.close()
@@ -119,10 +119,11 @@ def raster_from_raw(header_path: str, target: str) -> None:
     with open(header_path, encoding="utf-8") as read:
         header = json.load(read)
     raw = np.fromfile(os.path.join(os.path.dirname(os.path.dirname(header_path)), header["data"]), dtype="<f8")
-    array = raw.reshape(header["height"], header["width"])
+    count = int(header.get("bands") or 1)
+    array = raw.reshape(count, header["height"], header["width"])
     kind = _KINDS_OF_SAMPLES.get(header.get("kind"), "float64")
     nodata = header.get("nodata")
-    profile = {"driver": "GTiff", "height": header["height"], "width": header["width"], "count": 1, "dtype": kind,
+    profile = {"driver": "GTiff", "height": header["height"], "width": header["width"], "count": count, "dtype": kind,
                "transform": from_origin(header["left"], header["top"], header["cellWidth"], header["cellHeight"])}
     if header.get("srid"):
         profile["crs"] = f"EPSG:{header['srid']}"
@@ -130,7 +131,7 @@ def raster_from_raw(header_path: str, target: str) -> None:
         # D-522: the server writes a NaN or infinite no-data as a string ("NaN"), since JSON has no such number.
         profile["nodata"] = float(nodata) if isinstance(nodata, str) else nodata
     with rasterio.open(target, "w", **profile) as out:
-        out.write(array.astype(kind), 1)
+        out.write(array.astype(kind))
 
 
 def raster_to_geotiff(source: str, target: str) -> None:

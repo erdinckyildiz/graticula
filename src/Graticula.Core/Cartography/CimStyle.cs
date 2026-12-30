@@ -143,6 +143,24 @@ public static partial class CimStyle
         {
             if (Layer(projection, level, layerName, losses) is { } one)
             {
+                // <b>A stroke over a point's marker is the marker's outline</b> — ADR-392. As a `line` layer of its own it
+                // draws nothing, because a point has no line, and the outline was lost from map images and tiles.
+                if (level > 0 && shape[level] is CimStroke && shape[level - 1] is CimMarker && OfPoint(projection.Classes[0].Symbol)
+                    && layers is [.., JsonObject under] && (string?)under["type"] == "circle"
+                    && under["paint"] is JsonObject circle && one["paint"] is JsonObject line)
+                {
+                    circle["circle-stroke-color"] = line["line-color"]?.DeepClone();
+                    circle["circle-stroke-opacity"] = line["line-opacity"]?.DeepClone();
+                    circle["circle-stroke-width"] = line["line-width"]?.DeepClone();
+
+                    if (line["line-dasharray"] is not null)
+                    {
+                        losses.Add("The marker's outline is dashed, and is drawn solid: a style's circle has no dash.");
+                    }
+
+                    continue;
+                }
+
                 Vary(one, projection, losses, shape[level] is CimPicture icon ? icon.Picture.SheetHeight : 1);
                 layers.Add(one);
             }
@@ -413,6 +431,15 @@ public static partial class CimStyle
 
                 return layer;
 
+            // <b>A mark along a line, or inside an area, is not in the style.</b> A `circle` layer over lines draws one at
+            // every vertex, which is not where the symbol puts its marks and has nothing to do with them (ADR-373).
+            case CimMarker when Along(projection.Classes[0].Symbol):
+                losses.Add(
+                    "The marks along the line, or inside the area, are not in the style: a `circle` layer would draw one "
+                    + "at every vertex. The rest of the symbol is.");
+
+                return null;
+
             case CimMarker:
                 layer["type"] = "circle";
                 layer["paint"] = new JsonObject
@@ -439,6 +466,17 @@ public static partial class CimStyle
                 return null;
         }
     }
+
+    /// <summary>Whether a symbol is a point's.</summary>
+    private static bool OfPoint(CimSymbol symbol) =>
+        symbol.Document?["type"] is JsonValue type && type.TryGetValue(out string? kind) && kind == "CIMPointSymbol";
+
+    /// <summary>Whether a symbol is a line's or an area's, and draws one beside its marks.</summary>
+    private static bool Along(CimSymbol symbol) =>
+        symbol.Document?["type"] is JsonValue type
+        && type.TryGetValue(out string? kind)
+        && kind is "CIMLineSymbol" or "CIMPolygonSymbol"
+        && symbol.Paints.Any(paint => paint is CimStroke or CimFill);
 
     /// <summary>A picture marker's level, as a `symbol` layer drawing an icon from the sprite sheet.</summary>
     /// <remarks>
@@ -1423,6 +1461,23 @@ public static partial class CimStyle
                     double radius = Choose(paint["circle-radius"], "circle-radius", classified, index, losses) is { } r
                         ? Figure(r) ?? 5
                         : 5;
+
+                    // The outline, over the marker (ADR-392); the way back from what `Expressions` writes.
+                    if (paint["circle-stroke-color"] is { } rim
+                        && Choose(paint["circle-stroke-width"], "circle-stroke-width", classified, index, losses) is { } thick
+                        && Figure(thick) is { } pixels and > 0)
+                    {
+                        layers.Add(new JsonObject
+                        {
+                            ["type"] = "CIMSolidStroke",
+                            ["enable"] = true,
+                            ["capStyle"] = "Butt",
+                            ["joinStyle"] = "Miter",
+                            ["width"] = Num(Points(pixels)),
+                            ["color"] = Cim.Colour(Paint(
+                                rim, paint["circle-stroke-opacity"], "circle-stroke-color", classified, index, losses)),
+                        });
+                    }
 
                     layers.Add(new JsonObject
                     {

@@ -1176,8 +1176,10 @@ def MultidimensionalPrincipalComponents(in_multidimensional_raster, mode, dimens
     of each component's eigenvalue and share of the variance. ``number_of_pc`` is a count or a percentage of the
     variance (``"90%"``).
 
-    Refused: ``SPATIAL_REDUCTION``, which the page says reduces the computation by a random reprojection to a larger
-    cell it does not specify.
+    With ``SPATIAL_REDUCTION`` each pixel is a variable and each slice an observation: ``out_pc`` is a table of each
+    slice's value in each component and ``out_loadings`` a raster of a band per component. INFERRED: Pro speeds this up
+    by a random reprojection to a larger cell, which its page does not specify; grapy solves it exactly instead, through
+    the slices' own products (the components of the two matrices are the same), so the figures differ from Pro's.
 
     As Pro 3.7 writes them (measured 2026-11-08 on six slices, its eigenvalues equal to grapy's to 1e-12): a pixel's
     component is its slice values times the eigenvector, not centred on the slices' means; a loading is the
@@ -1192,8 +1194,9 @@ def MultidimensionalPrincipalComponents(in_multidimensional_raster, mode, dimens
     tool = "MultidimensionalPrincipalComponents"
     from ._raster import Raster
     from ._result import Result
-    if _upper(mode, "DIMENSION_REDUCTION") != "DIMENSION_REDUCTION":
-        _refuse(tool, "mode", mode, "its random reprojection to a larger cell is not specified")
+    spatial = _upper(mode, "DIMENSION_REDUCTION") == "SPATIAL_REDUCTION"
+    if not spatial and _upper(mode, "DIMENSION_REDUCTION") != "DIMENSION_REDUCTION":
+        raise ValueError(f"{tool}: mode is DIMENSION_REDUCTION or SPATIAL_REDUCTION; {mode!r} was given.")
     cube = _mdim.cube_of(in_multidimensional_raster, tool)
     v = cube.variable(variable if _given(variable) else None)
     dim = str(dimension)
@@ -1204,7 +1207,12 @@ def MultidimensionalPrincipalComponents(in_multidimensional_raster, mode, dimens
     stack = v.data[indexes, 0].astype(np.float64)
     mask = v.mask[indexes, 0].any(axis=0)
     data = stack[:, ~mask].T
-    values, vectors = np.linalg.eigh(np.cov(data, rowvar=False))
+    if spatial:
+        data = data - data.mean(axis=1, keepdims=True)
+        values, vectors = np.linalg.eigh(data.T @ data / (len(indexes) - 1))
+        values = np.clip(values, 0, None)
+    else:
+        values, vectors = np.linalg.eigh(np.cov(data, rowvar=False))
     order = np.argsort(values)[::-1]
     values, vectors = values[order], vectors[:, order]
     for k in range(vectors.shape[1]):
@@ -1217,14 +1225,23 @@ def MultidimensionalPrincipalComponents(in_multidimensional_raster, mode, dimens
     else:
         n = int(number_of_pc) if _given(number_of_pc) else len(indexes)
     n = max(1, min(n, len(indexes)))
-    full = np.moveaxis(stack, 0, -1)
-    scores = full @ vectors[:, :n]
+    if spatial:
+        # The slices' vectors are the components, each scaled to its own variance; a pixel's loading is its covariance
+        # with the component over the component's spread.
+        spread = np.sqrt(values[:n] * (len(indexes) - 1))
+        scores = np.full((*mask.shape, n), np.nan)
+        scores[~mask] = data @ vectors[:, :n] / math.sqrt(len(indexes) - 1)
+        vectors = vectors[:, :n] * spread
+    else:
+        full = np.moveaxis(stack, 0, -1)
+        scores = full @ vectors[:, :n]
     bands = [np.where(mask, 0, scores[..., k]) for k in range(n)]
     pc = Raster._of_bands(bands, [mask.copy() for _ in bands], cube.grid, [f"PC_{k}" for k in range(1, n + 1)]) \
         if n > 1 else Raster._of(bands[0], mask.copy(), cube.grid)
-    pc_path = pc.save(out_pc) if not _mdim.is_multidimensional_path(out_pc) else _mdim.write(
+    image = out_loadings if spatial else out_pc
+    pc_path = pc.save(image) if not _mdim.is_multidimensional_path(image) else _mdim.write(
         Cube(cube.grid, [Variable("PC", ["Band"], [{"Band": 1.0}], np.stack(bands)[None], np.stack(
-            [mask] * n)[None], {}, [f"PC_{k}" for k in range(1, n + 1)])]), out_pc)
+            [mask] * n)[None], {}, [f"PC_{k}" for k in range(1, n + 1)])]), image)
     if dim == TIME:
         import datetime as _datetime
         labels = [np.datetime64(v.coords[i][dim], "s").astype(_datetime.datetime) for i in indexes]
@@ -1232,11 +1249,11 @@ def MultidimensionalPrincipalComponents(in_multidimensional_raster, mode, dimens
     else:
         labels = [float(v.coords[i][dim]) for i in indexes]
         label_kind = "Double"
-    scale = np.sqrt(np.clip(values[:n], 0, None))
-    loadings = _write_table(out_loadings, [("DimValue", label_kind)] + [(f"PC_{k}", "Double") for k in range(1, n + 1)],
+    scale = np.ones(n) if spatial else np.sqrt(np.clip(values[:n], 0, None))
+    loadings = _write_table(out_pc if spatial else out_loadings, [("DimValue", label_kind)] + [(f"PC_{k}", "Double") for k in range(1, n + 1)],
                             [[labels[i]] + [float(vectors[i, k] * scale[k]) for k in range(n)]
                              for i in range(len(indexes))], tool)
-    outputs = [pc_path, loadings]
+    outputs = [loadings, pc_path] if spatial else [pc_path, loadings]
     if _given(out_eigenvalues):
         cumulative = np.cumsum(values) / total * 100
         outputs.append(_write_table(out_eigenvalues, [("PC", "Integer"), ("Eigenvalue", "Double"),

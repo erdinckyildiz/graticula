@@ -77,8 +77,9 @@ internal static class FeatureServerQueryParameters
         // day; these five cannot be implemented without something the product
         // does not have.
         //
-        //   gdbVersion            — there is no version tree. Not in this list: ignored on a read since
-        //                           2026-12-10 (D-463, IgnoredParameters), refused on an edit (GdbVersionRefusal).
+        //   gdbVersion            — answered on a service that keeps versions since 2026-12-27 (ADR-369, bound before
+        //                           this is read). On any other: ignored on a read since 2026-12-10 (D-463,
+        //                           IgnoredParameters), refused on an edit (GdbVersionRefusal).
         //   historicMoment        — answered on a layer that keeps its history since
         //                           2026-09-19 (ADR-078), refused on one that does not.
         //   fullText              — needs a tsvector column and an index nobody
@@ -137,12 +138,12 @@ internal static class FeatureServerQueryParameters
         ["quantizationParameters"] = "honoured for f=pbf; a json answer is written at full precision",
 
         // <b>Ignored on a read, as ArcGIS ignores it here — D-463, 2026-12-10.</b> The reference says the parameter applies
-        // only to a layer whose isDataVersioned is true, and every layer here says false, so the one version there is
-        // answers whatever name is sent. ADR-309 §2 refused a name other than the default until then; a map authored
+        // only to a layer whose isDataVersioned is true, so on every other layer the one version there is answers whatever
+        // name is sent. A layer of a service that keeps versions was bound to the one named before this (ADR-369). ADR-309 §2 refused a name other than the default until then; a map authored
         // against a versioned service and republished here sends its version on every request. An edit still refuses
         // one (Program.EditParameterRefusal): a read answered from the default loses nothing the layer has, a write
         // aimed elsewhere would land somewhere its client did not mean. INFERRED, ADR-309 §5.2.
-        ["gdbVersion"] = "this layer is not versioned (isDataVersioned is false), so the default version is read whatever version is named",
+        ["gdbVersion"] = "it chooses a version where the service keeps them (isDataVersioned is true); elsewhere the default version is read whatever version is named",
 
         ["returnExceededLimitFeatures"] = "the transfer limit is reported either way",
 
@@ -467,6 +468,17 @@ internal static class FeatureServerQueryParameters
             return Fail(out error, error);
         }
 
+        // A count or ids asked for beside statistics: the statistics give way, as ArcGIS Server's do (TryShape).
+        if (shape is QueryShape.Count or QueryShape.Ids && statistics.Count > 0)
+        {
+            HashSet<string> named = new(statistics.Select(s => s.OutName), StringComparer.OrdinalIgnoreCase);
+            orderBy.RemoveAll(k => named.Contains(k.Field));
+            statistics.Clear();
+            groupBy.Clear();
+            groupExpressions.Clear();
+            havingParsed = null;
+        }
+
         if (distinct && Flag(parameters, "returnGeometry", defaultValue: true)
             && parameters.ContainsKey("returnGeometry"))
         {
@@ -569,8 +581,23 @@ internal static class FeatureServerQueryParameters
         // JavaScript 4.29 opens every point layer with `returnIdsOnly=true&returnCountOnly=true`,
         // took the 400 as the layer failing, and drew nothing. Found by the owner on the
         // showcase, a GeoParquet point layer with 3,405 points and an empty map; a PostGIS
-        // point layer asks the same question. Ids with extent, and statistics with anything,
+        // point layer asks the same question. Ids with extent, and statistics with the extent,
         // have no written rank and are still refused.
+        //
+        // <b>Statistics give way to a count or to ids, as ArcGIS Server's do (observed 2026-12-26).</b>
+        // ArcGIS Dashboards asks how many groups a chart has with `returnIdsOnly=true&returnCountOnly=true`
+        // beside `outStatistics`, `groupByFieldsForStatistics` and `returnDistinctValues`; refused here, every
+        // chart and pie put a 400 in the console. Three hosted layers of a production ArcGIS Enterprise
+        // portal answered that query with `{"count": n}`, n the number of distinct values of `outFields`
+        // (98, 2,700 and 2,541); `returnCountOnly` with statistics and no distinct values answered the
+        // layer's feature count, and `returnIdsOnly` with statistics answered the ids. The statistics were
+        // dropped each time, and the caller (`TryParse`) drops them, their grouping and the order by their
+        // names, so what is left is the count or the ids ArcGIS gave.
+        if (asked.Contains("returnCountOnly") || asked.Contains("returnIdsOnly"))
+        {
+            asked.Remove("outStatistics");
+        }
+
         if (asked.Contains("returnCountOnly"))
         {
             asked.Remove("returnIdsOnly");
@@ -901,7 +928,7 @@ internal static class FeatureServerQueryParameters
             return true;
         }
 
-        HashSet<string> known = [.. allFields.Select(f => f.Name), .. computed];
+        string[] known = [.. allFields.Select(f => f.Name), .. computed];
 
         // <b>A group expression is ordered by as written — 2026-11-20 (ADR-083 condition 2).</b> ArcGIS Map Viewer orders a
         // date histogram by the same CASE it groups by; the expression is answered as EXPR_1, EXPR_2… (D-301, D-430), so the text is
@@ -919,7 +946,7 @@ internal static class FeatureServerQueryParameters
                 {
                     string name = StatisticExpression.GroupName(grouped.Count + 1);
                     grouped[Spaced(part)] = name;
-                    known.Add(name);
+                    known = [.. known, name];
                 }
             }
         }
@@ -951,7 +978,21 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            if (!known.Contains(parts[0]))
+            // UPPER(name) and LOWER(name), as ArcGIS Pro orders parcels: the function is ours to write, the field is the layer's.
+            string named = parts[0];
+            Graticula.Features.TextFold fold = Graticula.Features.TextFold.None;
+
+            if (System.Text.RegularExpressions.Regex.Match(
+                    named, @"^(upper|lower)\(([^()]+)\)\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } folded
+                && First(parameters, "outStatistics").Length == 0
+                && Named([.. allFields.Where(f => f.Type == FieldType.Text).Select(f => f.Name)], folded.Groups[2].Value) is { } text)
+            {
+                named = text;
+                fold = folded.Groups[1].Value.Equals("upper", StringComparison.OrdinalIgnoreCase)
+                    ? Graticula.Features.TextFold.Upper : Graticula.Features.TextFold.Lower;
+            }
+
+            if (Named(known, named) is not { } column)
             {
                 error =
                     $"Cannot order by '{parts[0]}': it is not a field of this layer. Fields come "
@@ -959,10 +1000,30 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            orderBy.Add(new Graticula.Features.SortKey(parts[0], descending));
+            orderBy.Add(new Graticula.Features.SortKey(column, descending, fold));
         }
 
         return true;
+    }
+
+    /// <summary>The name in a list that a request means: as written, or else the one that differs only in case.</summary>
+    /// <remarks>
+    /// <b>ArcGIS does not tell field names apart by case, and its clients count on it</b>: ArcGIS Pro reads a utility network's
+    /// dirty areas by <c>Status</c> and <c>ErrorMessage</c> whatever the layer calls them (measured 2026-12-30). PostgreSQL can
+    /// hold two columns that differ only in case, so the name as written is looked for first, and two others are no answer.
+    /// </remarks>
+    /// <param name="names">The names there are.</param>
+    /// <param name="asked">The name in the request.</param>
+    /// <returns>The name in the list, or <see langword="null"/>.</returns>
+    internal static string? Named(IReadOnlyCollection<string> names, string asked)
+    {
+        if (names.Contains(asked, StringComparer.Ordinal))
+        {
+            return asked;
+        }
+
+        string[] alike = [.. names.Where(n => n.Equals(asked, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).Take(2)];
+        return alike.Length == 1 ? alike[0] : null;
     }
 
     /// <summary>Text with every run of white space made one space, for matching an expression as written twice.</summary>
@@ -2440,10 +2501,12 @@ internal static class FeatureServerQueryParameters
             ? allFields.Select(f => f.Name)
             : requested.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        HashSet<string> known = [.. allFields.Select(f => f.Name)];
+        string[] known = [.. allFields.Select(f => f.Name)];
 
-        foreach (string name in names)
+        foreach (string written in names)
         {
+            string name = Named(known, written) ?? written;
+
             // <b>Skipped because the object id is already in position zero — and it is not, for a
             // distinct query.</b> Getting that wrong produced `distinct on ()` and a PostgreSQL syntax
             // error answered as *a database this server depends on is unreachable*: `outFields=objectid`
@@ -2466,7 +2529,11 @@ internal static class FeatureServerQueryParameters
                 return false;
             }
 
-            fields.Add(name);
+            // Once, as ArcGIS answers it: two spellings of one field are one field.
+            if (!fields.Contains(name, StringComparer.Ordinal))
+            {
+                fields.Add(name);
+            }
         }
 
         // <b>Belt and braces, because the shape this guards against is unrepresentable in SQL.</b>
@@ -2639,8 +2706,8 @@ internal static class FeatureServerQueryParameters
     /// <b>Empty, <c>sde.DEFAULT</c> and <c>DEFAULT</c>, in any case, name the default version</b>: ArcGIS's reference gives
     /// <c>SDE.DEFAULT</c> as the example and says the published map's version applies when none is named. A server has no
     /// other version, so the answer for any other name would silently be the default's. The reference says the parameter
-    /// applies only where a layer's <c>isDataVersioned</c> is true, and ours is false everywhere, so ArcGIS itself would ignore
-    /// it here; refusing is the stricter reading, taken because ignoring a name that is not the default hides a client's
+    /// applies only where a layer's <c>isDataVersioned</c> is true, which since ADR-369 is a service with versions turned on;
+    /// this is asked of the others, where ArcGIS itself would ignore it; refusing is the stricter reading, taken because ignoring a name that is not the default hides a client's
     /// mistake about where its edits or its reads land (INFERRED, ADR-309 §2). One helper so the read and edit faces agree.
     /// </para>
     /// </remarks>
@@ -2657,7 +2724,7 @@ internal static class FeatureServerQueryParameters
             return null;
         }
 
-        return $"'gdbVersion={version}' is refused: this server has no version tree, so the answer would be the default "
+        return $"'gdbVersion={version}' is refused: this service keeps no versions, so the answer would be the default "
             + "version's and not the one asked for. Send no gdbVersion, or 'sde.DEFAULT'.";
     }
 

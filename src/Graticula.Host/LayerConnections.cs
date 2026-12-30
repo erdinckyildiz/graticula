@@ -532,7 +532,8 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         IFeatureWriter writer = EngineWriterFor(layer, fields, tracking, subtypes);
 
         // ADR-266: every face's edit, whatever its engine, tells the service's webhooks once it has committed.
-        return Edited is { } edited ? new EditTellingWriter(writer, layer, edited, DatabaseNowAsync) : writer;
+        // ADR-369 §5.8: an edit in a named version tells nobody until it is posted.
+        return Edited is { } edited && layer.VersionId is null ? new EditTellingWriter(writer, layer, edited, DatabaseNowAsync) : writer;
     }
 
     /// <summary>
@@ -564,6 +565,7 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
+        RefuseIfGeodatabase(layer, "edited");
 
         // <b>ADR-205 phase 2, ADR-208: another engine's table is edited by its own writer</b>, under the rules the
         // PostGIS one applies (EditColumns), behind the same quiesce. Not wrapped in TilePurgingWriter: a registered
@@ -614,7 +616,8 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         // ETag and the same bytes after the delete. The writer is the one object both editing
         // faces (ArcGIS and OGC API Features) already get from here.
         // ADR-101 condition 4: by address, when the layer's service's scheme can be found.
-        return _tiles is null
+        // ADR-369 §5.8: tiles draw the default version, which an edit in another one does not change.
+        return _tiles is null || layer.VersionId is not null
             ? writer
             : new TilePurgingWriter(
                 writer, _tiles, [layer.Id, .. layer.ViewLayers],
@@ -636,6 +639,7 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(columns);
+        RefuseIfGeodatabase(layer, "given columns");
 
         if (_quiesce?.Holding(layer.ConnectionString) is { } held)
         {
@@ -667,6 +671,10 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         {
             await bound.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        // ADR-369: the views its versions are read through show the columns it had.
+        await PostGisBranchVersions.DropViewsAsync(
+            connection, null, layer.Definition.SchemaName, layer.Definition.TableName, cancellationToken).ConfigureAwait(false);
 
         foreach ((string name, bool moment) in columns)
         {
@@ -771,6 +779,11 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(edits);
 
+        foreach (LayerEdit edit in edits)
+        {
+            RefuseIfGeodatabase(edit.Layer, "edited");
+        }
+
         // ADR-311 §5.11: before the transaction begins, for the webhooks' changesUrl — on the database's clock where a layer
         // tracks its changes (D-471), the clock its history stamps.
         DateTimeOffset began = edits.Count > 0 && WebhookRaiser.TracksChanges(edits[0].Layer)
@@ -824,7 +837,7 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
             PostGisFeatureWriter store = new(
                 pool, edit.Layer.Definition, edit.Description.Fields,
                 edit.Description.Tracking, edit.Description.Subtypes, edit.Layer.GeometryType);
-            Graticula.Tiles.VectorTileScheme? scheme = SchemeOfService is null || _tiles is null
+            Graticula.Tiles.VectorTileScheme? scheme = SchemeOfService is null || _tiles is null || edit.Layer.VersionId is not null
                 ? null
                 : await SchemeOfService(edit.Layer.ServiceId, cancellation).ConfigureAwait(false);
 
@@ -865,6 +878,11 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         {
             for (int i = 0; i < edits.Count; i++)
             {
+                if (edits[i].Layer.VersionId is not null)
+                {
+                    continue;
+                }
+
                 // By address for the layer, whole for the same rows under a view or its source (ADR-113).
                 await TilePurgingWriter.PurgeAfterAsync(
                         _tiles, extents[i].Store, extents[i].Scheme, [edits[i].Layer.Id, .. edits[i].Layer.ViewLayers],
@@ -930,6 +948,11 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
 
         for (int i = 0; i < edits.Count && i < outcomes.Count; i++)
         {
+            if (edits[i].Layer.VersionId is not null)
+            {
+                continue;
+            }
+
             await edited(edits[i].Layer, outcomes[i], began, cancellation).ConfigureAwait(false);
         }
     }
@@ -1119,6 +1142,39 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         return new PostGisFeatureHistory(PoolFor(layer.ConnectionString), layer.Definition);
     }
 
+    /// <summary>The versions of one hosted layer's rows — ADR-369.</summary>
+    /// <param name="layer">The layer, in any version.</param>
+    /// <returns>The store. Every method names the layer it is about, so one store answers for a whole service.</returns>
+    public PostGisBranchVersions BranchesFor(PublishedLayer layer)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(layer);
+        return new PostGisBranchVersions(PoolFor(layer.ConnectionString));
+    }
+
+    /// <summary>Tells what reads the default version that a version was posted to it: its tiles, and the service's webhooks.</summary>
+    /// <param name="layer">The layer, in the default version.</param>
+    /// <param name="outcome">What was posted.</param>
+    /// <param name="began">When the post began.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>When it is told.</returns>
+    public async Task PostedAsync(PublishedLayer layer, EditOutcome outcome, DateTimeOffset began, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+
+        if (_tiles is not null)
+        {
+            // Whole, not by address: where the replaced features were is not known once they are replaced.
+            await TilePurgingWriter.PurgeAfterAsync(
+                _tiles, null, null, [layer.Id, .. layer.ViewLayers], null, outcome, cancellation, DataChanged).ConfigureAwait(false);
+        }
+
+        if (Edited is { } edited)
+        {
+            await edited(layer, outcome, began, cancellation).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// An attachment store for one layer, over a pool of its own.
     /// </summary>
@@ -1138,6 +1194,14 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(layer);
+
+        // ADR-369 §5.7: a version's are the default version's with its own changes over them.
+        if (layer is { DefaultVersion: { } whole, VersionId: { } version })
+        {
+            return AttachmentsFor(whole) is PostGisAttachmentStore kept
+                ? kept.InVersion(version)
+                : throw new InvalidOperationException($"'{layer.Definition.Name}' has versions and keeps its attachments outside the datastore.");
+        }
 
         if (GeoParquetLocator.Is(layer.ConnectionString))
         {
@@ -1360,6 +1424,23 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         !layer.Definition.IsHosted && layer.AttachmentsIn == AttachmentPlaces.Datastore
             ? new AttachmentRemovingWriter(writer, (deleted, cancellation) => RemoveOrphanedAttachmentsAsync(layer, deleted, cancellation))
             : writer;
+
+    /// <summary>
+    /// Refuses to write to a class of an enterprise geodatabase, whichever door the write came through — ADR-389 §5.4.
+    /// </summary>
+    /// <remarks>
+    /// <b>Beside the capabilities, not instead of them.</b> A layer that is not writable offers no editing, so a client that
+    /// reads the layer's document never gets here; one that does not is refused before a statement is written rather than by
+    /// what a direct edit of a branch-versioned table does to its history.
+    /// </remarks>
+    private static void RefuseIfGeodatabase(PublishedLayer layer, string what)
+    {
+        if (layer.Definition.Geodatabase is not null)
+        {
+            throw new QueryNotSupportedException(
+                $"Layer '{layer.Definition.Name}' cannot be {what}: {GeodatabaseSources.ReadOnly}.");
+        }
+    }
 
     private static void RefuseIfFile(PublishedLayer layer, string what)
     {

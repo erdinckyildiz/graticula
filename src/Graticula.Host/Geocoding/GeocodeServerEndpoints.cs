@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
 using Graticula.Geocoding;
+using Graticula.Geocoding.Locators;
 using Graticula.Geometries;
 using Graticula.Platform.Identity;
 using Microsoft.AspNetCore.Builder;
@@ -180,6 +181,7 @@ internal static partial class GeocodeServerEndpoints
     /// Whether the parameters this engine does not implement are refused by name (ADR-326 §5.6) — a locator's; Photon's
     /// service keeps ADR-258's acceptance as it was.
     /// </param>
+    /// <param name="Streets">Whether it has streets of its own, with house numbers along them and places where they meet (ADR-380).</param>
     internal sealed record GeocodeEngine(
         IGeocoder Geocoder,
         string Engine,
@@ -188,7 +190,8 @@ internal static partial class GeocodeServerEndpoints
         string Copyright,
         int MaxBatchSize,
         int SuggestedBatchSize,
-        bool Strict);
+        bool Strict,
+        bool Streets = false);
 
     /// <summary>The engine this request's service filter chose.</summary>
     private static GeocodeEngine EngineOf(HttpContext context) =>
@@ -202,7 +205,7 @@ internal static partial class GeocodeServerEndpoints
         GeocodeEngine engine = EngineOf(context);
         Dictionary<string, object?> document = GeocodeServerWriter.ServiceDocument(
             FeatureServerMetadataWriter.CurrentVersion, engine.Engine, engine.MaxBatchSize, engine.SuggestedBatchSize,
-            engine.Description, engine.Copyright);
+            engine.Description, engine.Copyright, engine.Streets ? string.Join(' ', AddressIndex.Connectors) : null);
 
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
@@ -281,7 +284,9 @@ internal static partial class GeocodeServerEndpoints
             return refusal!;
         }
 
-        if (!TryFilters(p, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal)
+        if (!TryFilters(p, engine, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal)
+            || !TrySwitch(p, "matchOutOfRange", true, out bool outOfRange, out refusal)
+            || !TrySwitch(p, "interpolatePointAddress", false, out bool betweenPoints, out refusal)
             || !TryDistance(p("distance"), near is not null, out double? radius, out refusal))
         {
             return refusal!;
@@ -302,7 +307,10 @@ internal static partial class GeocodeServerEndpoints
         try
         {
             places = await geocoder.SearchAsync(
-                    new GeocodeSearch(line.Trim(), asked, near, within, p("langCode"), kinds, countries),
+                    new GeocodeSearch(line.Trim(), asked, near, within, p("langCode"), With(kinds, betweenPoints), countries)
+                    {
+                        OutOfRange = outOfRange, BetweenPoints = betweenPoints,
+                    },
                     cancellation)
                 .ConfigureAwait(false);
         }
@@ -432,7 +440,7 @@ internal static partial class GeocodeServerEndpoints
             return refusal!;
         }
 
-        if (!TryFilters(p, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal))
+        if (!TryFilters(p, engine, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal))
         {
             return refusal!;
         }
@@ -473,6 +481,8 @@ internal static partial class GeocodeServerEndpoints
         GeocodeEngine engine = EngineOf(context);
         IGeocoder geocoder = engine.Geocoder;
         bool returnInput = false;
+        IReadOnlySet<GeocodePlaceKind>? wanted = null;
+        bool single = false;
 
         if (engine.Strict)
         {
@@ -481,15 +491,11 @@ internal static partial class GeocodeServerEndpoints
                 return unimplemented;
             }
 
-            // The one kind of feature a point-address locator has; any other is refused by name rather than answered
-            // with a kind that was not asked for (ADR-326 §5.6).
-            if (p("featureTypes") is { Length: > 0 } types
-                && types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .FirstOrDefault(t => !t.Equals("PointAddress", StringComparison.OrdinalIgnoreCase)) is { } other)
+            // The kinds of feature this locator has; any other is refused by name rather than answered with a kind that
+            // was not asked for (ADR-326 §5.6, ADR-380 §5.6).
+            if (!TryFeatureTypes(p("featureTypes"), engine.Streets, out wanted, out single, out IResult? unknown))
             {
-                return BadRequest(
-                    $"'featureTypes' names '{other}', which this locator does not have: it holds address points only, so "
-                    + "the one feature type it answers is PointAddress.");
+                return unknown!;
             }
 
             if (p("returnInputLocation") is { Length: > 0 } returning
@@ -513,7 +519,8 @@ internal static partial class GeocodeServerEndpoints
             return refusal!;
         }
 
-        double? distance = null;
+        // The reference: one feature type alone is looked for within 500 metres.
+        double? distance = single ? 500 : null;
 
         if (p("distance") is { Length: > 0 } rawDistance)
         {
@@ -523,10 +530,10 @@ internal static partial class GeocodeServerEndpoints
                 return BadRequest("'distance' must be a positive number of metres.");
             }
 
-            if (engine.Strict && d > Graticula.Geocoding.Locators.IndexGeocoder.MaximumRadiusMeters)
+            if (engine.Strict && d > IndexGeocoder.MaximumRadiusMeters)
             {
                 return BadRequest(
-                    $"'distance' is at most {Graticula.Geocoding.Locators.IndexGeocoder.MaximumRadiusMeters:0} metres for this locator.");
+                    $"'distance' is at most {IndexGeocoder.MaximumRadiusMeters:0} metres for this locator.");
             }
 
             distance = d;
@@ -544,7 +551,7 @@ internal static partial class GeocodeServerEndpoints
 
         try
         {
-            place = await geocoder.ReverseAsync(lonLat[0], lonLat[1], distance, p("langCode"), cancellation)
+            place = await geocoder.ReverseAsync(lonLat[0], lonLat[1], distance, p("langCode"), wanted, cancellation)
                 .ConfigureAwait(false);
         }
         catch (GeocoderUnavailableException e)
@@ -640,7 +647,9 @@ internal static partial class GeocodeServerEndpoints
 
         if (!TryRecords(p("addresses"), out List<(object Id, string Line)> records, out IResult? refusal)
             || !TryReference(p("outSR"), Wgs84, "outSR", out int outWkid, out refusal)
-            || !TryFilters(p, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal))
+            || !TryFilters(p, engine, out IReadOnlySet<GeocodePlaceKind>? kinds, out IReadOnlySet<string>? countries, out refusal)
+            || !TrySwitch(p, "matchOutOfRange", true, out bool outOfRange, out refusal)
+            || !TrySwitch(p, "interpolatePointAddress", false, out bool betweenPoints, out refusal))
         {
             return refusal!;
         }
@@ -665,7 +674,8 @@ internal static partial class GeocodeServerEndpoints
 
         try
         {
-            best = await BestAsync(geocoder, [.. records.Select(r => r.Line)], within, language, kinds, countries, cancellation)
+            best = await BestAsync(geocoder, [.. records.Select(r => r.Line)], within, language, With(kinds, betweenPoints), countries, cancellation,
+                    outOfRange, betweenPoints)
                 .ConfigureAwait(false);
         }
         catch (GeocoderUnavailableException e)
@@ -755,7 +765,9 @@ internal static partial class GeocodeServerEndpoints
         string? language,
         IReadOnlySet<GeocodePlaceKind>? kinds,
         IReadOnlySet<string>? countries,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        bool outOfRange = true,
+        bool betweenPoints = false)
     {
         (GeocodePlace Place, double Score)?[] best = new (GeocodePlace, double)?[lines.Count];
         int succeeded = 0;
@@ -781,7 +793,8 @@ internal static partial class GeocodeServerEndpoints
                         try
                         {
                             IReadOnlyList<GeocodePlace> places = await geocoder.SearchAsync(
-                                    new GeocodeSearch(line, BatchCandidates, null, within, language, kinds, countries), token)
+                                    new GeocodeSearch(line, BatchCandidates, null, within, language, kinds, countries) { OutOfRange = outOfRange, BetweenPoints = betweenPoints },
+                                    token)
                                 .ConfigureAwait(false);
 
                             Interlocked.Increment(ref succeeded);
@@ -929,8 +942,27 @@ internal static partial class GeocodeServerEndpoints
     }
 
     /// <summary><c>category</c> and <c>sourceCountry</c>, as the kinds and countries the engine is asked for.</summary>
+    /// <summary>A filter that wants addresses wants the interpolated ones too, when the request asks for those.</summary>
+    private static IReadOnlySet<GeocodePlaceKind>? With(IReadOnlySet<GeocodePlaceKind>? kinds, bool betweenPoints) =>
+        betweenPoints && kinds?.Contains(GeocodePlaceKind.House) == true ? new HashSet<GeocodePlaceKind>(kinds) { GeocodePlaceKind.PointAddressInt } : kinds;
+
+    private static bool TrySwitch(Func<string, string?> p, string name, bool otherwise, out bool value, out IResult? refusal)
+    {
+        refusal = null;
+        value = otherwise;
+
+        if (string.IsNullOrWhiteSpace(p(name)) || bool.TryParse(p(name), out value))
+        {
+            return true;
+        }
+
+        refusal = BadRequest($"'{name}' is true or false.");
+        return false;
+    }
+
     private static bool TryFilters(
         Func<string, string?> p,
+        GeocodeEngine engine,
         out IReadOnlySet<GeocodePlaceKind>? kinds,
         out IReadOnlySet<string>? countries,
         out IResult? refusal)
@@ -938,7 +970,7 @@ internal static partial class GeocodeServerEndpoints
         refusal = null;
         countries = null;
 
-        if (!GeocodeServerWriter.TryCategories(p("category"), out kinds, out string? sentence)
+        if (!GeocodeServerWriter.TryCategories(p("category"), out kinds, out string? sentence, engine.Streets)
             || !GeocodeServerWriter.TryCountries(p("sourceCountry"), out countries, out sentence))
         {
             refusal = BadRequest(sentence!);
@@ -949,6 +981,45 @@ internal static partial class GeocodeServerEndpoints
     }
 
     /// <summary><c>distance</c>: metres around <c>location</c> within which candidates are boosted.</summary>
+    /// <summary>What a locator's <c>featureTypes</c> may name, and the kinds each means.</summary>
+    private static readonly (string Name, bool OfStreets, GeocodePlaceKind[] Kinds)[] FeatureTypes =
+    [
+        ("PointAddress", false, [GeocodePlaceKind.House]),
+        ("StreetAddress", true, [GeocodePlaceKind.StreetAddress]),
+        ("StreetInt", true, [GeocodePlaceKind.StreetInt]),
+        ("StreetName", true, [GeocodePlaceKind.Street]),
+    ];
+
+    private static bool TryFeatureTypes(string? raw, bool streets, out IReadOnlySet<GeocodePlaceKind>? kinds, out bool single, out IResult? refusal)
+    {
+        kinds = null;
+        single = false;
+        refusal = null;
+        string[] names = [.. (raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+        if (names.Length == 0)
+        {
+            return true;
+        }
+
+        HashSet<GeocodePlaceKind> all = [];
+
+        foreach (string name in names)
+        {
+            if (Array.Find(FeatureTypes, t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && (streets || !t.OfStreets)) is not { Kinds: { } these })
+            {
+                refusal = BadRequest($"'featureTypes' names '{name}', which this locator does not have. It has "
+                    + $"{string.Join(", ", FeatureTypes.Where(t => streets || !t.OfStreets).Select(t => t.Name))}.");
+                return false;
+            }
+
+            all.UnionWith(these);
+        }
+
+        (kinds, single) = (all, names.Length == 1);
+        return true;
+    }
+
     private static bool TryDistance(string? raw, bool hasLocation, out double? radius, out IResult? refusal)
     {
         radius = null;

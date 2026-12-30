@@ -116,8 +116,8 @@ public sealed class CatalogManifestTests : PostgresFixture
                 from data_source d, service s, field_domain f
                where d.is_datastore and s.name = 'mf_service' and f.name = 'MfKinds';
             insert into layer (id, name, data_source_id, schema_name, table_name, geometry_column, srid, identity_column,
-                               object_id_column, geometry_type, service_id, layer_index)
-              select gen_random_uuid(), 'mf_notes', d.id, '{{SchemaName}}', 'mf_notes', 'geom', 4326, 'id', 'id', 'Point', s.id, 2
+                               object_id_column, geometry_type, service_id, layer_index, image_store)
+              select gen_random_uuid(), 'mf_notes', d.id, '{{SchemaName}}', 'mf_notes', 'geom', 4326, 'id', 'id', 'Point', s.id, 2, d.id
                 from data_source d, service s where d.name = 'mf_second' and s.name = 'mf_service';
             update service set next_layer_index = 3 where name = 'mf_service';
             insert into relationship (id, name, origin_layer_id, origin_key, related_layer_id, related_key, cardinality)
@@ -142,6 +142,7 @@ public sealed class CatalogManifestTests : PostgresFixture
         Assert.DoesNotMatch("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", first);
         Assert.DoesNotContain("Password", first, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"shared_domain\": \"MfKinds\"", first, StringComparison.Ordinal);
+        Assert.Contains("\"image_store\": \"mf_second\"", first, StringComparison.Ordinal);
 
         (NpgsqlDataSource second, string schema) = await SecondStoreAsync();
 

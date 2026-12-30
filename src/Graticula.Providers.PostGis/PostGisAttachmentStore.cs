@@ -217,32 +217,44 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
             await _dataSource.OpenReaderConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         // Whether the table was there before this call decides what the change record may vouch for (ADR-290 §5).
-        bool existed;
+        (bool existed, bool whole) = await ThereAsync(null).ConfigureAwait(false);
 
-        await using (NpgsqlCommand there = new("select to_regclass(@name) is not null", connection))
+        if (!whole)
         {
+            // <b>Two first uploads at once both create it, and `if not exists` does not save the second</b>: it looks, the
+            // other commits, and the catalogue refuses the duplicate — the second file was answered 409. One waits.
+            await using NpgsqlTransaction making = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+            await using (NpgsqlCommand gate = new("select pg_advisory_xact_lock(hashtextextended(@name, 374))", connection, making))
+            {
+                gate.Parameters.AddWithValue("name", Qualified);
+                await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            (existed, _) = await ThereAsync(making).ConfigureAwait(false);
+
+            // The index because every read is by feature or by id, and without it the first is a sequential scan over a
+            // table of binaries.
+            foreach (string statement in (string[])[sql, chunkSql,
+                $"create index if not exists {LayerDefinition.Quote(TableName + "_rel")} on {Qualified} (rel_objectid)"])
+            {
+                await using NpgsqlCommand create = new(statement, connection, making);
+                await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await making.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        async Task<(bool Rows, bool Whole)> ThereAsync(NpgsqlTransaction? transaction)
+        {
+            await using NpgsqlCommand there = new(
+                "select to_regclass(@name) is not null, to_regclass(@chunks) is not null", connection, transaction);
             there.Parameters.AddWithValue("name", Qualified);
-            existed = (bool)(await there.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            there.Parameters.AddWithValue("chunks", QualifiedChunks);
+            await using NpgsqlDataReader reader = await there.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            return (reader.GetBoolean(0), reader.GetBoolean(0) && reader.GetBoolean(1));
         }
-
-        await using (NpgsqlCommand create = new(sql, connection))
-        {
-            await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        await using (NpgsqlCommand chunks = new(chunkSql, connection))
-        {
-            await chunks.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        // Every read is by feature or by id, and without this the first is a
-        // sequential scan over a table of binaries.
-        await using NpgsqlCommand index = new(
-            $"create index if not exists {LayerDefinition.Quote(TableName + "_rel")} "
-            + $"on {Qualified} (rel_objectid)",
-            connection);
-
-        await index.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         // <b>A table of that name already there may be somebody else's</b> — an Esri geodatabase's keys by
         // rel_globalid — and `if not exists` would keep it. Reading one is ADR-013 §4c's migration, not this.
@@ -507,7 +519,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
             id = (int)(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
-        long total = await WriteChunksAsync(connection, id, content, cancellationToken)
+        long total = await WriteChunksAsync(connection, QualifiedChunks, id, content, cancellationToken)
             .ConfigureAwait(false);
 
         await using (NpgsqlCommand size = new(
@@ -619,7 +631,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
             await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        long total = await WriteChunksAsync(connection, attachmentId, content, cancellationToken)
+        long total = await WriteChunksAsync(connection, QualifiedChunks, attachmentId, content, cancellationToken)
             .ConfigureAwait(false);
 
         await using (NpgsqlCommand size = new(
@@ -666,8 +678,9 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
     /// keeps the same bounded memory.
     /// </para>
     /// </remarks>
-    private async Task<long> WriteChunksAsync(
+    private static async Task<long> WriteChunksAsync(
         NpgsqlConnection connection,
+        string table,
         int attachmentId,
         Stream content,
         CancellationToken cancellationToken)
@@ -679,7 +692,7 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
         try
         {
             await using NpgsqlBinaryImporter writer = await connection.BeginBinaryImportAsync(
-                $"copy {QualifiedChunks} (attachmentid, seq, data) from stdin (format binary)",
+                $"copy {table} (attachmentid, seq, data) from stdin (format binary)",
                 cancellationToken).ConfigureAwait(false);
 
             while (true)
@@ -826,7 +839,8 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
     public async Task DropAsync(CancellationToken cancellationToken)
     {
         await using NpgsqlCommand command = _dataSource.CreateReaderCommand(
-            $"drop table if exists {QualifiedChunks}; drop table if exists {Qualified}");
+            (_featureExists is null ? DropBranchesSql(_layer) + "; " : string.Empty)
+            + $"drop table if exists {QualifiedChunks}; drop table if exists {Qualified}");
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         await ForgetChangesAsync(_dataSource, _schema, _table, cancellationToken).ConfigureAwait(false);
@@ -890,8 +904,12 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
         // numeric in PostgreSQL — because the sum of enough bigints does not fit
         // in one — so the value arrives as a decimal and the cast fails. The
         // first upload ever attempted died here.
+        // ADR-369: what the layer's versions changed is kept in the same database for the same layer, and counts.
+        string versions = _featureExists is null && await BranchesKeptAsync(connection, transaction, _layer, cancellationToken).ConfigureAwait(false)
+            ? $" + (select coalesce(sum(data_size), 0)::bigint from {Beside(_layer, BranchSuffix)})"
+            : string.Empty;
         await using NpgsqlCommand command = new(
-            $"select coalesce(sum(data_size), 0)::bigint from {Qualified}", connection, transaction);
+            $"select (select coalesce(sum(data_size), 0)::bigint from {Qualified}){versions}", connection, transaction);
 
         try
         {

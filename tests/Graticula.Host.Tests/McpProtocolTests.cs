@@ -201,6 +201,58 @@ public sealed class McpProtocolTests
     }
 
     [Fact]
+    public async Task A_connector_is_neither_offered_nor_runs_an_administration_tool()
+    {
+        // share_item and delete_item go through the portal's routes, which a connector's session opens: until 2026-12-27 it
+        // was listed both and could use them, against ADR-342 §5.5.
+        McpCaller connector = new(false, false, "ayse", Authorization.Resolve(UserTypes.Unrestricted, [Roles.Administrator]), Connector: true);
+        string[] listed = await ListedAsync(connector, Everything);
+
+        Assert.Contains("create_form", listed);
+        Assert.All(McpCatalog.Tools.Where(t => t.Tier == McpTiers.Admin), t => Assert.DoesNotContain(t.Name, listed));
+
+        (McpScope scope, FakeRest rest, _) = Scope(connector);
+        JsonObject response = await CallAsync(scope, "share_item", new JsonObject { ["id"] = "0123456789abcdef0123456789abcdef", ["everyone"] = true });
+
+        Assert.True(response["result"]!["isError"]!.GetValue<bool>(), response.ToJsonString());
+        Assert.Empty(rest.Asked);
+    }
+
+    [Fact]
+    public void Every_array_argument_says_what_it_holds()
+    {
+        // An array without its items is read as a list of strings by ChatGPT's desktop agent: it sent a form's
+        // questions as text and was refused (2026-12-27, ADR-345 condition 2).
+        static IEnumerable<string> Silent(string at, JsonNode? schema)
+        {
+            if (schema is not JsonObject s)
+            {
+                yield break;
+            }
+
+            if (s["type"]?.ToString() == "array" && s["items"]?["type"] is null)
+            {
+                yield return at;
+            }
+
+            foreach ((string name, JsonNode? property) in s["properties"] as JsonObject ?? [])
+            {
+                foreach (string found in Silent($"{at}.{name}", property))
+                {
+                    yield return found;
+                }
+            }
+
+            foreach (string found in Silent($"{at}[]", s["items"]))
+            {
+                yield return found;
+            }
+        }
+
+        Assert.Empty(McpCatalog.Tools.SelectMany(t => Silent(t.Name, t.Describe()["inputSchema"])));
+    }
+
+    [Fact]
     public async Task A_tier_turned_off_is_unknown_to_tools_call()
     {
         JsonObject response = await CallAsync(Scope(Administrator, McpTiers.Read).Scope, "apply_edits",
@@ -366,6 +418,26 @@ public sealed class McpProtocolTests
 
         Assert.True(text.Length < McpServer.TextCeiling + 400);
         Assert.Contains("Ask for less", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An item that is not the caller's names the product as its owner (Q-127), and a path built from that named nobody:
+    /// a member was told <i>User does not exist</i>, an administrator was refused outright (dev, 2026-12-26). The write
+    /// goes through the caller's own address then, and the route decides by the caller's rights over the item.
+    /// </summary>
+    [Theory]
+    [InlineData("share_item")]
+    [InlineData("delete_item")]
+    public async Task An_item_that_names_the_product_as_owner_is_written_through_the_callers_own_address(string tool)
+    {
+        (McpScope scope, FakeRest rest, _) = Scope(Administrator, answer: r => r.Method == "GET"
+            ? Json("""{"id":"abc123","owner":"graticula"}""")
+            : Json("""{"success":true,"itemId":"abc123","notSharedWith":[]}"""));
+
+        await CallAsync(scope, tool, tool == "share_item" ? new JsonObject { ["id"] = "abc123", ["org"] = true } : new JsonObject { ["id"] = "abc123" });
+
+        RestRequest sent = rest.Asked[^1];
+        Assert.StartsWith($"/sharing/rest/content/users/{Uri.EscapeDataString(Administrator.Name!)}/items/abc123/", sent.Path, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -212,6 +212,19 @@
   }
 
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
+  /**
+   * Which of the log's items are new since the last draw, to be said once (NVDA run, 2026-12-26: the log was drawn afresh
+   * each time and the screen reader read the whole conversation again after every turn). The person's own messages are
+   * not said back, nor the panel's notes, which the status line says. spoken is how many sayable items were said before,
+   * or null on the first draw, which says nothing: a conversation restored with the page is not read out.
+   */
+  function asstNewlySaid(items, spoken) {
+    const sayable = [];
+    (Array.isArray(items) ? items : []).forEach((item, i) => { if (item && item.kind !== "user" && item.kind !== "note") sayable.push(i); });
+    if (spoken === null || spoken === undefined || spoken > sayable.length) return { fresh: [], spoken: sayable.length };
+    return { fresh: sayable.slice(spoken), spoken: sayable.length };
+  }
+
   function asstStepWords(item) {
     const change = ASST_CHANGE[item.name] || item.tool;
     // An analysis's status that brought its layer is the step that made something: said so, with the layer's name
@@ -249,18 +262,55 @@
         const layers = Array.isArray(input.layers) ? input.layers : [];
         return `A private web map${title ? ` ${title}` : ""}${layers.length ? ` with ${asstCount(layers.length, "layer", "layers")}: ${layers.slice(0, 4).join(", ")}${layers.length > 4 ? ", …" : ""}` : ""}, on an OpenStreetMap basemap.`;
       }
+      // The changes said in words too: a rename's card on dev said only "Change an item's details" (2026-12-26).
+      case "update_item": {
+        const words = { snippet: "summary", description: "description", tags: "tags", accessInformation: "credits", licenseInfo: "terms of use" };
+        const others = Object.keys(words).filter(k => input[k] !== undefined).map(k => words[k]);
+        const renamed = typeof input.title === "string" && input.title ? input.title : "";
+        const list = others.join(", ");
+        if (renamed && list) return `The title becomes “${renamed}”, and the item's ${list} change.`;
+        if (renamed) return `The title becomes “${renamed}”.`;
+        return list ? `Changes the item's ${list}.` : "";
+      }
+      case "update_form": {
+        const parts = [];
+        if (Array.isArray(input.addQuestions) && input.addQuestions.length) parts.push(`adds ${asstCount(input.addQuestions.length, "question", "questions")}`);
+        if (Array.isArray(input.removeQuestions) && input.removeQuestions.length) parts.push(`removes ${input.removeQuestions.slice(0, 4).join(", ")}`);
+        if (Array.isArray(input.changeQuestions) && input.changeQuestions.length) parts.push(`changes ${input.changeQuestions.slice(0, 4).map(q => (q && q.name) || "?").join(", ")}`);
+        if (input.model) parts.push("replaces the whole form");
+        return parts.length ? `The form ${parts.join("; ")}. A published form changes only when it is published again.` : "";
+      }
+      case "update_web_map": {
+        const parts = [];
+        const add = Array.isArray(input.addLayers) ? input.addLayers : [];
+        if (add.length) parts.push(`adds ${add.slice(0, 3).join(", ")}${add.length > 3 ? ", …" : ""}`);
+        if (input.layer && input.remove) parts.push(`removes the layer “${input.layer}”`);
+        else if (input.layer) {
+          const words = { position: "position", visible: "visibility", opacity: "opacity", layerTitle: "title", filter: "filter",
+            renderer: "style", popupInfo: "pop-up", labelingInfo: "labels" };
+          const what = Object.keys(words).filter(k => input[k] !== undefined).map(k => words[k]);
+          parts.push(what.length ? `changes the ${what.join(", ")} of the layer “${input.layer}”` : `changes the layer “${input.layer}”`);
+        }
+        if (input.basemap) parts.push(`sets the basemap to ${input.basemap}`);
+        if (input.document) parts.push("replaces the whole map");
+        return parts.length ? `The web map ${parts.join("; ")}.` : "";
+      }
       case "create_dashboard":
         return `A private dashboard${title ? ` ${title}` : ""}${input.document ? "" : ", empty"}.`;
       case "run_gp_task": {
         const task = String(input.task || "").replace(/([a-z])([A-Z])/g, "$1 $2");
         const service = String(input.service || "");
-        const saves = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
+        // A new layer only when the call names one: without outputName the server returns the result as a feature
+        // collection, as ArcGIS's analysis does (ADR-222 condition 4), and the card said "saved" over a run that saved
+        // nothing (real model on dev, 2026-12-26).
+        const analysis = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
+        const named = !!(input.parameters && typeof input.parameters === "object" && input.parameters.outputName);
         // What it runs on and with what values, in words: the card is where the person decides (ux review 2026-12-12:
         // "Create Buffers" said neither the distance nor the input).
         const params = input.parameters && typeof input.parameters === "object" ? Object.entries(input.parameters).slice(0, 6) : [];
         const said = params.map(([k, v]) => `${asstParamName(k)}: ${asstParamWords(v)}`);
         return `${task || "A task"}${service ? ` from ${service}` : ""}${said.length ? `, with ${said.join("; ")}` : ""}.`
-          + `${saves ? " Its result is saved as a new layer of yours." : ""}`;
+          + `${analysis ? (named ? " Its result is saved as a new layer of yours." : " Its result comes back in the answer and is not saved.") : ""}`;
       }
       default:
         return "";
@@ -362,6 +412,7 @@
       case "limit": return "The assistant stopped after many steps. Write “go on” to let it continue.";
       case "length": return "The answer was cut off at its length limit.";
       case "refused": return "The assistant declined to answer.";
+      case "empty": return "The model sent back an empty answer. Ask again, or choose another model in the assistant settings.";
       default: return "";
     }
   }
@@ -565,7 +616,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstMarkParts, asstModelLabel, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstMarkParts, asstModelLabel, asstStatusWords, asstNewlySaid, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -631,6 +682,9 @@
 
   /** A line in the live region, emptied first so the same sentence twice is said twice. */
   let asstSayTimer = 0;
+  /** How many of the log's sayable items have been said (asstNewlySaid); null until the first draw. */
+  let asstSpoken = null;
+  let asstSaidTimer = 0;
   function asstSay(message, bad = false) {
     const line = $("asstStatus");
     if (!line) return;
@@ -796,6 +850,7 @@
     items.forEach((item, i) => { if (item.kind === "used" && item.name === "query_features") lastResult = i; });
     // A reply after a step that was undone says what is no longer true of it (ux review 2026-12-12).
     let undoneBefore = false;
+    const nodes = [];
     items.forEach((item, i) => {
       if (item.kind === "used" && (asstState.undone || []).includes(item.id)) undoneBefore = true;
       if (item.kind === "user") undoneBefore = false;
@@ -816,6 +871,7 @@
           p.append(document.createElement("br"), later);
         }
         log.append(p);
+        nodes[i] = p;
         return;
       }
       // A step is a row: what it did (with what it ran, for whoever wants to check), then Undo or what Undo did.
@@ -863,6 +919,7 @@
         row.append(undo);
       }
       log.append(row);
+      nodes[i] = what.querySelector("summary") || what;
       const table = item.kind === "used" ? asstResultTable(item) : null;
       if (table) log.append(asstResultElement(table, item, i === lastResult || table.rows.length <= 10));
     });
@@ -870,6 +927,16 @@
     // The card first: hiding or showing it changes the log's height, and the end is measured after that (ux review
     // 2026-12-12: the outcome and its Undo were left below the fold).
     asstDrawPending();
+    // The log itself is not live (aria-live="off"): what is new is said once, here, and the rest is not read again.
+    const said = asstNewlySaid(items, asstSpoken);
+    asstSpoken = said.spoken;
+    const words = said.fresh.map(i => (nodes[i] ? nodes[i].textContent.replace(/\s+/g, " ").trim() : "")).filter(Boolean).join(" ");
+    const line = $("asstSaid");
+    if (line && words) {
+      clearTimeout(asstSaidTimer);
+      line.textContent = "";
+      asstSaidTimer = setTimeout(() => { line.textContent = words; }, 30);
+    }
     if (items.length) {
       log.scrollTop = log.scrollHeight;
       requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
@@ -1058,6 +1125,13 @@
     }
     if ($("asstNote")) {
       $("asstNote").textContent = `What you write, and what the assistant reads to answer you, is sent to ${provider} under your organization's account. It can do only what you can do.`;
+    }
+    // The note describes the box until the box is first left, so it is heard once and not again after every turn (NVDA
+    // run, 2026-12-26: its thirty-odd words were read each time the focus came back). It stays under "What is sent".
+    const box = $("asstInput");
+    if (box && !box.dataset.asstNoteHeard) {
+      box.dataset.asstNoteHeard = "1";
+      box.addEventListener("blur", () => box.setAttribute("aria-describedby", "asstBudget"), { once: true });
     }
     let mode = "confirm";
     try { mode = localStorage.getItem(ASST_MODE_KEY) === "direct" ? "direct" : "confirm"; } catch { /* storage refused */ }

@@ -40,6 +40,42 @@ namespace Graticula.Host;
 /// </remarks>
 internal static class WebhookTargets
 {
+    /// <summary>
+    /// Why a request to somebody else's server came to nothing, in a sentence of ours: the operating system's own is in its
+    /// language, not the reader's, and names neither the address nor what to do.
+    /// </summary>
+    /// <param name="failed">What was thrown.</param>
+    internal static string Said(Exception failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        Exception inmost = failed;
+
+        for (Exception? at = failed; at is not null; at = at.InnerException)
+        {
+            switch (at)
+            {
+                case WebhookTargetRefusedException refused:
+                    return refused.Message;
+                case System.Security.Authentication.AuthenticationException:
+                    return "The server there has a certificate this server does not trust.";
+                case System.Net.Sockets.SocketException socket:
+                    return socket.SocketErrorCode switch
+                    {
+                        System.Net.Sockets.SocketError.ConnectionRefused => "Nothing takes connections at that address and port.",
+                        System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData or System.Net.Sockets.SocketError.TryAgain => "The server's name does not resolve.",
+                        System.Net.Sockets.SocketError.TimedOut => "The server did not take the connection in time.",
+                        System.Net.Sockets.SocketError.HostUnreachable or System.Net.Sockets.SocketError.NetworkUnreachable => "There is no way from this server's network to that one.",
+                        System.Net.Sockets.SocketError.ConnectionReset or System.Net.Sockets.SocketError.ConnectionAborted => "The server closed the connection before it answered.",
+                        _ => socket.Message,
+                    };
+            }
+
+            inmost = at;
+        }
+
+        return inmost.Message;
+    }
+
     /// <summary>How long a connection may take to open.</summary>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
 
@@ -104,7 +140,7 @@ internal static class WebhookTargets
         }
         catch (Exception e) when (e is SocketException or ArgumentException)
         {
-            error = $"'{host}' does not resolve, so nothing can be delivered to it.";
+            error = $"'{host}' does not resolve, so it cannot be reached.";
             return false;
         }
 
@@ -191,7 +227,8 @@ internal static class WebhookTargets
             ? [literal]
             : await Dns.GetHostAddressesAsync(host, cancellation).ConfigureAwait(false);
 
-        bool plainHttp = context.InitialRequestMessage.RequestUri?.Scheme == Uri.UriSchemeHttp;
+        // A socket's address is ws:// or wss://, and the first is as plain as http://.
+        bool plainHttp = context.InitialRequestMessage.RequestUri?.Scheme is "http" or "ws";
 
         if (addresses.Length == 0)
         {
@@ -235,6 +272,10 @@ internal sealed record OutboundRule(string Subject, string Setting, string Crede
     /// <summary>The assistant's endpoint when it is an OpenAI-compatible server: ADR-348.</summary>
     public static OutboundRule Assistant { get; } =
         new("The assistant connects", "Graticula:AssistantAllowPrivate", "enter the key in its own field.");
+
+    /// <summary>A stream's feed: ADR-381 §5.2.</summary>
+    public static OutboundRule Feed { get; } =
+        new("A feed is read", "Graticula:FeedsAllowPrivate", "enter the secret in its own field.");
 }
 
 /// <summary>A delivery refused at the moment of connecting, because its target is one a webhook may not reach.</summary>

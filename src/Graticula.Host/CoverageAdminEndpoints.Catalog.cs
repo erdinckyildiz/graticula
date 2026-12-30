@@ -85,7 +85,7 @@ internal static partial class CoverageAdminEndpoints
 
         List<string> files = Files(coverage);
         (images[from], images[to]) = (images[to], images[from]);
-        string written = Path.Combine(ImageryDirectory(settings), $"{Guid.NewGuid():N}.vrt");
+        string written = Path.Combine(DirectoryOf(coverage), $"{Guid.NewGuid():N}.vrt");
         Graticula.Raster.Tiff.VrtMosaicReader.Write(written, [.. images.Select(i => files[i.Position])]);
 
         CoverageInfo info;
@@ -272,7 +272,7 @@ internal static partial class CoverageAdminEndpoints
         // One image left is served as itself; more are a mosaic written again.
         if (kept.Length > 1)
         {
-            written = Path.Combine(ImageryDirectory(settings), $"{Guid.NewGuid():N}.vrt");
+            written = Path.Combine(DirectoryOf(coverage), $"{Guid.NewGuid():N}.vrt");
             Graticula.Raster.Tiff.VrtMosaicReader.Write(written, kept);
             target = written;
         }

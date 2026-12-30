@@ -4,7 +4,7 @@
 */
 /* TOKENS-FROM: console.css. Copies of the console's :root (light) and :root[data-theme="dark"] values, as the other
    map pages (webmap.html, view.html, map.html, scene.html) carry them; --veil, --map-bg and --float are the map pages'. */
-:root {
+:root, [data-theme="light"] {
   color-scheme: light;
   --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3;
   --ink: #101826; --muted: #566275; --faint: #616b7a;
@@ -23,7 +23,7 @@
   /* A chart's categorical colours when the dashboard names none: distinguishable, and AA on both grounds. */
   --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70;
 }
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
   --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840;
   --ink: #e6ebf4; --muted: #9aa7bd; --faint: #8592aa;
@@ -261,6 +261,8 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbLegRow { display: flex; align-items: center; gap: 6px; }
 /* The map widget's legend tool: a button on the map and the legend over it. */
 /* A map's tools (2026-12-14): one bar of named buttons, each opening its panel over the map. */
+/* The zoom buttons keep their corner in a page read from the right, so the tools take the other one there. */
+[dir="rtl"] :is(.dbMapTools, .dbLegPanel) { inset-inline: 8px auto; } [dir="rtl"] .dbMapTools { justify-content: flex-start; }
 .dbMapTools { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end;
               gap: 4px; max-width: calc(100% - 60px); }
 .dbMapTool { position: relative; min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule);
@@ -799,4 +801,13 @@ fieldset.ddClause > legend { font-size: 12.5px; padding: 0 4px; color: var(--mut
   #dbNavMenu > summary .word { display: none; }
 }
 /* A map's own buttons on a touch screen, in a dashboard as in an experience (ux round 86). */
+/* ADR-373: stops and starts what moves on a map. */
+.cimplay { bottom: .5em; inset-inline-start: .5em; }
+.cimplay.ol-control button { width: 32px; height: 32px; display: grid; place-items: center; }
+.cimplay.ol-control button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse), (max-width: 599px) { .cimplay.ol-control button { width: 44px; height: 44px; } }
 @media (pointer: coarse) { .ol-zoom button, .ol-attribution button { min-width: 44px; min-height: 44px; } }
+
+/* Inside another page (a story, an experience, an app) the dashboard stands alone: Studio's bar is the page around it. */
+:root[data-framed="true"] :is(#studioBar, #studioNav, #dbNavMenu, #dbLinks) { display: none !important; }
+.dbEmbed iframe { width: 100%; height: 100%; border: 0; display: block; } .dbEmbed:has(> iframe) { width: 100%; height: 100%; min-height: 0; align-self: stretch; }

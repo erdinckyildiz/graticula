@@ -5,6 +5,7 @@
 <!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
 <script src="org-locale.js"></script>
 <script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Experience · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -30,6 +31,8 @@
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="webmap-popup.css">
 <link rel="stylesheet" href="experience-builder.css">
+<link rel="stylesheet" href="oriented-viewer.css">
+<link rel="stylesheet" href="instant.css">
 
 <style>
   html, body { margin: 0; height: 100%; background: var(--light, #fff); }
@@ -230,7 +233,7 @@
   .xbPage.xbAsBand { width: calc(100% - 48px); height: auto; overflow: visible; }
   .xbPage { flex: 1 1 auto; position: relative; min-height: 0; }
   .xbPage > .xbLayout { position: absolute; inset: 0; }
-  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: 100vh; }
+  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: calc(100vh - var(--org-banner, 0px)); }
   /* A phone reading a larger layout top to bottom scrolls. */
   #xbApp.stacked { height: auto; }
   #xbApp.stacked .xbPage > .xbLayout { position: relative; }
@@ -261,7 +264,7 @@
   }
   /* A screen group (step 70): a stage held on the screen, panels scrolling past it. */
   .xbScreenCell { align-self: stretch; width: 100%; }
-  .xbScreens { position: relative; width: 100%; --xb-stage-h: 100vh; }
+  .xbScreens { position: relative; width: 100%; --xb-stage-h: calc(100vh - var(--org-banner, 0px)); }
   .xbStage { position: sticky; top: 0; height: var(--xb-stage-h); overflow: hidden; }
   .xbStageMain { position: absolute; inset: 0; visibility: hidden; }
   .xbStageMain.on { visibility: visible; }
@@ -824,13 +827,13 @@
   @media (max-width: 599px) { .xbSwipe button, .xbLoc button { min-height: 44px; } .xbSwipe input[type=range] { min-height: 44px; } }
   @media (forced-colors: active) { .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbSwipeBar { forced-color-adjust: none; background: CanvasText; } .xbSwipeHandle { forced-color-adjust: none; background: ButtonText; border-color: ButtonFace; } .xbSwipeHandle::before { border-color: ButtonFace; } }
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
-  .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
+  .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--dark-400); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
   .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   @media (pointer: coarse) { .xbNear .xbNearLayer summary, .xbNear summary { min-height: 44px; display: flex; align-items: center; } }
   .xbNearAddr { display: flex; flex-direction: column; gap: 4px; margin: 0; }
   .xbNearAddr[hidden] { display: none; }
   .xbNearAddrRow { display: flex; gap: 6px; }
-  .xbNearAddrRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--light-500); border-radius: 4px; }
+  .xbNearAddrRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--dark-400); border-radius: 4px; }
   .xbNearAddrRow input[aria-invalid="true"] { border-color: var(--alert); }
   .xbNearGroup { margin: 8px 0 2px; font-size: 13px; font-weight: 600; }
   .xbNearGroup[data-level="1"] { margin-inline-start: 12px; font-weight: 500; }
@@ -1779,7 +1782,7 @@
 </style>
 </head>
 <body>
-<div id="xbApp"></div>
+<div id="xbApp" data-corners="fixed"></div>
 <p id="xbSays" role="status" aria-live="polite" hidden></p>
 <p id="xbHeard" class="xbSr" aria-live="polite"></p>
 <script src="arcade.js" defer></script>
@@ -1790,12 +1793,22 @@
 <script src="popup-elements.js" defer></script>
 <script src="popup-card.js" defer></script>
 <script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
 <script src="esri-symbols.js" defer></script>
 <script src="vector-tiles.js" defer></script>
 <script src="graticula.js" defer></script>
+<script src="chart-core.js" defer></script>
 <script src="dashboard.js" defer></script>
+<script src="coordinates.js" defer></script>
 <script src="experience-core.js" defer></script>
 <script src="experience-builder.js" defer></script>
+<script src="instant-core.js" defer></script>
+<script src="oriented-core.js" defer></script>
+<script src="oriented-source.js" defer></script>
+<script src="oriented-viewer.js" defer></script>
+<script src="instant-tools.js" defer></script>
+<script src="instant-widgets.js" defer></script>
+<script src="instant-builder.js" defer></script>
 <script src="experience.js" defer></script>
 </body>
 </html>

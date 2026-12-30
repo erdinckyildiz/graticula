@@ -111,6 +111,13 @@ This is a reading of Esri's text, not legal advice. The text leaves little room,
   for a line, 256 px for a point or an icon. Sizes in metres are not capped. Cesium also returns an I3S building as
   its tile's content, not as a feature, so the building's pop-up reads its attributes with
   `getFieldsForPickedPosition`, as Cesium's own I3S picking does. Until this change no I3S pop-up opened in a scene.
+- **Found after v2.0.23 (2026-12-26), not yet released.** An empty integer in an I3S building's attributes is
+  stored as -2147483648 (or -32768), and the pop-up showed that number. It now shows an empty value, as ArcGIS does.
+  A feature layer in a scene was read with one query, so it stopped at the server's `maxRecordCount`: dev's `tr_il`
+  has 5,433 lines and the scene drew 1,000. The layer is now read page by page with `resultOffset`, ordered by its
+  object id, up to 20,000 features. Past that it reports `truncated`, because a scene drawn as entities stops
+  answering the mouse. A web tile layer asked for levels up to 22 whatever its tiles were. It now stops at its own
+  `tileInfo`'s last level, or at 19 for OpenStreetMap, which answers z20 with a 404 that has no CORS header.
 
 **State.** None. graticula.js is code in the browser; it stores nothing in the catalogue and holds nothing on the server. What a page draws is the web map or web scene document it already saved.
 

@@ -11,6 +11,7 @@
 <!-- The organization's default language and number format, which i18n.js falls back to (ADR-351). -->
 <script src="org-locale.js"></script>
 <script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graticula console</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -78,6 +79,7 @@
 <link rel="stylesheet" href="console.css">
 <!-- ADR-350: the organization's theme, last so it wins; empty for Graticula's own, and Studio's only (the server answers the other surfaces with nothing). -->
 <link rel="stylesheet" href="org-theme.css">
+<link rel="stylesheet" href="analysis-forms.css">
 </head>
 <body>
 <!-- First focusable element: "Skip to content" (the UI sweep of 2026-11-02); console.js moves focus to main. -->
@@ -253,9 +255,10 @@
         <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
+      <div id="asstLog" class="asstlog" role="log" aria-live="off" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <p id="asstSaid" class="sr-only" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
       <div class="asstmode">
         <label class="asstswitch"><input type="checkbox" role="switch" id="asstAsk" checked aria-describedby="asstModeHint"> Ask before making changes</label>
@@ -502,6 +505,15 @@
     <a id="factorNoticeGo" href="/studio/">Set it up</a>
     <button type="button" class="tiny ghost" id="factorNoticeHide" aria-label="Not now"><span class="x"
       aria-hidden="true">&times;</span><span class="lbl">Not now</span></button>
+  </div>
+
+  <!-- ADR-382: what the project says to whoever runs its server; drawn by announcements.js, put away for this person. -->
+  <div class="factornotice" id="announcementNotice" role="region" aria-label="Announcement" hidden>
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4h3l6 4V6l-6 4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>
+    <p id="announcementText"></p>
+    <a id="announcementMore" href="/system/settings#announcementsCard" hidden></a>
+    <button type="button" class="tiny ghost" id="announcementHide" aria-labelledby="announcementHide announcementTitle">Dismiss</button>
   </div>
 
   <!-- ------------------------------------------------------------ services -->
@@ -991,6 +1003,7 @@
           </table>
         </div>
         <div id="sourcesPager"></div>
+        <p class="hint" id="sourcesFile" hidden><a href="/admin/datasources/relationships.csv" download>Services and the sources they read (CSV)</a></p>
         <div id="probe"></div>
       </div>
 
@@ -1356,6 +1369,68 @@
       <p class="hint" id="olSays" role="status" aria-live="polite" tabindex="-1"></p>
     </div>
 
+    <!--
+      ADR-382: Portal's informational banner and its two access notices, on every page of Studio. Drawn by
+      notices-settings.js; only for whoever holds admin:manageServer.
+    -->
+    <div class="panel pad settingcard" id="orgNoticesCard" hidden>
+      <h4>Banner and access notices</h4>
+      <p class="hint" id="ntTextHint">Shown on Studio's pages, Map Viewer, Scene Viewer, dashboards and apps. Plain text; a web address in it can
+        be followed. Not shown in public forms, or in a page placed inside another site.</p>
+
+      <fieldset class="ntpart">
+        <legend>Banner</legend>
+        <label class="check"><input type="checkbox" id="ntBannerOn"> Show a banner at the top of every page</label>
+        <div id="ntBannerMore" hidden>
+          <label class="q" for="ntBannerText">Banner text</label>
+          <input type="text" id="ntBannerText" autocomplete="off" aria-describedby="ntBannerTextBad">
+          <p class="hint bad-inline" id="ntBannerTextBad" hidden></p>
+          <div class="ntcolours">
+            <label class="otcolour" for="ntBannerBg"><input type="color" id="ntBannerBg" aria-describedby="ntContrast"> <span>Background</span></label>
+            <label class="otcolour" for="ntBannerFont"><input type="color" id="ntBannerFont" aria-describedby="ntContrast"> <span>Text colour</span></label>
+          </div>
+          <p class="hint bad-inline" id="ntContrast" role="status" aria-live="polite"></p>
+          <p class="ntpreview" id="ntPreview" translate="no" dir="auto" hidden></p>
+        </div>
+      </fieldset>
+      <fieldset class="ntpart">
+        <legend>People who are not signed in</legend>
+        <label class="check"><input type="checkbox" id="ntAnonOn" aria-describedby="ntAnonHint"> Show a notice before the first page</label>
+        <p class="hint" id="ntAnonHint">Asked once in each browser tab. People who decline cannot open the page.</p>
+        <div id="ntAnonMore" hidden>
+          <label class="q" for="ntAnonTitle">Title of the notice</label>
+          <input type="text" id="ntAnonTitle" autocomplete="off" aria-describedby="ntAnonTitleBad">
+          <p class="hint bad-inline" id="ntAnonTitleBad" hidden></p>
+          <label class="q" for="ntAnonText">What the notice says</label>
+          <textarea id="ntAnonText" rows="6" aria-describedby="ntAnonTextBad ntTextHint"></textarea>
+          <p class="hint bad-inline" id="ntAnonTextBad" hidden></p>
+          <label class="q" for="ntAnonButtons">Buttons</label>
+          <select id="ntAnonButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
+        </div>
+      </fieldset>
+      <fieldset class="ntpart">
+        <legend>Members</legend>
+        <label class="check"><input type="checkbox" id="ntMemberOn" aria-describedby="ntMemberHint"> Show a notice after signing in</label>
+        <p class="hint" id="ntMemberHint">Asked once after signing in, until the member signs out. Declining signs them out.</p>
+        <div id="ntMemberMore" hidden>
+          <label class="q" for="ntMemberTitle">Title of the notice</label>
+          <input type="text" id="ntMemberTitle" autocomplete="off" aria-describedby="ntMemberTitleBad">
+          <p class="hint bad-inline" id="ntMemberTitleBad" hidden></p>
+          <label class="q" for="ntMemberText">What the notice says</label>
+          <textarea id="ntMemberText" rows="6" aria-describedby="ntMemberTextBad ntTextHint"></textarea>
+          <p class="hint bad-inline" id="ntMemberTextBad" hidden></p>
+          <label class="q" for="ntMemberButtons">Buttons</label>
+          <select id="ntMemberButtons"><option value="acceptAndDecline">Accept or Decline</option><option value="okOnly">OK</option></select>
+        </div>
+      </fieldset>
+
+      <div class="row">
+        <button type="button" class="primary" id="ntSave" disabled>Save</button>
+        <span class="hint" id="ntDirty" hidden>Unsaved changes</span>
+      </div>
+      <p class="hint" id="ntSays" role="status" aria-live="polite" tabindex="-1"></p>
+    </div>
+
     <div class="panel pad settingcard" id="orgAddressCard">
       <h4>Where its people sign in</h4>
       <ul class="orghosts" id="orgHosts"></ul>
@@ -1450,7 +1525,13 @@
       <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
         using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
         write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
-      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <p class="hint mcpset-now" id="asstSetNow"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <p class="hint asstset-kept" id="asstSetKeptSays" role="status" aria-live="polite"></p>
+      <button type="button" id="asstSetDiscardTop" hidden>Discard changes</button>
+      <div id="asstSetUnread" role="status" hidden>
+        <p class="hint bad-inline">These settings could not be read.</p>
+        <button type="button" id="asstSetRetry">Try again</button>
+      </div>
       <form id="asstSetForm" class="asstsetform" novalidate>
         <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
         <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
@@ -1469,7 +1550,7 @@
           <select id="asstSetProvider">
             <option value="anthropic">Anthropic (Claude)</option>
             <option value="openai">OpenAI</option>
-            <option value="compatible">OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)</option>
+            <option value="compatible">OpenAI-compatible server</option>
           </select>
           <div id="asstSetEndpointRow" hidden>
             <label class="mcpset-label" for="asstSetEndpoint">Address</label>
@@ -1478,7 +1559,7 @@
               aria-describedby="asstSetEndpointError asstSetEndpointHint">
             <p class="hint bad-inline asstset-error" id="asstSetEndpointError" hidden></p>
             <p class="hint" id="asstSetEndpointHint">The server's address up to and including its version, such as
-              http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
+              http://localhost:11434/v1 for Ollama. Azure OpenAI and vLLM work this way too. An address inside your network works only if the server's
               administrator has allowed it.</p>
           </div>
           <div class="asstset-getkey" id="asstSetGetKey" hidden>
@@ -1527,6 +1608,7 @@
         <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
 
         <button type="submit" class="primary" id="asstSetSave">Save</button>
+        <button type="button" id="asstSetDiscard" hidden>Discard changes</button>
         <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
       </form>
 
@@ -1547,7 +1629,7 @@
         <div class="tablewrap asstset-scroll" id="asstSetUsagePlacesWrap" role="region" tabindex="0" aria-label="Usage by place" hidden>
           <table class="rowblocks">
             <caption class="sr-only">Tokens used by place this month, most first</caption>
-            <thead><tr><th scope="col">Place</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <thead><tr><th scope="col">Where it was used</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
             <tbody id="asstSetUsagePlaces"></tbody>
           </table>
         </div>
@@ -1558,6 +1640,8 @@
             <tbody id="asstSetUsageModels"></tbody>
           </table>
         </div>
+      </section>
+    </div>
     
     <div class="panel pad settingcard" id="mcpSetCard" hidden>
       <h4>AI clients (MCP)</h4>
@@ -1620,8 +1704,6 @@
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
   </section>
-    </div>
-  </section>
 
   <!--
     Organization › Settings › Collaborations — ADR-219, ArcGIS Online's *partnered collaboration*, where ArcGIS Online
@@ -1630,9 +1712,16 @@
     The lists are drawn by `loadPartnerships` into #pcLists: invitations to us first, because they wait on us.
   -->
   <section class="view" id="view-collaborations">
-    <div class="pagehead">
+    <div class="pagehead"><div><h1>Collaborations</h1></div></div>
+
+    <!-- Distributed collaborations (ADR-372), with organizations on other servers: drawn by collab-studio.js. -->
+    <p class="hint" id="clbPageSays" role="status" aria-live="polite"></p>
+    <div id="clbHome"></div>
+
+    <div id="pcHome" hidden>
+    <div class="pagehead sub">
       <div>
-        <h1>Partnered collaborations</h1>
+        <h2>Partnered collaborations</h2>
         <p id="pcLede">Partner with another organization on this server so that your groups and theirs can take each
           other's members. Each organization keeps its own members and content, and each decides whether the other may
           search for its members.</p>
@@ -1648,6 +1737,7 @@
     <div id="pcLists" aria-busy="true"><p class="hint">Reading this organization's collaborations&hellip;</p></div>
 
     <p class="hint settingcard" id="pcNote" hidden></p>
+    </div>
 
     <!-- Start a collaboration: ArcGIS Online's dialog name. One organization at a time; no CSV (ADR-219 §5.8). -->
     <dialog id="pcDialog" class="formdialog" aria-labelledby="pcDialogTitle">
@@ -1802,6 +1892,19 @@
       <p class="hint" id="setSays" role="status" aria-live="polite"></p>
     </div>
 
+    <!-- ADR-382: as ArcGIS Enterprise 12.2 brings Esri's announcements. Drawn by announcements.js. -->
+    <div class="panel pad settingcard" id="announcementsCard" hidden>
+      <h4 tabindex="-1">Announcements</h4>
+      <p class="hint">Security updates and other news about this software. Once a day this server reads one public file from the
+        project's site; it sends nothing about itself or its data.</p>
+      <label class="check"><input type="checkbox" id="announcementsOn"> Read announcements</label>
+      <p class="hint" id="announcementsOff" hidden>This deployment is set to contact nobody, so they stay off until that is changed.</p>
+      <p class="hint" id="announcementsRead"></p>
+      <p id="announcementsNone" hidden>There are none now.</p>
+      <ul id="announcementsList"></ul>
+      <p class="hint" id="announcementsSays" role="status" aria-live="polite"></p>
+    </div>
+
     <!--
       <b>ADR-094, the owner's decision of 2026-09-29:</b> a style may name sources on other servers, but only
       hosts an administrator has allowed. Empty is the rule styles always had: nothing leaves this server. One
@@ -1811,9 +1914,9 @@
       <h4>Style sources</h4>
       <p class="hint">Other servers a vector tile style may fetch tiles, fonts or icons from, such as a basemap
         vendor. A style is fetched by every viewer's browser, so only an administrator decides where it may send
-        them. Write each as <code>https://host</code>, <code>https://host:port</code> or
-        <code>https://*.host</code> for every name under a host. With none listed, a style may use only this
-        server's own resources.</p>
+        them. With none listed, a style may use only this server's own resources.</p>
+      <p class="hint"><span>Write one as:</span> <code>https://host</code> · <code>https://host:port</code> · <code>https://*.host</code>
+        <span>The last allows every name under a host.</span></p>
 
       <label class="q" for="styleOrigins">Allowed origins, one a line</label>
       <textarea id="styleOrigins" rows="4" disabled spellcheck="false" autocomplete="off"
@@ -1825,6 +1928,29 @@
       </div>
 
       <p class="hint" id="styleOriginsSays" aria-live="polite"></p>
+    </div>
+
+    <!-- ADR-384 §5.4: the other sites whose pages, pictures and videos a story, an experience or a dashboard may show. -->
+    <div class="panel pad settingcard">
+      <h4>Sites in stories and apps</h4>
+      <p class="hint">Other websites whose pages, pictures and videos a story, an experience, an instant app or a dashboard
+        may show inside itself, such as a video site. Every reader's browser asks that site for them, so only an
+        administrator decides which. Anything from a site not listed is shown as a link.</p>
+      <p class="hint"><span>Write one as:</span> <code>https://host</code> · <code>https://host:port</code> · <code>https://*.host</code>
+        <span>The last allows every name under a host.</span></p>
+      <p class="hint"><span>For YouTube videos add:</span> <code>https://www.youtube-nocookie.com</code> · <span>For Vimeo videos add:</span>
+        <code>https://player.vimeo.com</code></p>
+
+      <label class="q" for="contentOrigins">Allowed sites, one a line</label>
+      <textarea id="contentOrigins" rows="4" disabled spellcheck="false" autocomplete="off"
+        aria-describedby="contentOriginsSource" placeholder="https://player.vimeo.com"></textarea>
+      <p class="hint" id="contentOriginsSource"></p>
+
+      <div class="row">
+        <button class="primary" id="contentOriginsSave" disabled>Save sites</button>
+      </div>
+
+      <p class="hint" id="contentOriginsSays" aria-live="polite"></p>
     </div>
 
     <!--
@@ -2614,6 +2740,9 @@
         -->
         <!-- A bordered button, as Add member is on the next tab: the two parallel verbs look alike (sweep 2026-10-19). -->
         <a class="btn" id="groupShare" hidden>Add item</a>
+        <!-- ADR-383: the group's owner and an administrator; group-packages.js draws the dialog. -->
+        <button type="button" id="groupExport" hidden>Export content</button>
+        <button type="button" id="groupImport" hidden>Import content</button>
         <input type="search" id="groupItemFilter" placeholder="Search shared services&hellip;"
                autocomplete="off" hidden>
         <span class="val" id="groupItemCount"></span>
@@ -3375,6 +3504,21 @@
     </div>
   </section>
 
+  <!-- The raster functions registered in the organization — ADR-395. -->
+  <section class="view" id="view-rasterfunctions">
+    <div class="profilecard toolboxcard rfcard">
+      <div class="profilehead">
+        <h1 id="rfTitle" tabindex="-1">Raster functions</h1>
+        <p class="val" id="rfSub"></p>
+      </div>
+      <p class="hint">Python functions that image services here apply to their images: what a map draws, what identify answers and what
+        raster analysis writes.</p>
+      <div id="rfForm"></div>
+      <p class="hint" id="rfSays" role="status" aria-live="polite"></p>
+      <div id="rfList"></div>
+    </div>
+  </section>
+
   <section class="view" id="view-user">
     <div class="profilecard">
       <div class="profilehead">
@@ -3555,6 +3699,7 @@
       <div id="itemThumb" hidden></div>
       <div class="herotext">
         <h1 id="serviceTitle">—</h1>
+        <p class="sr-only" id="serviceSays" role="status" aria-live="polite"></p>
         <p id="serviceSub"></p>
       </div>
       <div class="itemactions" id="itemActions" hidden></div>
@@ -3946,6 +4091,16 @@
   <footer class="dialogfoot" role="none" id="updateDataFoot"></footer>
 </dialog>
 
+<!-- ADR-383: a group's content put into one file, and such a file's items put into a group. -->
+<dialog id="gpkDialog" aria-labelledby="gpkTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="gpkTitle" tabindex="-1">Export content</h3>
+    <button class="tiny ghost" id="gpkClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="gpkBody"></div>
+  <footer class="dialogfoot" role="none" id="gpkFoot"></footer>
+</dialog>
+
 <dialog id="createView" aria-labelledby="createViewTitle">
   <header class="dialoghead" role="none">
     <h3 id="createViewTitle" tabindex="-1">Create view</h3>
@@ -3953,6 +4108,56 @@
   </header>
   <div class="dialogbody" id="createViewBody"></div>
   <footer class="dialogfoot" role="none" id="createViewFoot"></footer>
+</dialog>
+
+<!-- ADR-369: a service's branch versions; versions-studio.js draws the list, a new version and one version's page here. -->
+<!-- ADR-371: the parcel fabric of a hosted service, drawn by parcels-studio.js. -->
+<dialog id="pclDialog" aria-labelledby="pclTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="pclTitle" tabindex="-1">Parcels</h3>
+    <button class="tiny ghost" id="pclClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="pclBody"></div>
+  <footer class="dialogfoot" role="none" id="pclFoot"></footer>
+</dialog>
+
+<!-- ADR-378: the linear referencing system of a hosted service, drawn by lrs-studio.js. -->
+<dialog id="lnrDialog" aria-labelledby="lnrTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="lnrTitle" tabindex="-1">Linear referencing</h3>
+    <button class="tiny ghost" id="lnrClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="lnrBody"></div>
+  <footer class="dialogfoot" role="none" id="lnrFoot"></footer>
+</dialog>
+
+<!-- ADR-372: every form of a distributed collaboration, drawn by collab-studio.js. -->
+<dialog id="clbDialog" aria-labelledby="clbDialogTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="clbDialogTitle" tabindex="-1">Collaboration</h3>
+    <button class="tiny ghost" id="clbDialogClose" type="button" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="clbBody"></div>
+  <footer class="dialogfoot" role="none"><p class="hint fill" id="clbSays" role="status" aria-live="polite"></p><span id="clbActions"></span></footer>
+</dialog>
+
+<!-- ADR-370: the network of a hosted service, drawn by utility-studio.js. -->
+<dialog id="untDialog" aria-labelledby="untTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="untTitle" tabindex="-1">Network</h3>
+    <button class="tiny ghost" id="untClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="untBody"></div>
+  <footer class="dialogfoot" role="none" id="untFoot"></footer>
+</dialog>
+
+<dialog id="bvsDialog" aria-labelledby="bvsTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="bvsTitle" tabindex="-1">Versions</h3>
+    <button class="tiny ghost" id="bvsClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="bvsBody"></div>
+  <footer class="dialogfoot" role="none" id="bvsFoot"></footer>
 </dialog>
 
 <!-- ADR-269: a polygon layer's footprints, extruded, made into a scene layer the caller owns. -->
@@ -4123,6 +4328,15 @@
   and the row's `overflow: hidden` would clip it.
 -->
 <div id="pubmenu" role="menu" hidden></div>
+
+<!-- The services that read one data source — ADR-394, opened from its Layers count. -->
+<dialog id="sourceUses" aria-labelledby="sourceUsesTitle">
+  <header class="dialoghead" role="none">
+    <h3 id="sourceUsesTitle" tabindex="-1">Services</h3>
+    <button class="tiny ghost" id="sourceUsesClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <div class="dialogbody" id="sourceUsesBody" tabindex="0" role="region" aria-labelledby="sourceUsesTitle"></div>
+</dialog>
 
 <dialog id="pubsymbol" aria-labelledby="pubsymTitle">
   <header class="dialoghead" role="none">
@@ -4463,6 +4677,7 @@
 -->
 <script src="embed-origins.js"></script>
 <script src="ground.js" defer></script>
+<script src="analysis-forms.js" defer></script>
 <script src="analysis.js" defer></script>
 <script src="app-launcher.js" defer></script>
 <script src="console.js" defer></script>
@@ -4476,15 +4691,38 @@
 <script src="dashboard-core.js" defer></script>
 <script src="dashboard-studio.js" defer></script>
 <script src="experience-studio.js" defer></script>
+<script src="story-core.js" defer></script>
+<script src="story-studio.js" defer></script>
+<script src="instant-core.js" defer></script>
+<script src="instant-studio.js" defer></script>
+<script src="site-core.js" defer></script>
+<script src="site-studio.js" defer></script>
+<script src="notebook-studio.js" defer></script>
+<script src="workflow-core.js" defer></script>
+<script src="workflow-studio.js" defer></script>
+<script src="knowledge-core.js" defer></script>
+<script src="knowledge-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
+<script src="join-studio.js" defer></script>
+<script src="group-packages.js" defer></script>
 <script src="locator-studio.js" defer></script>
 <script src="tiles-studio.js" defer></script>
 <script src="locator-order.js" defer></script>
 <script src="org-theme.js" defer></script>
 <script src="locale-settings.js" defer></script>
+<script src="notices-settings.js" defer></script>
+<script src="announcements.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>
+<script src="versions-studio.js" defer></script>
+<script src="trace-core.js" defer></script>
+<script src="utility-studio.js" defer></script>
+<script src="parcels-studio.js" defer></script>
+<script src="lrs-studio.js" defer></script>
+<script src="oriented-core.js" defer></script>
+<script src="oriented-studio.js" defer></script>
+<script src="collab-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
 <script src="mcp-catalog-studio.js" defer></script>
 <script src="assistant-studio.js" defer></script>

@@ -224,3 +224,16 @@ test("an answer kept with the sentence that labels it as data is read past the l
   const query = label + JSON.stringify({ objectIdFieldName: "oid", features: [{ attributes: { oid: 1 } }] });
   assert.deepEqual(W.wmaQueryResult({ input: { service: "hosted/p" }, result: query }, "https://h").objectIds, [1]);
 });
+
+test("an analysis whose result came back, not saved, is read again from its job; a saved or unfinished one is not", () => {
+  const status = (jobId, text) => ({ call: { name: "gp_job_status", input: { service: "System/SpatialAnalysisTools", task: "CreateBuffers", jobId } }, text });
+  const results = [
+    status("j1", "Graticula answered.\n{\"jobId\":\"j1\",\"jobStatus\":\"esriJobSucceeded\",\"results\":{\"bufferLayer\":{\"value\":{\"featureSet\":{\"features\":[]}}}}}"),
+    status("j2", "{\"jobStatus\":\"esriJobSucceeded\",\"results\":{\"r\":{\"value\":{\"url\":\"/rest/services/hosted/b/FeatureServer/0\",\"itemId\":\"abc\"}}}}"),
+    status("j3", "{\"jobStatus\":\"esriJobExecuting\"}"),
+    status("../x", "{\"jobStatus\":\"esriJobSucceeded\"}"),
+  ];
+  assert.deepEqual(W.wmaReturnedJobs(results, "https://h"),
+    [{ url: "https://h/rest/services/System/SpatialAnalysisTools/GPServer/CreateBuffers/jobs/j1", task: "CreateBuffers" }]);
+  assert.deepEqual(W.wmaReturnedJobs(null, "https://h"), []);
+});

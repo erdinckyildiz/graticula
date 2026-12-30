@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -41,6 +42,9 @@ public sealed class McpRelay : IDisposable
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly SemaphoreSlim _flight = new(MostInFlight, MostInFlight);
     private string? _revision;
+
+    /// <summary>Where a message of 2026-07-28 or later, which has no session, names its revision.</summary>
+    private const string RevisionKey = "io.modelcontextprotocol/protocolVersion";
 
     /// <summary>Creates a relay.</summary>
     /// <param name="http">What sends the requests.</param>
@@ -140,10 +144,7 @@ public sealed class McpRelay : IDisposable
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
         }
 
-        if (_revision is not null)
-        {
-            request.Headers.Add("MCP-Protocol-Version", _revision);
-        }
+        Describe(request.Headers, message);
 
         HttpResponseMessage response;
 
@@ -188,6 +189,53 @@ public sealed class McpRelay : IDisposable
         }
     }
 
+    /// <summary>
+    /// The headers Streamable HTTP asks for beside the body. stdio has no headers, so the client could not send them and
+    /// this relay writes them from the message.
+    /// </summary>
+    /// <remarks>
+    /// A message that names its own revision (2026-07-28) also needs its method, and what it calls, as headers; without
+    /// them the server refuses it. One that names none belongs to the session <c>initialize</c> settled.
+    /// </remarks>
+    private void Describe(HttpRequestHeaders headers, JsonNode? message)
+    {
+        JsonObject? body = message as JsonObject;
+        JsonObject? parameters = body?["params"] as JsonObject;
+
+        if (Text((parameters?["_meta"] as JsonObject)?[RevisionKey]) is not { } revision)
+        {
+            if (_revision is not null)
+            {
+                headers.TryAddWithoutValidation("MCP-Protocol-Version", _revision);
+            }
+
+            return;
+        }
+
+        string? method = Text(body!["method"]);
+        string? name = method switch
+        {
+            "tools/call" or "prompts/get" => Text(parameters!["name"]),
+            "resources/read" => Text(parameters!["uri"]),
+            _ => null,
+        };
+
+        Add("MCP-Protocol-Version", revision);
+        Add("Mcp-Method", method);
+        Add("Mcp-Name", name);
+
+        // A value a header cannot carry is left out, and the server's refusal says which one is missing.
+        void Add(string header, string? value)
+        {
+            if (!string.IsNullOrEmpty(value) && value.All(c => c is >= ' ' and <= '~'))
+            {
+                headers.TryAddWithoutValidation(header, value);
+            }
+        }
+
+        static string? Text(JsonNode? node) => node is JsonValue v && v.TryGetValue(out string? text) ? text : null;
+    }
+
     private async Task AnswerAsync(
         string body, JsonNode? id, bool expectsAnswer, HttpStatusCode status, TextWriter output, CancellationToken cancellationToken)
     {
@@ -219,7 +267,15 @@ public sealed class McpRelay : IDisposable
 
             // The server's HTTP-level refusals carry no id (it could not, or would not, read one); this relay knows it.
             int code = answer?["error"]?["code"] is JsonValue c && c.TryGetValue(out int named) ? named : -32603;
-            await WriteAsync(output, Error(id, code, reason), cancellationToken).ConfigureAwait(false);
+            JsonObject refusal = Error(id, code, reason);
+
+            // What the server says beside the words: for a revision it does not speak, the ones it does.
+            if (answer?["error"]?["data"] is { } data)
+            {
+                refusal["error"]!["data"] = data.DeepClone();
+            }
+
+            await WriteAsync(output, refusal, cancellationToken).ConfigureAwait(false);
 
             return;
         }

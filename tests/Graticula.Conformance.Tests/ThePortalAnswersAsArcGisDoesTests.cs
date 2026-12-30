@@ -124,7 +124,7 @@ public sealed class ThePortalAnswersAsArcGisDoesTests : ArcGisClient
     }
 
     [Fact]
-    public async Task A_service_items_summary_and_description_changed_to_two_texts_are_refused_and_nothing_is_written()
+    public async Task A_service_items_summary_and_description_are_two_texts()
     {
         string name = $"zz_text_{Guid.NewGuid():N}"[..18];
         string feature = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[29,41]},"properties":{"n":1}}]}""";
@@ -142,19 +142,23 @@ public sealed class ThePortalAnswersAsArcGisDoesTests : ArcGisClient
                 .First(r => r.GetProperty("title").GetString() == name && r.GetProperty("type").GetString() == "Feature Service")
                 .GetProperty("id").GetString()!;
 
-            JsonElement refused = await PostAsync($"/sharing/rest/content/users/{User}/items/{id}/update?f=json",
+            // Refused until migration 164 gave an item a summary of its own.
+            JsonElement both = await PostAsync($"/sharing/rest/content/users/{User}/items/{id}/update?f=json",
                 new Dictionary<string, string> { ["snippet"] = "a summary", ["description"] = "a description" });
-            Assert.Contains("'snippet'", refused.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
-
-            JsonElement unchanged = await SendAsync(HttpMethod.Get, $"/sharing/rest/content/items/{id}?f=json");
-            Assert.NotEqual("a description", unchanged.GetProperty("description").ToString());
-
-            JsonElement summary = await PostAsync($"/sharing/rest/content/users/{User}/items/{id}/update?f=json",
-                new Dictionary<string, string> { ["snippet"] = "a summary" });
-            Assert.True(Succeeded(summary), summary.GetRawText());
+            Assert.True(Succeeded(both), both.GetRawText());
 
             JsonElement written = await SendAsync(HttpMethod.Get, $"/sharing/rest/content/items/{id}?f=json");
             Assert.Equal("a summary", written.GetProperty("snippet").GetString());
+            Assert.Equal("a description", written.GetProperty("description").GetString());
+
+            // One changed alone leaves the other.
+            JsonElement summary = await PostAsync($"/sharing/rest/content/users/{User}/items/{id}/update?f=json",
+                new Dictionary<string, string> { ["snippet"] = "another summary" });
+            Assert.True(Succeeded(summary), summary.GetRawText());
+
+            written = await SendAsync(HttpMethod.Get, $"/sharing/rest/content/items/{id}?f=json");
+            Assert.Equal("another summary", written.GetProperty("snippet").GetString());
+            Assert.Equal("a description", written.GetProperty("description").GetString());
         }
         finally
         {
@@ -190,6 +194,17 @@ public sealed class ThePortalAnswersAsArcGisDoesTests : ArcGisClient
         Assert.Equal(Directory(hostedDirectory), Admin(hosted));
         Assert.All(hosted.GetProperty("services").EnumerateArray(),
             s => Assert.Equal("hosted", s.GetProperty("folderName").GetString(), ignoreCase: true));
+
+        // Every folder, and what each holds: Utilities' print service and the locators were in the directory alone until 2026-12-30.
+        string[] folders = [.. directory.GetProperty("folders").EnumerateArray().Select(f => f.GetString()!)];
+        Assert.Contains("Utilities", folders);
+
+        foreach (string folder in folders)
+        {
+            JsonElement told = await SendAsync(HttpMethod.Get, $"/arcgis/admin/services/{Uri.EscapeDataString(folder)}?f=json");
+            JsonElement listed = await SendAsync(HttpMethod.Get, $"/rest/services/{Uri.EscapeDataString(folder)}?f=json");
+            Assert.True(Directory(listed).SetEquals(Admin(told)), $"'{folder}': {string.Join(", ", Directory(listed).Except(Admin(told)).Concat(Admin(told).Except(Directory(listed))))}");
+        }
 
         JsonElement missing = await SendAsync(HttpMethod.Get, $"/arcgis/admin/services/zz_no_folder_{Guid.NewGuid():N}?f=json");
         Assert.Equal("error", missing.GetProperty("status").GetString());

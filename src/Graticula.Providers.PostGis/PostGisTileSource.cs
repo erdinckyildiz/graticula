@@ -280,7 +280,7 @@ public sealed class PostGisTileSource : ITileSource
             throw new ArgumentOutOfRangeException(nameof(address), rejection);
         }
 
-        await using NpgsqlCommand command = _dataSource.CreateReaderCommand(BuildSql(layerName));
+        await using NpgsqlCommand command = _dataSource.CreateReaderCommand(BuildSql(layerName, address.Z));
         Bind(command, _scheme, address);
 
         object? result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
@@ -313,7 +313,7 @@ public sealed class PostGisTileSource : ITileSource
     /// still one side deciding, the other side this time (<see cref="BoundsSql"/>).
     /// </para>
     /// </remarks>
-    private string BuildSql(string layerName)
+    private string BuildSql(string layerName, int zoom)
     {
         System.Text.StringBuilder columns = new();
 
@@ -338,7 +338,7 @@ public sealed class PostGisTileSource : ITileSource
         // position, so it is escaped rather than quoted as an identifier.
         string safeName = layerName.Replace("'", "''", StringComparison.Ordinal);
 
-        string column = LayerDefinition.Quote(_layer.RequireGeometryColumn());
+        string column = LayerDefinition.Quote(_layer.ShapeColumn ?? _layer.RequireGeometryColumn());
 
         // <b>Native to the tile's grid, which is Web Mercator unless the service chose another</b> —
         // ADR-096. For a Mercator service every expression below is the text it was before schemes existed.
@@ -355,6 +355,16 @@ public sealed class PostGisTileSource : ITileSource
         // once.
         string filterBox = FilterBox(_scheme, _layer.Srid);
 
+        // <b>Except for a tile the layer's projection cannot hold — 2026-12-28.</b> A tile of the first levels is a good
+        // part of the earth, and its four corners in a state plane are nowhere near the layer: the tile came out empty, or
+        // PROJ refused the corner. There the features are compared where the tile is; nearly all of them are in it.
+        double span = 2 * 20037508.342789244 / (1L << zoom);
+        bool wide = _scheme.IsWebMercator
+            && Graticula.Features.WideFilters.IsWide(new Graticula.Geometries.Envelope(0, 0, span, span), _scheme.Srid, _layer.Srid);
+
+        // ADR-389: an ST_GEOMETRY column's own index answers for the box too.
+        string? near = PostGisGeodatabase.Near(_layer, filterBox, "t.") is { } stored ? " and " + stored : null;
+
         string outputGeometry = native
             ? $"t.{column}"
             : $"ST_Transform(t.{column}, {_scheme.Srid.ToString(CultureInfo.InvariantCulture)})";
@@ -370,10 +380,10 @@ public sealed class PostGisTileSource : ITileSource
                  select ST_AsMVTGeom(
                             {Generalised("o.g", SimplifyWhen(_scheme))},
                             bounds.geom, {Extent}, {Buffer}, true) as geom{columns}
-                 from {LayerDefinition.Quote(_layer.SchemaName)}.{LayerDefinition.Quote(_layer.TableName)} t,
+                 from {PostGisGeodatabase.Named(_layer, "t")},
                       bounds,
                       lateral (select {outputGeometry} as g) o
-                 where t.{column} && {filterBox}
+                 where {(wide ? "o.g && bounds.geom" : $"t.{column} && {filterBox}{near}")}
                    and {LargeEnough("o.g")}
              )
              select ST_AsMVT(tile.*, '{safeName}', {Extent}, 'geom') from tile

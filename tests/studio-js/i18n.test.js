@@ -198,3 +198,18 @@ test("a plural is chosen for the number as written, grouping marks and all", () 
   assert.equal(I._readNumber("−3"), -3);
   assert.equal(I._fill("{0} {0#Element|Elemente}", ["1,000"]), "1,000 Elemente");
 });
+
+// "read and edit" has no digit in it: it is no number, not zero, and must not choose Arabic's "no items" form (2026-12-27).
+test("a value without a digit takes the other form, not zero", () => {
+  const t = "{0#zero=none|one=one|other={0} tools}";
+  assert.equal(I._fill(t, ["read and edit"], new Intl.PluralRules("ar")), "read and edit tools");
+  assert.equal(I._fill(t, ["0"], new Intl.PluralRules("ar")), "none");
+});
+
+test("a plural's ending does not take the rest of a sentence, nor its number the start of one (ux review 2026-12-27)", () => {
+  const w = I._compile({ "{0} service{1}": "{0} servis", "{0} field{1} of this layer.": "bu katmanın {0} alanı." });
+  assert.equal(I._match(w, "A service or layer named 'x' already exists. Choose another name.", null), null);
+  assert.equal(I._match(w, "'bogus' is not a field of this layer.", null), null);
+  assert.equal(I._match(w, "6 services", null), "6 servis");
+  assert.equal(I._match(w, "1 field of this layer.", null), "bu katmanın 1 alanı.");
+});

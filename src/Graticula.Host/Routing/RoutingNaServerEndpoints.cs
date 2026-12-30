@@ -46,6 +46,7 @@ internal static class RoutingNaServerEndpoints
         string root = RoutingSettings.Path;
         app.MapMethods(root, GetOrPost, ServiceAsync).Governed(SharingGovernedExtensions.ByService);
         app.MapMethods(root + "/{layer}", GetOrPost, LayerAsync).Governed(SharingGovernedExtensions.ByService);
+        app.MapMethods(root + "/{layer}/retrieveTravelModes", GetOrPost, TravelModesAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(root + "/" + RouteLayer + "/solve", GetOrPost, SolveRouteAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(root + "/" + ServiceAreaLayer + "/solveServiceArea", GetOrPost, SolveServiceAreaAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
         app.MapMethods(root + "/" + ClosestFacilityLayer + "/solveClosestFacility", GetOrPost, SolveClosestFacilityAsync).Governed(SharingGovernedExtensions.ByService).DisableAntiforgery();
@@ -111,6 +112,22 @@ internal static class RoutingNaServerEndpoints
         await AnalysisEndpoints.WriteAsync(context, document).ConfigureAwait(false);
     }
 
+    private static async Task TravelModesAsync(HttpContext context, string layer, RoutingSettings settings)
+    {
+        if (!await MayUseAsync(context, settings).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (!new[] { RouteLayer, ServiceAreaLayer, ClosestFacilityLayer }.Contains(layer, StringComparer.OrdinalIgnoreCase))
+        {
+            await AnalysisEndpoints.RefuseAsync(context, 404, $"The routing service has no layer '{layer}'; it has Route, ServiceArea and ClosestFacility.").ConfigureAwait(false);
+            return;
+        }
+
+        await AnalysisEndpoints.WriteAsync(context, TravelModes.Answer(TravelModes.Of(settings.Costing, true))).ConfigureAwait(false);
+    }
+
     private static async Task LayerAsync(HttpContext context, string layer, RoutingSettings settings)
     {
         if (!await MayUseAsync(context, settings).ConfigureAwait(false))
@@ -154,7 +171,7 @@ internal static class RoutingNaServerEndpoints
             ["directionsTimeAttribute"] = "Minutes",
             ["hasZ"] = false,
             ["hasM"] = false,
-            ["supportedTravelModes"] = new JsonArray(),
+            ["supportedTravelModes"] = TravelModes.Of(settings.Costing, true),
             ["networkDataset"] = new JsonObject
             {
                 ["name"] = $"Valhalla {settings.Costing}",

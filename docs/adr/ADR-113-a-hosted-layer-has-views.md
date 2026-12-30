@@ -151,7 +151,7 @@ A new source field needs the view remade to appear.
 ## 9. Revisit triggers
 
 - A face is added that reads a hosted layer's table by a name of its own making.
-- Somebody needs a join view or a view across two sources.
+- ~~Somebody needs a join view or a view across two sources.~~ **Reached 2026-12-27:** [ADR-368](ADR-368-a-hosted-view-may-join-two-layers.md).
 
 ## 10. Conditions
 

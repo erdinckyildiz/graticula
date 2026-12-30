@@ -57,7 +57,7 @@ public sealed class LocatorServiceTests
 
     private const string Root = "/locator/GeocodeServer";
 
-    private static async Task<WebApplication> ServeAsync(int maxBatch = 1000)
+    private static async Task<WebApplication> ServeAsync(int maxBatch = 1000, AddressIndex? index = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -74,8 +74,8 @@ public sealed class LocatorServiceTests
         RouteGroupBuilder group = app.MapGroup(Root).AddEndpointFilter(async (invocation, next) =>
         {
             invocation.HttpContext.Items[GeocodeServerEndpoints.EngineItem] = new GeocodeServerEndpoints.GeocodeEngine(
-                new IndexGeocoder(Index), "Test addresses", "Test addresses", "Invented addresses.", string.Empty,
-                maxBatch, Math.Min(maxBatch, 150), Strict: true);
+                new IndexGeocoder(index ?? Index), "Test addresses", "Test addresses", "Invented addresses.", string.Empty,
+                maxBatch, Math.Min(maxBatch, 150), Strict: true, Streets: index is { SegmentCount: > 0 });
             return await next(invocation);
         });
 
@@ -184,7 +184,8 @@ public sealed class LocatorServiceTests
     [Theory]
     [InlineData("sourceCountry", "TR")]
     [InlineData("countryCode", "TR")]
-    [InlineData("interpolatePointAddress", "true")]
+    [InlineData("interpolatePointAddress", "maybe")]
+    [InlineData("matchOutOfRange", "sometimes")]
     [InlineData("preferredLabelValues", "postalCity")]
     [InlineData("searchWithin", "x")]
     [InlineData("start", "1")]
@@ -201,6 +202,93 @@ public sealed class LocatorServiceTests
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains($"'{name}'", body.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Two streets that cross, numbered on both sides, and one address point — ADR-380.</summary>
+    private static readonly AddressIndex Streets = AddressIndex.Build(
+        [new AddressPoint(1, 32.8505, 39.9098) { Street = "Lale Sokak", HouseNumber = "12", City = "Ankara" }, new AddressPoint(2, 32.8507, 39.9098) { Street = "Lale Sokak", HouseNumber = "16", City = "Ankara" }],
+        [
+            new StreetSegment(1, "Lale Sokak", [(32.850, 39.91), (32.852, 39.91)], new AddressSide("1", "49") { City = "Ankara" }, new AddressSide("2", "50") { City = "Ankara" }),
+            new StreetSegment(2, "Atatürk Bulvarı", [(32.852, 39.90), (32.852, 39.91)], new AddressSide("1", "99") { City = "Ankara" }, new AddressSide("2", "100") { City = "Ankara" }),
+        ]);
+
+    [Fact]
+    public async Task A_locator_with_streets_puts_a_number_on_its_range_and_finds_where_two_meet()
+    {
+        await using WebApplication app = await ServeAsync(index: Streets);
+
+        async Task<JsonElement> First(string asked)
+        {
+            (_, JsonElement body) = await GetAsync(app, $"{Root}/findAddressCandidates?f=json&outFields=*&SingleLine={asked}");
+            return body.GetProperty("candidates")[0].GetProperty("attributes");
+        }
+
+        JsonElement on = await First("Lale%20Sokak%2031");
+        Assert.Equal(("StreetAddress", "1-49", "L"), (on.GetProperty("Addr_type").GetString(), on.GetProperty("AddRange").GetString(), on.GetProperty("Side").GetString()));
+        Assert.Equal("PointAddress", (await First("Lale%20Sokak%2012")).GetProperty("Addr_type").GetString());
+        Assert.Equal("PointAddressInt", (await First("Lale%20Sokak%2014&interpolatePointAddress=true")).GetProperty("Addr_type").GetString());
+        Assert.Equal("StreetAddressExt", (await First("Lale%20Sokak%2060")).GetProperty("Addr_type").GetString());
+        Assert.Equal("StreetName", (await First("Lale%20Sokak%2060&matchOutOfRange=false")).GetProperty("Addr_type").GetString());
+        JsonElement meet = await First("Lale%20Sokak%20%26%20Atat%C3%BCrk%20Bulvar%C4%B1");
+        Assert.Equal(("StreetInt", "Lale Sokak", "Atatürk Bulvarı"),
+            (meet.GetProperty("Addr_type").GetString(), meet.GetProperty("StName1").GetString(), meet.GetProperty("StName2").GetString()));
+
+        (_, JsonElement document) = await GetAsync(app, $"{Root}?f=json");
+        Assert.Contains("&", document.GetProperty("locatorProperties").GetProperty("IntersectionConnectors").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reverse_answers_the_feature_type_asked_for_and_names_the_ones_there_are()
+    {
+        await using WebApplication streets = await ServeAsync(index: Streets);
+        await using WebApplication points = await ServeAsync();
+
+        (_, JsonElement one) = await GetAsync(streets, $"{Root}/reverseGeocode?f=json&location=32.8505,39.9099&featureTypes=StreetAddress");
+        Assert.Equal("StreetAddress", one.GetProperty("address").GetProperty("Addr_type").GetString());
+        (_, JsonElement meet) = await GetAsync(streets, $"{Root}/reverseGeocode?f=json&location=32.8505,39.9099&featureTypes=StreetInt");
+        Assert.Equal("StreetInt", meet.GetProperty("address").GetProperty("Addr_type").GetString());
+        (HttpStatusCode status, JsonElement refused) = await GetAsync(points, $"{Root}/reverseGeocode?f=json&location=32.854,39.92&featureTypes=StreetInt");
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("'StreetInt'", refused.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_definition_keeps_both_layers_and_one_of_points_alone_reads_as_before()
+    {
+        LocatorSource points = new("hosted", "kapilar", 0, new Dictionary<string, string> { ["street"] = "sokak", ["houseNumber"] = "no" });
+        LocatorSource streets = new(null, "yollar", 2, new Dictionary<string, string> { ["street"] = "ad", ["fromLeft"] = "a", ["toLeft"] = "b" });
+
+        LocatorDefinition both = LocatorDefinition.Read(new LocatorDefinition(points, streets).ToJson(), out _)!;
+        Assert.Equal(("hosted/kapilar", "yollar", 2), (both.Points!.QualifiedName, both.Streets!.QualifiedName, both.Streets.Layer));
+        Assert.Equal("b", both.Streets.Fields["toLeft"]);
+        Assert.Null(LocatorDefinition.Read(new LocatorDefinition(points, null).ToJson(), out _)!.Streets);
+        Assert.Null(LocatorDefinition.Read(new LocatorDefinition(null, streets).ToJson(), out _)!.Points);
+        Assert.Null(LocatorDefinition.Read("{}"u8.ToArray(), out string? why));
+        Assert.NotNull(why);
+    }
+
+    [Theory]
+    [InlineData("street", null)]
+    [InlineData("street fromLeft toLeft", null)]
+    [InlineData("street fromLeft toLeft fromRight toRight cityRight", null)]
+    [InlineData("fromLeft toLeft", "street name")]
+    [InlineData("street fromLeft", "left")]
+    [InlineData("street toRight", "right")]
+    [InlineData("street fromRight toRight", "left side")]
+    [InlineData("street fromLeft toLeft cityRight", "cityRight")]
+    [InlineData("street kat", "kat")]
+    public void Street_fields_are_refused_with_what_is_missing(string roles, string? says)
+    {
+        string? refused = LocatorDefinition.RefusalOfStreets(roles.Split(' ').ToDictionary(r => r, r => "f_" + r));
+
+        if (says is null)
+        {
+            Assert.Null(refused);
+        }
+        else
+        {
+            Assert.Contains(says, refused, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
