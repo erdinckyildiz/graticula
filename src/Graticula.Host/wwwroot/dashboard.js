@@ -1042,7 +1042,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = text;
-        b.setAttribute("aria-label", `${text}, ${label}, as CSV`);
+        b.setAttribute("aria-label", GraticulaI18n.t("{0}, {1}, as CSV", GraticulaI18n.t(text), label));
         b.addEventListener("click", () => downloadCsv(widget, kind, b));
         bar.appendChild(b);
       };

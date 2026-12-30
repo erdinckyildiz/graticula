@@ -1187,7 +1187,7 @@ button:hover .ico { opacity: 1; }
   28 pixels tall, and the metric's name drops to the label size — so the row reads value first, shape
   second, name last, which is the order somebody scanning an operations widget wants.
 */
-.meter { display: grid; grid-template-columns: 52px 1fr 82px; align-items: center;
+.meter { display: grid; grid-template-columns: minmax(76px, auto) 1fr 82px; align-items: center;
          gap: var(--gap-3); padding: 10px 0; font-size: var(--t-small);
          border-top: 1px solid var(--rule); }
 .meter:first-child { border-top: 0; }
@@ -1900,6 +1900,9 @@ dialog { color: var(--ink); }
   .segmented { flex: 0 1 auto; min-width: 0; max-width: 100%;
                overflow-x: auto; scrollbar-width: none; }
   .pagehead .segmented { align-self: stretch; }
+  /* The page is as wide as the phone, whatever a strip in it would like to be: "Inicio de sesión en dos pasos" beside three
+     more made the Spanish page 587 pixels wide, and the English one 410 (ADR-349 condition 4). */
+  #app { min-width: 0; max-width: 100vw; }
 
   /* Two tables are not in `.widetable`, so they pushed their own card open instead of scrolling in it. */
   #view-roles .panel, #view-sources .panel { overflow-x: auto; }
@@ -6050,6 +6053,8 @@ button svg, .iconbtn svg, a.iconbtn svg { pointer-events: none; }
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   #services td.acts > * + * { margin-inline-start: 0; }
   #services td.acts > .rowbtn { width: auto; margin: 0 !important; }
+  /* The button on the line of the row's own words, not on the card's edge. */
+  #services tr.svcrow td.acts { padding-inline-start: var(--gap-3); }
 }
 /* Folders as a row of chips under 1080px, so the first service is on the first screen of a phone. */
 @media (max-width: 1080px) {
@@ -7006,6 +7011,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   nav[data-navmenu].menuopen a:hover { background: var(--surface-2); }
   nav[data-navmenu].menuopen a .count { margin-inline-start: auto; }
   .navmenubtn { max-width: 60vw; }
+  .navmenubtn + .navmenubtn { margin-inline-start: 8px; }
   .navmenubtn .navmenulabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #servicePagehead > .navmenubtn, #mapPagehead > .navmenubtn, #docPagehead > .navmenubtn { grid-area: tabs; justify-self: start; }
   #servicePagehead > .navmenubtn { order: 2; }
@@ -7191,7 +7197,8 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #memberNarrowBar label.q {
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
-  #memberNarrowBar select { min-height: 44px; max-width: 55%; border: 0; background: none; font-size: 13px; color: var(--ink); }
+  #memberNarrowBar > #memberCount { white-space: nowrap; }
+  #memberNarrowBar select { min-height: 44px; flex: 1 1 0; min-width: 0; max-width: 55%; text-overflow: ellipsis; border: 0; background: none; font-size: 13px; color: var(--ink); }
   #view-members .panel.widetable:has(#members) { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
   #members tr { position: relative; gap: 2px 8px; flex-wrap: wrap; }
   #members td { padding: 0; border: 0; }
@@ -8495,6 +8502,9 @@ nav.orgstrip > .orgname { display: none; }
 .fdhist button { display: inline-flex; align-items: center; gap: 6px; }
 .fdhist svg { width: 16px; height: 16px; flex: none; }
 [dir="rtl"] .fdhist svg { transform: scaleX(-1); }
+/* Arrows that point along the line of reading. */
+.rtlflip { display: inline-block; }
+[dir="rtl"] .rtlflip, [dir="rtl"] #barBack svg { transform: scaleX(-1); }
 @media (max-width: 480px) {
   /* A phone keeps the arrows and reads the word: the name is still the button's. */
   .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

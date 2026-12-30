@@ -539,7 +539,7 @@ async function drawGroundPicker() {
   if (groundTiles.length) {
     parts.push(`${groundTiles.length} imported layer${groundTiles.length === 1 ? "" : "s"} (your choice)`);
   } else if (fromServer) {
-    parts.push(`the server's ground: ${escape(SERVER_GROUND_DRAWN.join(", then "))}`);
+    parts.push(`the server's ground: ${escape(SERVER_GROUND_DRAWN.map((s, i) => (i ? GraticulaI18n.t(", then {0}", s) : s)).join(""))}`);
   }
   if (!parts.length) {
     parts.push("<b>Natural Earth</b> — the vendored fallback");

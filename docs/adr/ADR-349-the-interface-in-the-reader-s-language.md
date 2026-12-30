@@ -227,5 +227,24 @@ None recorded. The owner chose the outcome and delegated the means.
    beside the translated word), the Turkish dotted *İ* in the wordmark, Hindi's line height, typed text's direction in
    Arabic, and the drawers, switches and map controls that opened from the wrong side in Arabic. After the fixes no
    English is left on those screens but names, product names (Studio, MCP, Claude) and the fixture's own model names,
-   and no script errors. **What is open:** Scene, Dashboards, the form app, the Server pages and the dark theme have
-   not been shot in any of the five.
+   and no script errors. ~~**What is open:** Scene, Dashboards, the form app, the Server pages and the dark theme have
+   not been shot in any of the five.~~
+   **DISCHARGED 2026-12-31.** 43 addresses of Studio, Server, System, the form app and the viewers were shot in all five
+   languages at 1440 and 390, and in German and Arabic in the dark theme, each measured for clipped words, a page wider
+   than its window and English left in it, and read by eye on contact sheets. Beside it every English text of those
+   screens and of the dialogs their buttons open — 4,067 — was put through each language's words by a script, which finds
+   what a picture does not show. What was wrong and is not any more:
+   - **154 texts had no words**: the privileges' descriptions, which the server says; halves of a sentence around a name
+     drawn as code; the ten once-only jobs a machine runs, shown by their internal names even in English.
+   - **Half-translated sentences.** A short pattern — *Share {0}* — took a whole English sentence as its value. One of
+     fewer than 24 letters no longer takes a value that reads as English prose, and a text of several of our sentences is
+     read sentence by sentence.
+   - **The form app's words inside a question** — *Use my location*, *Clear*, *Latitude* — were English in German,
+     Spanish, Hindi and Arabic: a question is marked as its author's words, and only Turkish had its own. The value an
+     acknowledged answer holds stays the form's own and is not translated.
+   - **Widths**: Security was 587 pixels wide on a phone in Spanish (410 in English), Members' count fell off the page in
+     Spanish and German, and Status broke *Kacheln* and *Karolar* inside the word.
+   - **Arabic**: the bar's back arrow, the arrow between an old and a new value, and an experience's Previous and Next
+     view pointed against the line of reading.
+
+   What a machine finds here is a missing word, not a clumsy one; that is condition 1's.

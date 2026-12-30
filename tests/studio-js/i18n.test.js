@@ -223,3 +223,18 @@ test("a name the page has marked as a person's is not read as our word inside a 
     assert.equal(I._match(w, "Select this month", null), "bu ay seç");
   } finally { delete I._names["roads"]; }
 });
+
+test("a short pattern takes a name or a count, not an English sentence (ADR-349 condition 4)", () => {
+  const w = I._compile({ "Share {0}": "{0} paylaş", "Not saved: {0}": "Kaydedilmedi: {0}" });
+  assert.equal(I._match(w, "Share an item with anybody at all that is on the server", null), null);
+  assert.equal(I._match(w, "Share roads", null), "roads paylaş");
+  // After a colon any text may stand: the sentence was written to hold it.
+  assert.equal(I._match(w, "Not saved: the name is in use by another layer", null), "Kaydedilmedi: the name is in use by another layer");
+});
+
+test("a name the page has marked is taken whole, before a pattern that would cut a word off it (ADR-349 condition 4)", () => {
+  const w = I._compile({ "Show {0}": "{0} göster", "{0} layer": "{0} katmanı" });
+  I._names["Canary map layer"] = true;
+  try { assert.equal(I._match(w, "Show Canary map layer", null), "Canary map layer göster"); }
+  finally { delete I._names["Canary map layer"]; }
+});

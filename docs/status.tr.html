@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>5e6d5107</code> · 2026-12-31 01:07</p>
+<p class="stamp">Şu commit’ten üretildi: <code>6094e8be</code> · 2026-12-31 01:25</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">367</div><div class="kpi-l">ADR</div><div class="kpi-n">109 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">921/995</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">62 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">923/995</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">60 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">104 madde</span></div><p><b>62 ADR conditions</b> outstanding across 46 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">102 madde</span></div><p><b>60 ADR conditions</b> outstanding across 46 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -138,8 +138,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-365 · CI tests a change once, and by wha</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-389 · A class of an enterprise geodataba</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-395 · A registered Python function is a </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
@@ -163,6 +161,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-341 · An AI client reaches Graticula ove</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-342 · A remote MCP connector signs a mem</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-346 · An assistant inside Studio</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-354 · The dashboard designer takes ArcGI</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-355 · A dashboard is drawn in its author</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-360 · Studio takes Portal&#x27;s shape, in it</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -515,10 +515,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">346</td><td>An assistant inside Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the assistant can do nothing its user cannot, because it calls the same tools…</td><td class="num">2/3</td></tr>
 <tr><td class="id">347</td><td>MCP changes existing items</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each tool is the REST call Studio&#x27;s own screen makes, as the caller · MEDIUM…</td><td class="num">4/4</td></tr>
 <tr><td class="id">348</td><td>The assistant in every place: connections per place, the screen, helpers, undo, the map</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the server keeps the key and the address checks hold · MEDIUM for the defaults…</td><td class="num">7/7</td></tr>
-<tr><td class="id">349</td><td>The interface in the reader&#x27;s language: Turkish, German, Spanish, Hindi and Arabic</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
+<tr><td class="id">349</td><td>The interface in the reader&#x27;s language: Turkish, German, Spanish, Hindi and Arabic</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
 <tr><td class="id">350</td><td>An organization&#x27;s theme, and a denser console</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
 <tr><td class="id">351</td><td>An organization&#x27;s default language and number format</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
-<tr><td class="id">352</td><td>A server tells graticula.com that it is running</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/2</td></tr>
+<tr><td class="id">352</td><td>A server tells graticula.com that it is running</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/2</td></tr>
 <tr><td class="id">353</td><td>Studio has apps: an app launcher, and Forms and Dashboards as Survey123&#x27;s website and Dashboards&#x27; home</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the shape is read from ArcGIS Enterprise 2025.2&#x27;s own launcher, Survey123&#x27;s…</td><td class="num">3/3</td></tr>
 <tr><td class="id">354</td><td>The dashboard designer takes ArcGIS Dashboards&#x27; shape: a rail, + targets on the dashboard, and a configure dialog with a live preview</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">1/2</td></tr>
 <tr><td class="id">355</td><td>A dashboard is drawn in its author&#x27;s look: the theme resource, an indicator&#x27;s conditional settings and icon, a widget&#x27;s colours, and only this server gets the session</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">2/3</td></tr>
@@ -794,6 +794,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>6094e8be</code><time>2026-12-31</time><span>A name a person gave is left in their words on every screen (ADR-349 conditions 2 and 3)</span></li>
 <li><code>5e6d5107</code><time>2026-12-31</time><span>A form can start from a layer, and an organization&#x27;s theme reaches the dark theme, the launcher and the Organization band</span></li>
 <li><code>72c4242d</code><time>2026-12-31</time><span>Records name the test portals by what they are, not by whose they are</span></li>
 <li><code>aebac230</code><time>2026-12-30</time><span>The owner confirmed the inferred choices of ADR-342 and ADR-367 to ADR-395 (2026-12-30)</span></li>
@@ -807,7 +808,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>4ef2934a</code><time>2026-12-30</time><span>A server says which registered data store each of its services reads (ADR-394)</span></li>
 <li><code>25b940fc</code><time>2026-12-30</time><span>ArcGIS Pro shows oriented imagery, and what it asked for in the other conditions is answered (ADR-374 condition 2, 369, 372)</span></li>
 <li><code>63b81e36</code><time>2026-12-30</time><span>Knowledge graph chart: what was asked for is all in sight, and no name is cut by a circle (ADR-388)</span></li>
-<li><code>aab59448</code><time>2026-12-30</time><span>Knowledge graph pages: the first review&#x27;s findings are repaired (ADR-388)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

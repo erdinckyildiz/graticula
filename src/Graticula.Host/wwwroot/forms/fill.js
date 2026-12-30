@@ -506,7 +506,27 @@
         return /^tr\b/i.test(said);
     }
     function isTurkish() { return namesLanguage(lang) ? /\(tr\)|türkçe|turkish/i.test(lang) : browserIsTurkish(); }
-    function t(s) { return isTurkish() && Object.prototype.hasOwnProperty.call(TR, s) ? TR[s] : s; }
+    /**
+     * Studio's words, when the reader has chosen a language there and the form names no other (ADR-349 beside ADR-300
+     * §5.12). A question's own block is marked as the author's words, so the page's translation leaves it alone, and the
+     * buttons and hints this script writes inside one — Use my location, Clear, Latitude — stayed English in German,
+     * Spanish, Hindi and Arabic until 2026-12-31. They are translated as they are written.
+     */
+    function studioWords() {
+        var words = window.GraticulaI18n;
+        if (!words || !words.lang || words.lang === 'en') { return null; }
+        var named = namesLanguage(lang) ? formLanguageCode(lang) : null;
+        return namesLanguage(lang) && named !== words.lang ? null : words;
+    }
+    function t(s) {
+        if (isTurkish()) { return Object.prototype.hasOwnProperty.call(TR, s) ? TR[s] : s; }
+        var words = studioWords(), core = s.trim();
+        return words && core ? s.replace(core, function () { return words.t(core); }) : s;
+    }
+    /** An English sentence this script built around a number or a label, in the reader's language. */
+    function say(s) { var words = studioWords(); return words ? words.say(s) : s; }
+    /** What an acknowledged answer holds: the form's own value, not a word of the page in the reader's language. */
+    function okValue() { return isTurkish() ? TR['OK'] || 'OK' : 'OK'; }
     /** The language a form's label names, as a code: "Deutsch (de)" → de; null when it names none Graticula knows. */
     function formLanguageCode(l) {
         var m = /\(([a-z]{2,3})\)/i.exec(l || '');
@@ -1664,12 +1684,12 @@
             if (q.accuracyThreshold && !isNaN(threshold) && parts.length >= 4 && parts[3] > threshold) {
                 return isTurkish()
                     ? 'Konum ' + Math.round(parts[3]) + ' m doğrulukta; bu form ' + threshold + ' m veya daha iyisini istiyor. Daha iyi bir konumu bekleyin ya da elle girin.'
-                    : 'The location is accurate to ' + Math.round(parts[3]) + ' m; this form needs ' + threshold + ' m or better. Wait for a better fix or enter it by hand.';
+                    : say('The location is accurate to ' + Math.round(parts[3]) + ' m; this form needs ' + threshold + ' m or better. Wait for a better fix or enter it by hand.');
             }
         }
         if (q.type === 'geotrace' || q.type === 'geoshape') {
             var need = q.type === 'geotrace' ? 2 : 3;
-            if (vertices(v).length < need) { return isTurkish() ? 'En az ' + need + ' nokta ekleyin.' : 'Add at least ' + need + ' points.'; }
+            if (vertices(v).length < need) { return isTurkish() ? 'En az ' + need + ' nokta ekleyin.' : say('Add at least ' + need + ' points.'); }
         }
         if (q.type === 'date' && has(q.appearance, 'week-number') && !/^\d{4}-\d{2}-\d{2}/.test(v)) {
             return t('Enter a year and a week number that exists.');
@@ -1919,7 +1939,7 @@
         var listName = questions[0].list;
         var rows = choiceRows(listName);
         if (!rows) {
-            box.appendChild(el('p', { class: 'note-warn', text: 'The list "' + listName + '" is not available yet: it was not uploaded with the form, or could not be read.' }));
+            box.appendChild(el('p', { class: 'note-warn', text: say('The list "' + listName + '" is not available yet: it was not uploaded with the form, or could not be read.') }));
             return;
         }
         var tid = 't' + (++seq);
@@ -2011,13 +2031,13 @@
                 head.appendChild(el('span', { class: 'existing-mark', text: child.existing.locked ? t('On the server; cannot be changed here') : t('On the server') }));
             } else if (!r.repeatCount) {
                 var remove = el('button', { type: 'button', class: 'quiet', 'data-focus': 'remove', text: t('Remove') });
-                remove.setAttribute('aria-label', isTurkish() ? label + ' ' + (i + 1) + ' kaldır' : 'Remove ' + label + ' ' + (i + 1));
+                remove.setAttribute('aria-label', isTurkish() ? label + ' ' + (i + 1) + ' kaldır' : say('Remove ' + label + ' ' + (i + 1)));
                 remove.addEventListener('click', function () {
                     // A field crew taps by accident; an item with answers, or with items of its own, is asked about first.
                     var answered = Object.keys(child.values || {}).some(function (k) { var v = child.values[k]; return v !== undefined && v !== null && v !== ''; })
                         || Object.keys(child.repeats || {}).some(function (k) { return (child.repeats[k] || []).length > 0; });
                     var n = list.indexOf(child) + 1;
-                    if (answered && !window.confirm(isTurkish() ? label + ' ' + n + ' ve içindeki cevaplar kaldırılsın mı?' : 'Remove ' + label + ' ' + n + ' and its answers?')) { return; }
+                    if (answered && !window.confirm(isTurkish() ? label + ' ' + n + ' ve içindeki cevaplar kaldırılsın mı?' : say('Remove ' + label + ' ' + n + ' and its answers?'))) { return; }
                     var at = list.indexOf(child);
                     if (at >= 0) { list.splice(at, 1); }
                     refresh(true);
@@ -2034,7 +2054,7 @@
             box.appendChild(item);
         });
         if (!r.repeatCount && !viewing() && !(editing && repeatParameter(r, 'allowAdds') === false)) {
-            var add = el('button', { type: 'button', class: 'quiet', 'data-focus': 'add', text: isTurkish() ? label + ' ekle' : 'Add ' + label });
+            var add = el('button', { type: 'button', class: 'quiet', 'data-focus': 'add', text: isTurkish() ? label + ' ekle' : say('Add ' + label) });
             add.addEventListener('click', function () {
                 var made = newInstance(r, inst);
                 collapseState['item:' + made.id] = false; // an item just added is open: the person is about to fill it in
@@ -3539,11 +3559,11 @@
 
     function acknowledgeWidget(inst, q, id, describedBy) {
         var box = el('input', { type: 'checkbox', id: id + '-ok', 'aria-describedby': describedBy, 'data-focus': 'input' });
-        box.addEventListener('change', function () { setValue(inst, q, box.checked ? t('OK') : ''); });
+        box.addEventListener('change', function () { setValue(inst, q, box.checked ? okValue() : ''); });
         var node = el('label', { class: 'choice', for: id + '-ok' }, [box, el('span', { text: t('OK') })]);
         return {
             node: node, controls: function () { return [box]; },
-            sync: function (ro) { box.checked = current(inst, q) === t('OK'); lockChoice(box, ro); }
+            sync: function (ro) { box.checked = current(inst, q) === okValue(); lockChoice(box, ro); }
         };
     }
 
@@ -3662,8 +3682,8 @@
                 var c = p.coords;
                 setValue(inst, q, c.latitude.toFixed(7) + ' ' + c.longitude.toFixed(7) + ' ' + (c.altitude || 0) + ' ' + (c.accuracy || 0).toFixed(1));
                 map.centre();
-                status.textContent = isTurkish() ? 'Konum bulundu, ' + Math.round(c.accuracy) + ' m doğrulukta.' : 'Location found, accurate to ' + Math.round(c.accuracy) + ' m.';
-            }, function (e) { status.textContent = e.message + ' You can type the coordinates instead.'; })
+                status.textContent = isTurkish() ? 'Konum bulundu, ' + Math.round(c.accuracy) + ' m doğrulukta.' : say('Location found, accurate to ' + Math.round(c.accuracy) + ' m.');
+            }, function (e) { status.textContent = t(e.message) + ' ' + t('You can type the coordinates instead.'); })
                 .then(function () { use.disabled = false; });
         });
 
@@ -3674,7 +3694,7 @@
             return p.length >= 2 && p[0] !== '' && p[1] !== '' && !isNaN(Number(p[0])) && !isNaN(Number(p[1])) ? [[Number(p[0]), Number(p[1])]] : [];
         }, function (la, lo) {
             setValue(inst, q, la + ' ' + lo + ' 0 0');
-            status.textContent = isTurkish() ? 'Nokta haritadan yerleştirildi.' : 'Point placed on the map.';
+            status.textContent = isTurkish() ? 'Nokta haritadan yerleştirildi.' : say('Point placed on the map.');
         }, function (note) { status.textContent = note; });
 
         var node = el('div', null, [
@@ -3695,7 +3715,7 @@
                 syncInput(lon, p[1] || '', ro);
                 use.disabled = !!ro; clear.disabled = !!ro || !p.length;
                 map.update(ro);
-                if (p.length >= 4 && Number(p[3]) > 0 && !status.textContent) { status.textContent = isTurkish() ? Math.round(Number(p[3])) + ' m doğrulukta.' : 'Accurate to ' + Math.round(Number(p[3])) + ' m.'; }
+                if (p.length >= 4 && Number(p[3]) > 0 && !status.textContent) { status.textContent = isTurkish() ? Math.round(Number(p[3])) + ' m doğrulukta.' : say('Accurate to ' + Math.round(Number(p[3])) + ' m.'); }
             }
         };
     }
@@ -3899,7 +3919,7 @@
                 pts.push([Number(p.coords.latitude.toFixed(7)), Number(p.coords.longitude.toFixed(7)), p.coords.altitude || 0, Number((p.coords.accuracy || 0).toFixed(1))]);
                 store(pts);
                 status.textContent = isTurkish() ? 'Nokta ' + pts.length + ' eklendi, ' + Math.round(p.coords.accuracy) + ' m doğrulukta.'
-                    : 'Point ' + pts.length + ' added, accurate to ' + Math.round(p.coords.accuracy) + ' m.';
+                    : say('Point ' + pts.length + ' added, accurate to ' + Math.round(p.coords.accuracy) + ' m.');
             }, function () { status.textContent = t('Your location could not be found. You can type the coordinates instead.'); });
         });
         addTyped.addEventListener('click', function () {
@@ -3910,12 +3930,12 @@
             }
             var pts = points(); pts.push([a, b, 0, 0]); store(pts);
             lat.value = ''; lon.value = '';
-            status.textContent = isTurkish() ? 'Nokta ' + pts.length + ' eklendi.' : 'Point ' + pts.length + ' added.';
+            status.textContent = isTurkish() ? 'Nokta ' + pts.length + ' eklendi.' : say('Point ' + pts.length + ' added.');
             lat.focus();
         });
         undo.addEventListener('click', function () {
             var pts = points(); pts.pop(); store(pts);
-            status.textContent = isTurkish() ? pts.length + ' nokta.' : pts.length + (pts.length === 1 ? ' point.' : ' points.');
+            status.textContent = isTurkish() ? pts.length + ' nokta.' : say(pts.length + (pts.length === 1 ? ' point.' : ' points.'));
         });
         var labelId = id + '-label';
         lat.setAttribute('aria-labelledby', labelId + ' ' + id + '-latl');
@@ -3924,7 +3944,7 @@
 
         var map = placeMap(q.type, points, function (la, lo) {
             var pts = points(); pts.push([la, lo, 0, 0]); store(pts);
-            status.textContent = (isTurkish() ? 'Nokta ' : 'Point ') + pts.length + (isTurkish() ? ' haritadan eklendi.' : ' added on the map.');
+            status.textContent = isTurkish() ? 'Nokta ' + pts.length + ' haritadan eklendi.' : say('Point ' + pts.length + ' added on the map.');
         }, function (note) { status.textContent = note; });
 
         var node = el('div', null, [
@@ -3946,7 +3966,7 @@
                 // Each point by its number, with its own Remove: Remove last point was the only way to correct one.
                 pts.forEach(function (p, i) {
                     var remove = el('button', { type: 'button', class: 'quiet', 'data-focus': 'remove-' + i,
-                        text: t('Remove'), 'aria-label': (isTurkish() ? 'Nokta ' : 'Remove point ') + (i + 1) + (isTurkish() ? ' kaldır' : '') });
+                        text: t('Remove'), 'aria-label': isTurkish() ? 'Nokta ' + (i + 1) + ' kaldır' : say('Remove point ' + (i + 1)) });
                     remove.disabled = !!ro;
                     remove.addEventListener('click', function () {
                         var now = points(); now.splice(i, 1); store(now);
@@ -3955,16 +3975,16 @@
                             var next = list.querySelectorAll('button')[Math.min(i, now.length - 1)];
                             (next || undo).focus();
                         }, 0);
-                        status.textContent = isTurkish() ? 'Nokta ' + (i + 1) + ' kaldırıldı.' : 'Point ' + (i + 1) + ' removed.';
+                        status.textContent = isTurkish() ? 'Nokta ' + (i + 1) + ' kaldırıldı.' : say('Point ' + (i + 1) + ' removed.');
                     });
-                    list.appendChild(el('li', null, [el('span', { text: (isTurkish() ? 'Nokta ' : 'Point ') + (i + 1) + ': '
+                    list.appendChild(el('li', null, [el('span', { text: (isTurkish() ? 'Nokta ' + (i + 1) : say('Point ' + (i + 1))) + ': '
                         + Number(p[0]).toFixed(5) + ', ' + Number(p[1]).toFixed(5) }), remove]));
                 });
                 var need = q.type === 'geotrace' ? 2 : 3;
                 closed.textContent = !pts.length ? '' : pts.length < need
-                    ? (isTurkish() ? 'En az ' + need + ' nokta gerekir.' : 'At least ' + need + ' points are needed.')
-                    : q.type === 'geoshape' ? (isTurkish() ? pts.length + ' nokta; alan kapalı.' : pts.length + ' points; the area is closed.')
-                        : (isTurkish() ? pts.length + ' noktalı çizgi.' : 'A line of ' + pts.length + ' points.');
+                    ? (isTurkish() ? 'En az ' + need + ' nokta gerekir.' : say('At least ' + need + ' points are needed.'))
+                    : q.type === 'geoshape' ? (isTurkish() ? pts.length + ' nokta; alan kapalı.' : say(pts.length + ' points; the area is closed.'))
+                        : (isTurkish() ? pts.length + ' noktalı çizgi.' : say('A line of ' + pts.length + ' points.'));
                 here.disabled = undo.disabled = addTyped.disabled = !!ro;
                 undo.disabled = undo.disabled || !pts.length;
                 lat.readOnly = lon.readOnly = !!ro;
@@ -6845,7 +6865,7 @@
                     : { error: t('Write the place as latitude,longitude.') };
             }
             case 'acknowledge':
-                if (isYes(v)) { return { value: t('OK') }; }
+                if (isYes(v)) { return { value: okValue() }; }
                 return isNo(v) ? { value: '' } : { error: t('Use yes or no.') };
             default:
                 return { error: t('A link cannot fill this kind of question.') };
@@ -7486,7 +7506,7 @@
             status.textContent = t('Saved for offline use') + (persisted ? '.' : '. This browser may still clear it if the device runs short of space.');
             try { localStorage.setItem('graticula-forms-last', itemId); } catch (e) { /* none */ }
         } catch (e) {
-            status.textContent = 'The form could not be saved on this device: ' + e.message;
+            status.textContent = say('The form could not be saved on this device: ' + e.message);
         }
     }
 

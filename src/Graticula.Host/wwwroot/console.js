@@ -5451,7 +5451,7 @@ function drawRecycleBin() {
       return `
       <tr>
         <td class="name" translate="no"><b translate="no">${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
-          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
+          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? `<span> in the folder ${h(title.slice(0, slash))}</span>` : ""}${e.tables
             ? ` · ${num(e.tables)} table${e.tables === 1 ? "" : "s"} of data` : ""}</div></td>
         <td class="val" data-l="Deleted"><span>${h(day(e.deleted))}</span></td>
         <td class="val" data-l="Deleted for good"><span>${h(day(e.expires))}</span></td>
@@ -7909,7 +7909,7 @@ async function showService(qualified) {
   // service, and a page that says nothing while they are in flight is a page a reader cannot
   // tell from one that failed. The name is the one fact the address already carries.
   $("serviceTitle").innerHTML = nameWithBreaks(name);
-  $("serviceSub").textContent = folder ? `in ${folder}` : "in the site root";
+  $("serviceSub").textContent = folder ? `in the folder ${folder}` : "in the site root";
   for (const id of ["itemThumb", "itemActions", "serverHero"]) {
     if ($(id)) { $(id).innerHTML = ""; $(id).hidden = true; }
   }
@@ -10825,7 +10825,7 @@ async function saveDescription(qualified) {
     ].filter(([, was, now]) => was !== now);
     toast(changed.length === 0 ? "Nothing changed."
       : changed.length === 1 ? `${changed[0][0]} ${changed[0][2] ? "saved" : "removed"}.`
-      : `${changed.map(c => c[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} saved.`, true);
+      : GraticulaI18n.t("{0} saved.", new Intl.ListFormat(GraticulaI18n.lang || "en-GB").format(changed.map(c => GraticulaI18n.t(c[0])))), true);
   } catch (e) {
     // A title already saved is said as saved: the parts after it are what failed.
     const kept = titled !== wasTitled ? " The title was saved; the rest was not." : "";
@@ -20719,7 +20719,7 @@ async function drawFeatureVersions(objectId) {
       : changed.length || moved
         ? `<table class="histattrs">${changed.map(k => `<tr><th scope="row">${h(k)}</th>
              <td><span class="sr-only">was </span><del>${historyValue(then[k])}</del>
-               <span aria-hidden="true">→</span><span class="sr-only">, now </span> ${historyValue(now[k])}</td></tr>`).join("")}
+               <span aria-hidden="true" class="rtlflip">→</span><span class="sr-only">, now </span> ${historyValue(now[k])}</td></tr>`).join("")}
              ${moved ? `<tr><th scope="row">shape</th><td>moved or reshaped</td></tr>` : ""}</table>`
         : `<p class="hint" style="margin:0">Nothing a client reads changed.</p>`;
 
@@ -22589,7 +22589,7 @@ function drawServerHero() {
     ${picture}
     <div class="herotext">
       <h1 translate="no">${wrapName(system ? system.name : row.name)}</h1>
-      <p>${words[kind] || kind}${(row?.folder || system?.folder) ? ` in ${h(row?.folder || system?.folder)}` : ""}
+      <p>${words[kind] || kind}${(row?.folder || system?.folder) ? `<span> in the folder ${h(row?.folder || system?.folder)}</span>` : ""}
         ${pill(failing ? "failing" : status)}${row ? refusingSays(row.refusing) : ""}${system ? ` <span class="rowmeta">no layers</span>` : ""}<span
           id="heroPin">${row ? servicePinPill(qualified) : ""}</span><span id="heroScope"></span></p>
       ${failing ? `<p class="herofail">${h(failingSays(failing))} <a href="${failingLogHref(qualified)}">Read its warnings</a></p>` : ""}
@@ -28929,7 +28929,7 @@ async function saveGround(services) {
 
     groundSay(services.length === 0
       ? "Saved. Maps opened from now on draw OpenStreetMap's public tiles under the data." + later
-      : `Saved. Maps opened from now on draw ${services.join(", then ")} under the data, first at the bottom.`
+      : `Saved. Maps opened from now on draw ${services.map((s, i) => (i ? GraticulaI18n.t(", then {0}", s) : s)).join("")} under the data, first at the bottom.`
         + (!hidden.length ? ""
           : hidden.length === rows.length
             ? " None of these is shared with everybody and running, so people who are not signed in get OpenStreetMap's tiles."
@@ -42622,7 +42622,7 @@ async function drawOgcSetting(name, folder) {
   box.innerHTML = `<fieldset class="ogcfaces" aria-describedby="ogcHint">
     <legend><h4>OGC services</h4></legend>
     <p class="hint" id="ogcHint">Clients that do not speak ArcGIS reach this ${image ? "image service" : "layer"} through these.
-      ArcGIS Server Manager calls them capabilities. The ArcGIS REST service (${image ? "ImageServer" : "FeatureServer and MapServer"})
+      ArcGIS Server Manager calls them capabilities. The ArcGIS REST service (${image ? "ImageServer" : GraticulaI18n.t("FeatureServer and MapServer")})
       stays on whatever is chosen here.${serviceTables.length && !image ? ` Its ${serviceTables.length === 1 ? "table is" : "tables are"} not
       served by these: a table has no geometry, so only the FeatureServer has ${serviceTables.length === 1 ? "it" : "them"}.` : ""}${manages ? "" : " Only its owner or an administrator changes these."}</p>
     ${faces.map(([key, label, address]) => `<div class="check-row">
@@ -42633,8 +42633,8 @@ async function drawOgcSetting(name, folder) {
     </fieldset>
     <form class="ogcterms" id="ogcTerms" novalidate>
       <fieldset><legend><h4>Fees and access constraints</h4></legend>
-      <p class="hint" id="ogcTermsHint">Stated in this ${image ? "image service" : "layer"}'s ${image ? "WMS and WCS" : "WMS and WFS"} GetCapabilities responses,
-        as in ArcGIS Server Manager's ${image ? "WMS and WCS" : "WMS and WFS"} properties. Its description and tags are used as Abstract and Keywords.
+      <p class="hint" id="ogcTermsHint">Stated in this ${image ? "image service" : "layer"}'s ${GraticulaI18n.t(image ? "WMS and WCS" : "WMS and WFS")} GetCapabilities responses,
+        as in ArcGIS Server Manager's ${GraticulaI18n.t(image ? "WMS and WCS" : "WMS and WFS")} properties. Its description and tags are used as Abstract and Keywords.
         1,000 characters each.</p>
       <label class="field">Fees <input type="text" id="ogcFees" maxlength="1000" value="${h(st.ogcFees || "")}"
         placeholder="None stated" aria-describedby="ogcTermsHint"${manages ? "" : " readonly"}></label>
@@ -43909,7 +43909,7 @@ async function loadSystemServices() {
       const verb = stopped ? "Start" : "Stop";
       return `<tr data-system-service="${h(qualified)}">
         <td class="name" translate="no"><a href="#/service/${qualified.split("/").map(encodeURIComponent).join("/")}" translate="no">${h(y.name)}</a>
-          <div class="rowmeta">${h(words[y.kind] || y.kind || "Service")}${y.folder ? ` in ${h(y.folder)}` : ""}</div></td>
+          <div class="rowmeta">${h(words[y.kind] || y.kind || "Service")}${y.folder ? `<span> in the folder ${h(y.folder)}</span>` : ""}</div></td>
         <td data-l="Status">${pill(y.status)}</td>
         <td data-l="Who can reach it"><select data-service-share="${h(y.name)}" aria-label="Who can reach ${h(y.name)}">${SCOPES.map(v =>
           `<option value="${v}"${v === y.sharing ? " selected" : ""}>${SCOPE_WORDS[v] || v}</option>`).join("")}</select></td>
@@ -43941,8 +43941,9 @@ async function drawDatastoreControl() {
   slot.innerHTML = d.quiesced
     ? `${sourceHeldSays(d.quiesced, d.sharesWith)}
        <button class="tiny primary" data-source-resume="${h(d.id)}" data-source-name="${h(d.name)}">Resume</button>`
-    : `<p class="hint">Pausing it stops ${isMultiTenant() ? "every organization's" : "every"} hosted layer until it
-         resumes, as a schema change or a restore needs.</p>
+    : `<p class="hint">${isMultiTenant()
+      ? "Pausing it stops every organization's hosted layers until it resumes, as a schema change or a restore needs."
+      : "Pausing it stops every hosted layer until it resumes, as a schema change or a restore needs."}</p>
        <button class="tiny" data-source-quiesce="${h(d.id)}" data-source-name="${h(d.name)}"
          data-source-layers="${num(d.layerCount)}" data-source-shares="${h((d.sharesWith || []).join(","))}"
          data-source-shared-layers="${num(sharedLayers(list, d))}">Pause…</button>`;
@@ -46760,6 +46761,16 @@ const MACHINE_SWEEPS = {
   "attachment-sweep": "attachment clean-up",
   "recycle-expiry": "recycle bin expiry",
   "coverage-pyramids": "image overviews",
+  "announcements": "project news",
+  "collaborations": "collaborations",
+  "installation-report": "installation report",
+  "map-area-package-files": "offline map file clean-up",
+  "map-area-refresh": "offline map refresh",
+  "notebooks": "scheduled notebooks",
+  "scene-package-files": "scene package clean-up",
+  "scene-rebuilds": "scene layer updates",
+  "stream-rules": "stream feeds and rules",
+  "workflows": "workflow jobs",
 };
 
 /** A line under the Machines heading, read out when it changes; `bad` marks a refusal. */
@@ -46804,7 +46815,7 @@ async function loadMachines() {
         starts; if this one did not, its log says why.</td></tr>`
     : all.map(m => {
       const now = machineEffective(m);
-      const runs = (m.leads || []).map(l => MACHINE_SWEEPS[l] || l);
+      const runs = (m.leads || []).map(l => (MACHINE_SWEEPS[l] ? GraticulaI18n.t(MACHINE_SWEEPS[l]) : l));
       const status = m.status !== "up"
         ? `<span class="pill ${now.pill}">${now.label}</span>
            <div class="rowmeta">last heard ${servicePinAgo(m.lastSeen)}${machineBeingUpgraded(machinesNow).includes(m)

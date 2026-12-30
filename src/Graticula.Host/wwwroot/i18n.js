@@ -100,6 +100,8 @@
       var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
       var counted = false;
+      // Which of the values the key itself sets apart, after a colon or an opening quote: any text may stand there.
+      var apart = [];
       // Two values and a small word — "{0} of {1}" — would take apart what people wrote: on the page they are two numbers.
       var tight = /^\{\d+\} [a-z]+ \{\d+\}$/.test(key);
       var source = "^" + parts.map(function (part, i) {
@@ -107,6 +109,7 @@
         // Empty is a value too: English's plural {1} is "" for one ("1 item").
         if (m) {
           order.push(Number(m[1]));
+          apart.push(i > 0 && /(: ?|["“‘'(])$/.test(parts[i - 1]));
           if (tight) return "(\\d[\\d.,\\s]*)";
           // A value the translation does not use is English's plural ending ("service{1}"), and an ending is not several
           // words: "A service or layer named 'x' already exists." read "A servis" and lost the rest (ux review 2026-12-27).
@@ -124,7 +127,7 @@
       // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
       // meant — "{0} layer{1} from {2}.{3}" over "{0} from {1}." (ux review 2026-12-13).
       var weight = key.replace(/\{\d+\}/g, "").length;
-      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted });
+      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted, apart: apart });
       count++;
     }
     return { exact: exact, byWord: byWord, patterns: count };
@@ -242,7 +245,34 @@
   }
 
   /** The words of one text in this language, or null when there are none for it. */
-  function translateCore(core) { return match(words(), core, plural); }
+  function translateCore(core) {
+    var w = words(), whole = match(w, core, plural);
+    if (whole !== null || !w) return whole;
+    // Several of our sentences written into one text, each a key of its own — a role's description, then who holds it —
+    // are read one by one, when every one of them is ours.
+    var parts = core.split(/(?<=[.!?…]) (?=[A-Z0-9“"])/);
+    if (parts.length < 2 || parts.length > 12) return null;
+    var out = [];
+    for (var i = 0; i < parts.length;) {
+      // The longest run first: a description of two sentences is one key.
+      var said = null, end = parts.length;
+      for (; end > i; end--) {
+        said = match(w, parts.slice(i, end).join(" "), plural);
+        if (said !== null) break;
+      }
+      if (said === null) return null;
+      out.push(said);
+      i = end;
+    }
+    return out.join(" ");
+  }
+
+  /** Whether a value is a piece of an English sentence rather than a name: some length, begun small, and small words in it. */
+  function isProse(v, w, rules) {
+    if (!v || names[v] || !/^[\s,;:.]*[a-z]/.test(v) || !/\S \S+ \S+ \S/.test(v)) return false;
+    var small = v.match(/\b(the|a|an|is|are|was|were|and|of|to|which|that|not|its|it|with|for|from|by|in|on|be|you|this|when|at)\b/g);
+    return !!small && small.length >= 2 && w.exact[v] === undefined && match(w, v, rules) === null;
+  }
 
   /** The words of one text among compiled words, or null: an exact key first, then the patterns its words point to. */
   function match(w, core, rules) {
@@ -250,7 +280,7 @@
     if (w.exact[core] !== undefined) return w.exact[core];
     if (!w.patterns) return null;
     // Every pattern a word of the text points to is tried, and the one with the most words of its own wins.
-    var seen = Object.create(null), best = null, found = null;
+    var seen = Object.create(null), best = null, found = null, bestNamed = false;
     var tokens = core.toLowerCase().split(" ").concat("*");
     for (var i = 0; i < tokens.length; i++) {
       var token = tokens[i];
@@ -259,14 +289,21 @@
       var list = w.byWord[token];
       if (!list) continue;
       for (var j = 0; j < list.length; j++) {
-        if (best && list[j].weight <= best.weight) continue;
+        // A little lighter pattern may still win, on a name the page has marked: "Show {0}" before "{0} layer" around a layer
+        // called Canary map layer.
+        if (best && (bestNamed ? list[j].weight <= best.weight : list[j].weight + 4 <= best.weight)) continue;
         var m = list[j].re.exec(core);
+        var named = !!m && m.slice(1).some(function (v) { return !!v && names[v]; });
+        if (m && best && !named && list[j].weight <= best.weight + (bestNamed ? 4 : 0)) continue;
         // What a plural counts is a number, or a word or two for one ("no", "all of"): not the start of another sentence.
         if (m && list[j].counted && !/\d/.test(m.slice(1).join(" ")) && m.slice(1).some(function (v) { return / \S+ /.test(v); })) continue;
         // "{0} is {1}." has almost no words of its own, and took "…is already registered here. The database is healthy; …"
         // apart: the reader got half of each language. Such a pattern is one sentence, so its values do not hold the end of one.
         if (m && list[j].weight < 8 && m.slice(1).some(function (v) { return /[a-z][.!?] [A-Z]/.test(v); })) continue;
-        if (m) { best = list[j]; found = m; }
+        // A short pattern is a phrase, and what it takes is a name or a count. "Share {0}" took the whole of "Share an item
+        // with anybody at all. …" and left the reader half of each language (ADR-349 condition 4, 2026-12-31).
+        if (m && list[j].weight < 24 && m.slice(1).some(function (v, n) { return !list[j].apart[n] && isProse(v, w, rules); })) continue;
+        if (m) { best = list[j]; found = m; bestNamed = named; }
       }
     }
     if (!best) return null;
