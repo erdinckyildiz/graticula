@@ -73,7 +73,7 @@ form now has Survey123's tabs. Nothing is drawn twice and no id exists twice.
 
 | Claim | Evidence | Source |
 |---|---|---|
-| Enterprise's launcher holds 21 apps, Survey123 at survey123.arcgis.com with `portalUrl` | Read on the Aecon QA portal (2025.2) with headless Chrome, 2026-12-13 | owner-permitted QA portal; screenshot kept with the session, not in the repository |
+| Enterprise's launcher holds 21 apps, Survey123 at survey123.arcgis.com with `portalUrl` | Read on an organization's QA portal (2025.2) with headless Chrome, 2026-12-13 | owner-permitted QA portal; screenshot kept with the session, not in the repository |
 | Survey123's home: *My Surveys / Organization*, cards, search, sort, *New survey*; its New page: Blank, Assistant, Template, Feature layer, Connect | Same, 2026-12-13 | same |
 | Dashboards' home: *My dashboards / Shared dashboards*, *Create dashboard*, sort, filter | Same, 2026-12-13 | same |
 | The inside of a survey's tabs | **Not observed**: the account could not open others' surveys (`share08`) and Survey123 refused to make one (*Unable to create a new survey*); nothing was left on the portal | — |

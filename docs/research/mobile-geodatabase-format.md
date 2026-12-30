@@ -15,9 +15,9 @@ options; ADR-288 §5). The sources, all five of them:
 | Source | What it gave | Whose data |
 |---|---|---|
 | ArcGIS Pro 3.x's `arcpy`, writing geometries **we chose** into a mobile geodatabase it created (`CreateMobileGDB`, `InsertCursor`) | The geometry blob, by comparing known input with the bytes written — 50 geometries, every type, Z and M, parts, holes | Ours |
-| ArcGIS Server 12.1 on Aecon's production portal, a hosted service **we created** and filled (owner's permission, 2026-11-10: *"test verisi açacaksak [Aecon's production portal]'u da kullanabilirsin"*): `createReplica` with `syncModel=none` and `perLayer`, then `synchronizeReplica` downloads after a server-side insert, update, delete and attachment | The snapshot file, the registered replica file and two delta files | Ours |
-| Esri's public sample server (`sampleserver6`, `Sync/SaveTheBaySync`), `createReplica` with `syncModel=none` | A first look at the table set, before the Aecon service existed; nothing below rests on it alone | Esri's public sample data — **structure read, no content kept** |
-| A preplanned map area's package on the same portal, which another Aecon user set up in 2024, read 2026-11-12 under the same permission (§5a) | The package item's `properties`, and the file's system tables and replica definitions | Aecon's — **system tables read, no rows read, nothing kept in the repository** |
+| ArcGIS Server 12.1 on an organization's production portal, a hosted service **we created** and filled (owner's permission, 2026-11-10: *"test verisi açacaksak [an organization's production portal]'u da kullanabilirsin"*): `createReplica` with `syncModel=none` and `perLayer`, then `synchronizeReplica` downloads after a server-side insert, update, delete and attachment | The snapshot file, the registered replica file and two delta files | Ours |
+| Esri's public sample server (`sampleserver6`, `Sync/SaveTheBaySync`), `createReplica` with `syncModel=none` | A first look at the table set, before that service existed; nothing below rests on it alone | Esri's public sample data — **structure read, no content kept** |
+| A preplanned map area's package on the same portal, which one of the organization's own users had set up earlier, read 2026-11-12 under the same permission (§5a) | The package item's `properties`, and the file's system tables and replica definitions | The organization's — **system tables read, no rows read, nothing kept in the repository** |
 | [FGDB Spec](https://github.com/rouault/dump_gdbtable/wiki/FGDB-Spec), Even Rouault's public reverse-engineered description of the File Geodatabase | That coordinates are integers on a grid, stored as signed variable-length integers delta-coded from the previous point. The exact bit layout below was **measured here**, not taken from it — the spec's revisions describe the sign bit differently | Public |
 
 **Nothing was copied into the repository from any of these files.** The statements that create tables are written
@@ -165,7 +165,7 @@ the delete.
 
 ## 5a. What a map needs before Field Maps offers to take it offline *(one portal, read only)*
 
-Read on Aecon's production portal (Enterprise 12.1) on 2026-11-10, item metadata only:
+Read on an organization's production portal (Enterprise 12.1) on 2026-11-10, item metadata only:
 
 - **An offline-enabled web map carries the type keyword `Offline`** — Map Viewer's *Enable offline* switch. Its data
   has no `applicationProperties.offline`; the keyword is the whole mark. Two of two maps read.
@@ -265,7 +265,7 @@ Twelve items of type `Map Area` existed and six were read; no host is named and 
 
 ## 5c. A JSON replica *(measured 2026-11-12, one service)*
 
-`createReplica` with `dataFormat=json`, `syncModel=perLayer`, `async=true` and `returnAttachments=true` on the Aecon
+`createReplica` with `dataFormat=json`, `syncModel=perLayer`, `async=true` and `returnAttachments=true` on that organization's
 test service (ArcGIS Server 12.1, our own data). The job answered like a SQLite one (`statusUrl`, then `replicaID`,
 `replicaName`, `layerServerGens`, `responseType`, `targetType`, `transportType` and `resultUrl`). The file at
 `resultUrl` is one JSON object:
