@@ -541,7 +541,7 @@ body.designing #dbLayout { margin-bottom: 64px; }
 .ddSwitch input:checked::after { inset-inline-start: 16px; }
 .ddSwitch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ddSwitch input, .ddSwitch input::after { transition: none; } }
-#ddConfig .ddGuide { display: flex; flex-direction: column; gap: 10px; }
+#ddConfig .ddGuide { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 #ddConfig .ddGuide .row { display: flex; gap: 10px; flex-wrap: wrap; }
 #ddConfig .ddGuide .row .field { flex: 1 1 8rem; min-width: 0; }
 #ddConfig .ddGuide input[type=color] { width: 56px; height: 32px; padding: 2px; }

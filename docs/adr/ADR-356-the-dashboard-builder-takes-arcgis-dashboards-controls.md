@@ -125,7 +125,7 @@ a new way to get focus wrong. §5.4 says how they are built, and condition 2 is 
 6. **What is `INFERRED`**, and listed for the owner's confirmation (condition 1). Neither the driven builder nor the
    corpus decided these:
    - a. A *range* guide's fill is written as `esriSFS` at alpha 128 of the line's colour. Only line guides were saved
-     in the driven builder.
+     in the driven builder. *(Settled 2026-12-31 by condition 3: the fill is `esriSFS`, and its opacity is the author's.)*
    - b. A classic-family guide's hover text is written to `balloonText`.
    - c. Full-screen editing hides Studio's own navigation as well. ArcGIS's builder has no Studio around it, so
      nothing there decides this.
@@ -205,3 +205,12 @@ None recorded.
    The kit's axe, target-size and state gates were not run: the reviewer's sandbox refused them. A second round
    is owed.
 3. **A range guide saved by ArcGIS's own builder is read back**, to settle §5.6a.
+   **DISCHARGED 2026-12-31.** The builder was not driven again: 8,402 public dashboards were read through ArcGIS Online's open search,
+   and only their guides were counted. 111 of them hold 1,517 range guides made in ArcGIS's builder. Their form is ours: `start`,
+   `end` and an `esriSFS` fill (1,472 of 1,517; the others keep the line style they had). Three things differed and were corrected.
+   - The opacity is the author's, the fourth number of the colour, and most often 255. Ours was always 128, and changing the colour
+     of a guide somebody had saved in ArcGIS replaced its opacity. The builder now has *Opacity, per cent* and keeps what is there.
+   - `above` puts a band in front of the marks: 149 of the 152 fills with it on a value axis are see-through, and 359 of the 704
+     without it are opaque. Every guide was drawn behind. A guide is now drawn where its author put it.
+   - `default` is the name ArcGIS gives a guide nobody named, and it was shown as a label. A label is now only the label's own text,
+     in its own colour. A classic guide's `fillAlpha` and `lineAlpha` are read as well.

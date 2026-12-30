@@ -1444,6 +1444,12 @@
       ${toggle(`dd${k}grid`, "Grid lines", a.grid, `${at("grid")} aria-label="${index === 0 ? "Category axis grid lines" : "Value axis grid lines"}"`)}`;
   }
 
+  /** A classic guide's colour as the current family writes one: a range's fill at its `fillAlpha`, a line's own. */
+  function rgbaOf(g) {
+    const range = g.toValue !== undefined && g.toValue !== null, hex = (range && g.fillColor) || g.lineColor;
+    return /^#[0-9a-f]{6}$/i.test(hex || "") ? [1, 3, 5].map(o => parseInt(hex.slice(o, o + 2), 16)).concat(((range ? g.fillAlpha : g.lineAlpha) ?? 1) * 255) : hex;
+  }
+
   /**
    * The value axis's guides (ADR-356): each a line at a value or a band between two, as ArcGIS writes them in the current
    * family (driven 2026-12-16): `start`, `end` for a range, `label.text` and its side, `name` (the hover text),
@@ -1455,7 +1461,7 @@
     const list = w.chartConfig && typeof w.chartConfig === "object"
       ? ((Array.isArray(cfgAxes) && cfgAxes[1] && Array.isArray(cfgAxes[1].guides)) ? cfgAxes[1].guides : [])
       : (Array.isArray(w.guides) ? w.guides : []).map(g => ({ start: g.value, end: g.toValue, label: { text: g.label || "" },
-        style: { color: g.lineColor }, above: g.above, name: g.balloonText || "" }));
+        style: { color: rgbaOf(g) }, above: g.above, name: g.balloonText || "" }));
     const rows = list.map((g, i) => {
       const range = g.end !== undefined && g.end !== null;
       const colour = Array.isArray(g.style && g.style.color) ? "#" + g.style.color.slice(0, 3).map(x => Number(x).toString(16).padStart(2, "0")).join("") : "#d6d6d6";
@@ -1465,11 +1471,12 @@
         <div class="row"><div class="field"><label for="ddGuideStart-${i}">${range ? "From" : "Value"}</label><input id="ddGuideStart-${i}" type="number" ${at("start")} value="${h(g.start ?? "")}"></div>
         ${range ? `<div class="field"><label for="ddGuideEnd-${i}">To</label><input id="ddGuideEnd-${i}" type="number" ${at("end")} value="${h(g.end ?? "")}"></div>` : ""}</div>
         <div class="field"><label for="ddGuideLabel-${i}">Label</label><input id="ddGuideLabel-${i}" type="text" maxlength="120" ${at("label")} value="${h((g.label && g.label.text) || "")}"></div>
-        <div class="field"><label for="ddGuideHover-${i}">Hover text</label><input id="ddGuideHover-${i}" type="text" maxlength="120" ${at("name")} value="${h(g.name || "")}"></div>
+        <div class="field"><label for="ddGuideHover-${i}">Hover text</label><input id="ddGuideHover-${i}" type="text" maxlength="120" ${at("name")} value="${h(g.name === "default" ? "" : g.name || "")}"></div>
         ${segmented(`ddGuideSide-${i}`, "Position", [["left", "Left"], ["right", "Right"]], g.label && g.label.horizontalAlignment === "right" ? "right" : "left", at("side"))}
         ${segmented(`ddGuideAbove-${i}`, "Display", [["back", "Back"], ["front", "Front"]], g.above === true ? "front" : "back", at("above"))}
-        <div class="row"><div class="field"><label for="ddGuideColour-${i}">Line colour</label><input id="ddGuideColour-${i}" type="color" ${at("colour")} value="${colour}"></div>
-        <div class="field"><label for="ddGuideWidth-${i}">Line thickness</label><input id="ddGuideWidth-${i}" type="number" min="1" max="10" ${at("width")} value="${h((g.style && g.style.width) || 2)}"></div></div>
+        <div class="row"><div class="field"><label for="ddGuideColour-${i}">${range ? "Fill colour" : "Line colour"}</label><input id="ddGuideColour-${i}" type="color" ${at("colour")} value="${colour}"></div>
+        ${range ? `<div class="field"><label for="ddGuideOpacity-${i}">Opacity, per cent</label><input id="ddGuideOpacity-${i}" type="number" min="0" max="100" ${at("opacity")} value="${Math.round(((g.style && g.style.color && g.style.color[3]) ?? 255) / 2.55)}"></div>`
+          : `<div class="field"><label for="ddGuideWidth-${i}">Line thickness</label><input id="ddGuideWidth-${i}" type="number" min="1" max="10" ${at("width")} value="${h((g.style && g.style.width) || 2)}"></div>`}</div>
         <button type="button" class="danger" data-guide-remove="${i}">Remove guide ${i + 1}</button></fieldset>`;
     }).join("");
     return `${rows || `<p class="hint">No guides. A guide marks a value, such as a target, across the chart.</p>`}
@@ -1653,7 +1660,7 @@
       return (axis.guides = Array.isArray(axis.guides) ? axis.guides : []);
     }
     return (w.guides = Array.isArray(w.guides) ? w.guides : []).map(g => ({ start: g.value, end: g.toValue, label: { text: g.label || "" },
-      style: { color: g.lineColor }, above: g.above, name: g.balloonText || "" }));
+      style: { color: rgbaOf(g) }, above: g.above, name: g.balloonText || "" }));
   }
 
   /** One axis setting written (ADR-356): `prop` from the form, both families. */
@@ -1692,12 +1699,13 @@
     if (!current) {
       if (prop === "start") g.value = num(value);
       else if (prop === "end") g.toValue = num(value);
-      else if (prop === "type") { if (value === "range") g.toValue = g.toValue ?? g.value; else delete g.toValue; }
+      else if (prop === "type") { if (value === "range") { g.toValue = g.toValue ?? g.value; g.fillAlpha = g.fillAlpha || 0.3; } else { delete g.toValue; g.lineAlpha = g.lineAlpha || 1; } }
       else if (prop === "label") g.label = value;
       else if (prop === "name") g.balloonText = value;
       else if (prop === "side") g.position = value;
       else if (prop === "above") g.above = value === "front";
-      else if (prop === "colour") { g.lineColor = value; g.color = value; }
+      else if (prop === "colour") { g.lineColor = value; g.color = value; g.fillColor = value; }
+      else if (prop === "opacity") g.fillAlpha = Math.round(Math.max(0, Math.min(100, num(value) ?? 100))) / 100;
       else if (prop === "width") g.lineThickness = Math.max(1, Math.min(10, num(value) || 1));
       return;
     }
@@ -1705,16 +1713,17 @@
     g.label = g.label && typeof g.label === "object" ? g.label : { type: "esriTS", angle: 0, font: { family: "inherit", style: "normal", weight: "normal" }, text: "" };
     if (prop === "start") g.start = num(value);
     else if (prop === "end") g.end = num(value);
-    // A range is a band (INFERRED, ADR-356: only a single guide was driven): its style a fill, its colour half clear.
+    // A range is a band: its style a fill, with the opacity in its colour, as ArcGIS keeps it (ADR-356 condition 3).
     else if (prop === "type") {
-      if (value === "range") { g.end = g.end ?? g.start; g.style = { type: "esriSFS", style: "esriSFSSolid", color: [...(g.style.color || [214, 214, 214]).slice(0, 3), 128] }; }
+      if (value === "range") { g.end = g.end ?? g.start; g.style = { type: "esriSFS", style: "esriSFSSolid", color: [...(g.style.color || [214, 214, 214]).slice(0, 3), g.style.color?.[3] ?? 255] }; }
       else { delete g.end; g.style = { type: "esriSLS", style: "esriSLSSolid", color: [...(g.style.color || [214, 214, 214]).slice(0, 3), 255], width: 3 }; }
     }
     else if (prop === "label") g.label.text = value;
     else if (prop === "name") g.name = value;
     else if (prop === "side") g.label.horizontalAlignment = value === "right" ? "right" : "left";
     else if (prop === "above") g.above = value === "front";
-    else if (prop === "colour") g.style.color = [...rgb(value), g.style.type === "esriSFS" ? 128 : 255];
+    else if (prop === "colour") g.style.color = [...rgb(value), g.style.color?.[3] ?? 255];
+    else if (prop === "opacity") g.style.color = [...(g.style.color || [214, 214, 214]).slice(0, 3), Math.round(Math.max(0, Math.min(100, num(value) ?? 100)) * 2.55)];
     else if (prop === "width") g.style.width = Math.max(1, Math.min(10, num(value) || 1));
   }
 

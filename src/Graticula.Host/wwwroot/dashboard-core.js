@@ -984,6 +984,12 @@
     return "side";
   }
 
+  /** A classic guide's `#rrggbb` at its `fillAlpha` or `lineAlpha`, 0 to 1; anything else as it is. */
+  function clearer(colour, alpha) {
+    const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour), a = Number(alpha);
+    return hex && alpha !== undefined && alpha !== null && a >= 0 && a < 1 ? `rgba(${hex.slice(1).map(x => parseInt(x, 16)).join(", ")}, ${a})` : colour;
+  }
+
   /**
    * The value axis's guides (reference lines and bands): `{ from, to, label, colour, band }`. The current family keeps
    * them on its second axis as `chartGuide` with `start`/`end`; the classic one as `guides` with `value`/`toValue`.
@@ -998,9 +1004,10 @@
         if (!Number.isFinite(from)) continue;
         const colour = colourOf((g.style || {}).color) || "rgba(120, 120, 120, 0.6)";
         // Width and the label's side as ArcGIS writes them (driven 2026-12-16, ADR-356): `style.width`, `label.horizontalAlignment`.
-        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || g.name || "", colour, band: Number.isFinite(to) && to !== from,
+        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || "", colour, band: Number.isFinite(to) && to !== from,
           width: Number((g.style || {}).width) > 0 ? Math.min(10, Number(g.style.width)) : 1.5, right: isObject(g.label) && g.label.horizontalAlignment === "right",
-          hover: typeof g.name === "string" ? g.name : "" });
+          // `default` is the name ArcGIS gives a guide nobody named (1,517 ranges read, 2026-12-31): not a text to show.
+          front: g.above === true, labelColour: isObject(g.label) ? colourOf(g.label.color) : null, hover: typeof g.name === "string" && g.name !== "default" ? g.name : "" });
       }
       return out;
     }
@@ -1009,9 +1016,10 @@
       if (!Number.isFinite(from)) continue;
       const to = g.toValue === undefined || g.toValue === null ? from : Number(g.toValue);
       out.push({ from, to: Number.isFinite(to) ? to : from, label: typeof g.label === "string" ? g.label : "",
-        colour: g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", band: Number.isFinite(to) && to !== from,
+        colour: Number.isFinite(to) && to !== from ? clearer(g.fillColor || g.lineColor || g.color || "#787878", g.fillAlpha)
+          : clearer(g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", g.lineAlpha), band: Number.isFinite(to) && to !== from,
         width: Number(g.lineThickness) > 0 ? Math.min(10, Number(g.lineThickness)) : 1.5, right: g.position === "right",
-        hover: typeof g.balloonText === "string" ? g.balloonText : "" });
+        front: g.above === true, labelColour: null, hover: typeof g.balloonText === "string" ? g.balloonText : "" });
     }
     return out;
   }

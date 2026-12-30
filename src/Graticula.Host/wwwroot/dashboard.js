@@ -1898,19 +1898,23 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       const cTitle = categoryTitle ? (flat
         ? `<text class="axisTitle" transform="translate(${(titleRoom(axes.category.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`
         : `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`) : "";
-      // Guides: a line at a value or a band between two, under the marks, with its label at the left.
-      let guides = "";
+      // Guides: a line at a value or a band between two, behind the marks or in front of them as the author chose.
+      let behind = "", before = "";
       for (const g of spec.guides) {
+        let guides = "";
+        const title = g.hover ? `<title>${h(g.hover)}</title>` : "", ink = g.labelColour ? ` style="fill:${safeColour(g.labelColour)}"` : "";
         if (flat) {
           const a = padL + scale(Math.min(g.from, g.to)), b = padL + scale(Math.max(g.from, g.to));
-          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="1.5"/>`;
+          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}">${title}</rect>`
+            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
+          if (g.label) guides += `<text x="${(a + 4).toFixed(1)}" y="${padT + 12}"${ink}>${h(g.label)}</text>`;
         } else {
           const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
-          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${g.hover ? `<title>${h(g.hover)}</title>` : ""}</line>`;
-          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end">${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}">${h(g.label)}</text>`;
+          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}">${title}</rect>`
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
+          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end"${ink}>${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}"${ink}>${h(g.label)}</text>`;
         }
+        if (g.front) before += guides; else behind += guides;
       }
       let marks = "";
       const valueLabels = bars.length === 1 && !stacked && !lines.length;
@@ -1971,7 +1975,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       // Marks outside an author's bounds are cut at the plot's edge, as ArcGIS cuts them.
       const clip = `<clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${iw}" height="${ih}"/></clipPath>`;
       const name = (typeof widget.raw.accessibleName === "string" && widget.raw.accessibleName.trim()) || D.stripTags(widget.caption) || widget.name || "Serial chart";
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${guides}${marks}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${behind}${marks}${before ? `<g pointer-events="none">${before}</g>` : ""}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
     });
 
     if (pickable) {
