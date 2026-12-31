@@ -1106,6 +1106,11 @@ internal static partial class PortalEndpoints
     {
         bool administrator = current.Authorization.Allows(Privilege.AdminManageServer);
 
+        // The name an administrator or a provider gave the member, as `community/users` already lists them. ArcGIS Pro shows
+        // it beside the user name in its Portals list, and showed the user name twice (2026-12-31).
+        string full = current.Principal.DisplayName is { Length: > 0 } named ? named : current.Principal.Name;
+        string[] names = full.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
         return new
         {
             // <b>A portal user has an id beside the name, and the ArcGIS API for Python
@@ -1118,9 +1123,9 @@ internal static partial class PortalEndpoints
             username = current.Principal.Name,
             // ADR-202 condition 3: where an ArcGIS client looks for this member's favourites, `group:<favGroupId>`.
             favGroupId = FavoritesGroupOf(current.Principal.Id).ToString("N"),
-            fullName = current.Principal.Name,
-            firstName = current.Principal.Name,
-            lastName = string.Empty,
+            fullName = full,
+            firstName = names.Length > 0 ? names[0] : full,
+            lastName = names.Length > 1 ? names[1] : string.Empty,
             description = (string?)null,
             email = (string?)null,
             // A member of another organisation is that organisation's, as ArcGIS Online answers a member of another

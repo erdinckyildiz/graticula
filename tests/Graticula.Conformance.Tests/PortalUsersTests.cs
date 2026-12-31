@@ -89,6 +89,28 @@ public sealed class PortalUsersTests : ArcGisClient
             Assert.Equal("Invited By Test", made.GetProperty("fullName").GetString());
             Assert.Null(await FindAsync(name + "x"));
 
+            // The member's own profile says the same name: ArcGIS Pro shows it in its Portals list (2026-12-31).
+            string root = await RequireServerAsync();
+            async Task<JsonElement> AsMember(string token, string path, object? body = null)
+            {
+                using HttpRequestMessage request = new(body is null ? HttpMethod.Get : HttpMethod.Post, $"{root}{path}");
+                request.Headers.Authorization = token.Length == 0 ? null : new AuthenticationHeaderValue("Bearer", token);
+                request.Content = body is null ? null : new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+                using HttpResponseMessage response = await Http.SendAsync(request);
+                string text = await response.Content.ReadAsStringAsync();
+                Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}");
+                return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+            }
+
+            // The password was issued by an administrator, so nothing else answers until the member sets their own.
+            string first = (await AsMember("", "/rest/auth/login", new { name, password = "a long enough password" })).GetProperty("token").GetString()!;
+            await AsMember(first, "/rest/auth/password", new { currentPassword = "a long enough password", newPassword = "another long enough one" });
+            string own = (await AsMember("", "/rest/auth/login", new { name, password = "another long enough one" })).GetProperty("token").GetString()!;
+            JsonElement self = await AsMember(own, "/sharing/rest/community/self?f=json");
+            Assert.Equal("Invited By Test", self.GetProperty("fullName").GetString());
+            Assert.Equal("Invited", self.GetProperty("firstName").GetString());
+            Assert.Equal("By Test", self.GetProperty("lastName").GetString());
+
             JsonElement role = await SendAsync(HttpMethod.Post, "/sharing/rest/portals/self/updateuserrole",
                 new Dictionary<string, string> { ["user"] = name, ["role"] = "org_publisher", ["f"] = "json" });
             Assert.True(role.GetProperty("success").GetBoolean(), role.GetRawText());

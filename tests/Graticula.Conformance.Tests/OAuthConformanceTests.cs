@@ -147,7 +147,9 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
                 SignInFields(clientId, challenge, formToken, user!, password + "-not")))
             {
                 Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
-                Assert.Contains("The name or password is incorrect.", await wrong.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+                string again = await wrong.Content.ReadAsStringAsync();
+                Assert.Contains("The name or password is incorrect.", again, StringComparison.Ordinal);
+                Assert.Matches("<input id=\"password\"[^>]* autofocus>", again); // the name is kept, so the password is typed next
             }
 
             // ---- the right one: a redirect to the registered address, with the code and the state ----

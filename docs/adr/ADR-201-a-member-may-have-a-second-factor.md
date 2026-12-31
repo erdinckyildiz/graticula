@@ -82,6 +82,12 @@ they need a key. The rollback cost above.
    opens this server's page. The page's second step is served by `OAuthEndpoints` (password, then the six-digit code or a
    recovery code, a wrong code answered *The code is incorrect or has been used*). The steps above stand; dev runs the
    `night-pro` branch until the next push.)*
+   **DISCHARGED 2026-12-31**, ArcGIS Pro 3.7 against dev, in Pro's own window. A throwaway member with two-step sign-in
+   gave name, password and a wrong code: the window stayed and said *The code is incorrect or has been used*. With the right
+   code Pro's Portals list showed the member as signed in; *Sign out* there took them off it. Three faults were found on
+   the way and corrected: Pro's client id for a portal was not registered (ADR-076 condition 3), the page put the cursor in
+   the name again after a refusal although only the password is asked for, and the member's profile gave the user name
+   where their full name belongs, so Pro showed it twice.
 2. **An organisation may require it** — for administrators at least — as a setting; not built ([D-304](../architecture-debt.md)). **DISCHARGED 2026-10-19**, the same day as its screens. *(The setting and its enforcement are built — `/admin/security/second-factor`, `off`, `administrators` or `everyone`, **off unless an administrator turns it on, by owner decision of the same day**, because it ends sign-in by password alone for whoever it covers and an API key cannot administer. A covered member with a password here and no factor is answered `secondFactorSetup` with the secret after the password, the same secret on every attempt, and the same request with a code from it sets one up and signs in, answering the recovery codes once; the HTML sign-in page and the OAuth page, which cannot show a secret, send them to the console once. Nobody is signed out by turning it on. `AnOrganisationMayRequireASecondFactorTests`. **Left:** the screens — the setting under Organization, the setup step in the console's sign-in, a profile page to turn one on — which the owner gave to the `ux-designer` agent, D-304 — built the same day: the setup step at the console's sign-in, the requirement under Organization › Settings › Security, and a notice for an administrator without one. `SecondFactorScreensTests`.)*
 3. **A screen to turn it on** in the redesigned Studio profile — D-304. **DISCHARGED 2026-10-19:** My profile › Security turns it on and off, by the `ux-designer` agent at the owner's request (`SecondFactorScreensTests`).
 
