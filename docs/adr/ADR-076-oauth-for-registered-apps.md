@@ -211,9 +211,8 @@ signing Pro in afterwards.
    this condition fears** — *No app is registered here as 'arcgispro'*. To a portal Pro sends
    `client_id=arcgispro&expiration=129600`; `arcgisprodesktop` is what it sends to ArcGIS Online. Migration 176 registers
    both, and `OAuthConformanceTests.ArcGIS_Pros_own_sign_in_ends_in_a_token` walks each request. With it Pro signs a member
-   in through its own window, second factor included. **Still owed:** the same on the showcase, which serves v2.0.24 and
-   does not have the row: its switch must not be turned on before a release that carries migration 176, and stays the
-   owner's.)*
+   in through its own window, second factor included. **Still owed:** the same on the showcase. It serves v2.0.25 since
+   2026-12-31, which carries migration 176, so its switch may be turned on now; it stays the owner's.)*
 4. **Field Maps signs in on a device** against the showcase; and the owner supplies Survey123's
    client id, or confirms it, so it can ship registered too. *(Open — needs a device and the owner.)*
    **PARTLY DISCHARGED 2026-12-31**: Field Maps 26.3.2 on an Android emulator signed in to the showcase

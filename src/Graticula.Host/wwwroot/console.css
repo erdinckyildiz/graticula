@@ -7399,6 +7399,28 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 8px; }
 }
 
+/* Where the server holds several organizations the bar names this one, and below 1,560 pixels the sections were cut by 10
+   to 132 pixels ("Orga", v2.0.25 on the showcase). The search gives up width first and the organization's name shortens
+   with an ellipsis after it; the sections keep theirs. Below 1,100 the mark stands for the product's name, so the
+   organization's keeps some letters, and below 1,000 the search is as narrow as its word. */
+@media (min-width: 721px) and (max-width: 1560px) {
+  html:root header:has(#tenantName:not([hidden])):is(:has(#utilbar), :has(#globalSearch:not([hidden]))) {
+    grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr) auto auto; column-gap: 14px;
+  }
+  html:root header:has(#tenantName:not([hidden])) #utilbar > #tenantName { min-width: 0; overflow: hidden; }
+  html:root header:has(#tenantName:not([hidden])) #globalSearch input { width: 150px; max-width: none; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  :root header:has(#tenantName:not([hidden])) #brand .name { display: none; }
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  html:root header:has(#tenantName:not([hidden])):is(:has(#utilbar), :has(#globalSearch:not([hidden]))) { column-gap: 8px; }
+  html:root header:has(#tenantName:not([hidden])) #globalSearch input { width: 86px; }
+}
+/* The fade says that sections go on past the edge. On this bar they all fit, and it only paled the last one, or in a
+   right-to-left page the first. The line above them belonged to the row of their own they had before (ADR-187). */
+@media (min-width: 721px) { :root header #tabs { -webkit-mask-image: none; mask-image: none; border-top: 0; } }
+
 /* ── An item on a wide window (the redesign of 2026-11-02): no breadcrumb, a small thumbnail with a pencil, a title and one
       meta line, Open in Map Viewer / Share / ⋯ at the right, the tabs under it; Description and Layers on the left, Item
       information on the right. The bar's back arrow, which a phone draws too, is the way to the parent. ── */
