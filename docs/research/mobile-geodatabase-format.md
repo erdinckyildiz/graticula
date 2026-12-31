@@ -347,6 +347,11 @@ order is not significant.
 the same values read from Pro's own file print identically. The dataset's `RequiredGeodatabaseClientVersion` was left
 at this writer's 10.2 (the sample says 12.3, Pro 3.7 13.2) and Pro read it; **whether Field Maps needs it raised is not
 known** — no device was driven.
+*(Corrected 2026-12-31, measured on a device: Pro reads the values whatever that version says, and ArcGIS Field Maps 26.3.2
+does not. The same file, on the device, offered every value of a list offline at `10.2` and narrowed it at `12.3`, the
+version Esri's sample carries; nothing else was changed. A dataset with field groups is now written `12.3`. The same day:
+a feature class with no rows writes `<Extent xsi:nil='true'/>`, as the server's files do; without the element Field Maps
+refuses the file.)*
 
 **Read in (D-473, 2026-12-11).** The geodatabase reader takes both from a file geodatabase's catalogue: the
 `FieldGroups` element of the table's definition, and `GDB_Items.ContingentValues`, which GDAL's C# binding (3.13) has no

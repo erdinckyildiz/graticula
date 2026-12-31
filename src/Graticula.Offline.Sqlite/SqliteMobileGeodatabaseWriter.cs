@@ -104,6 +104,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
 
             string fields = string.Concat(layer.Fields.Select(f => ItemXml.Field(f, fieldDomains.GetValueOrDefault(f.Name))));
             (string groups, byte[]? contingentValues) = ContingentValuesOf(layer);
+            string client = groups.Length > 0 ? ItemXml.FieldGroupsClient : ItemXml.PlainClient;
             string subtypes = ItemXml.Subtypes(layer.Subtypes, layer.Fields, d => d.Name);
             int dsid = file.NextItemId;
             string itemName = $"main.{table}";
@@ -113,13 +114,13 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             {
                 fields += ItemXml.Field(new OfflineField(Shape, "esriFieldTypeGeometry", null, null, true, null), null);
                 (string uuid, int id) = WriteFeatureClassItem(
-                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2", groups, contingentValues, subtypes);
+                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, client, groups, contingentValues, subtypes);
                 itemUuid = uuid;
                 layerId = id;
             }
             else
             {
-                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2", groups, subtypes);
+                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, client, groups, subtypes);
                 itemUuid = file.Item("Table", itemName, "\\" + itemName, definition, contingentValues: contingentValues).Uuid;
             }
 
@@ -225,7 +226,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
 
         string reference = ItemXml.SpatialReference(geometry.Wkid, geometry.Geographic, geometry.Wkt, geometry.Grid);
         string extentXml = rows.Extent is null
-            ? string.Empty
+            ? ItemXml.NoExtent
             : ItemXml.Extent(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY, z?.Min, z?.Max, reference);
         string definition = ItemXml.FeatureClass(
             itemName, dsid, rows.ObjectId, fields, rows.GlobalId, changeTracked, clientVersion,
@@ -363,7 +364,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
 
         int dsid = file.NextItemId;
         string attachItemName = $"main.{attachTable}";
-        string definition = ItemXml.Table(attachItemName, dsid, "attachmentid", AttachmentItemFields(), "globalid", registered, "10.2");
+        string definition = ItemXml.Table(attachItemName, dsid, "attachmentid", AttachmentItemFields(), "globalid", registered, ItemXml.PlainClient);
         string attachUuid = file.Item("Table", attachItemName, "\\" + attachItemName, definition).Uuid;
         file.Relate("DatasetInFolder", file.Root, attachUuid);
         sync.Add(new ItemXml.SyncDataset(dsid, attachItemName, false, layer.Id, null, false, true, attachTable));

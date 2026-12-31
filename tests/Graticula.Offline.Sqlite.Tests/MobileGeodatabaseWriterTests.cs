@@ -240,6 +240,23 @@ public sealed class MobileGeodatabaseWriterTests
         Assert.InRange(shape.Envelope.MinY, 38.8, 39.0);
     }
 
+    /// <summary>
+    /// An area downloaded where a layer has no feature: its definition says the extent is nothing rather than leaving the
+    /// element out, which ArcGIS Field Maps 26.3.2 answers with <i>Geodatabase invalid XML</i> for the whole file.
+    /// </summary>
+    [Fact]
+    public async Task A_layer_with_no_rows_says_its_extent_is_nothing()
+    {
+        OfflineCopy copy = new(OfflineFixture.Service, "{}", [OfflineFixture.EmptyLayer], null);
+        string path = OfflineFixture.NewPath("empty.geodatabase");
+        await new SqliteMobileGeodatabaseWriter().WriteAsync(copy, path, CancellationToken.None);
+        using SqliteConnection db = OfflineFixture.Open(path);
+
+        string definition = (string)OfflineFixture.Scalar(db, "select Definition from GDB_Items where Name = 'main.graticula_test_offline_empty'")!;
+        Assert.Contains("</LengthFieldName><Extent xsi:nil='true'/><SpatialReference", definition, StringComparison.Ordinal);
+        Assert.Contains("<RequiredGeodatabaseClientVersion>10.2<", definition, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Rows_keep_their_values_and_types()
     {

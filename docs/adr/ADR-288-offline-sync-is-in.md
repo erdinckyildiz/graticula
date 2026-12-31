@@ -411,7 +411,10 @@ serves the same shape. None was stated by the owner.
    *(2026-12-31, Field Maps 26.3.2: **a layer nobody has put a row in could be downloaded and not opened** — "Geodatabase
    invalid XML". Such a layer states no extent, the file's reference was read from the extent, and a Web Mercator layer's
    file said 4326 beside Web Mercator's WKT. The file, the JSON replica and the reading of an upload now take the
-   reference the rows are read in. `OfflineReplicaTests.A_layer_with_no_rows_yet_keeps_its_reference_in_the_file`.)*
+   reference the rows are read in. `OfflineReplicaTests.A_layer_with_no_rows_yet_keeps_its_reference_in_the_file`.
+   The reference was one half: an area with no feature of a layer in it — an empty layer or an empty corner of a full
+   one — also left the layer's extent out of its definition, and that alone is refused. It is written as nothing now:
+   `MobileGeodatabaseWriterTests.A_layer_with_no_rows_says_its_extent_is_nothing`.)*
 6. **The writer's test vectors are this project's geometries**, and no file Esri wrote is committed. **DISCHARGED
    2026-11-15**, by reading the tree. `git ls-files` lists no `.geodatabase`, `.vtpk`, `.tpk`, `.mmpk` or `.mspk`, and the
    only binary test inputs are three `.sd` files of an earlier ADR, which are made by hand for the import reader's escapes.
