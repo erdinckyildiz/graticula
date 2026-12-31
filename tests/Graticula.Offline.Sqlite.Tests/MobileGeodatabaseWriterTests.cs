@@ -244,6 +244,24 @@ public sealed class MobileGeodatabaseWriterTests
     /// An area downloaded where a layer has no feature: its definition says the extent is nothing rather than leaving the
     /// element out, which ArcGIS Field Maps 26.3.2 answers with <i>Geodatabase invalid XML</i> for the whole file.
     /// </summary>
+    /// <summary>
+    /// Field Maps refuses a point outside a layer's GDB_Layers box, so the box covers the area the copy was taken for as
+    /// well as the rows in it — with one feature, or none, the rows alone left nowhere to add one (2026-12-31).
+    /// </summary>
+    [Fact]
+    public async Task A_layer_reaches_as_far_as_the_area_it_was_taken_for()
+    {
+        var area = new Envelope(3100500, 4700000, 3104000, 4702000);
+        OfflineLayer full = OfflineFixture.Copy(registered: false).Layers.First(l => l.Name == "offline_points" || l.Name.EndsWith("points", StringComparison.Ordinal));
+        OfflineCopy copy = new(OfflineFixture.Service, "{}", [full with { Area = area }, OfflineFixture.EmptyLayer with { Area = area }], null);
+        string path = OfflineFixture.NewPath("area.geodatabase");
+        await new SqliteMobileGeodatabaseWriter().WriteAsync(copy, path, CancellationToken.None);
+        using SqliteConnection db = OfflineFixture.Open(path);
+
+        Assert.Equal(new object?[] { 3100500.0, 4700000.0, 3105000.0, 4702500.0 }, OfflineFixture.Query(db, "select minx, miny, maxx, maxy from GDB_Layers where table_name = 'graticula_test_offline_points'")[0]);
+        Assert.Equal(new object?[] { 3100500.0, 4700000.0, 3104000.0, 4702000.0 }, OfflineFixture.Query(db, "select minx, miny, maxx, maxy from GDB_Layers where table_name = 'graticula_test_offline_empty'")[0]);
+    }
+
     [Fact]
     public async Task A_layer_with_no_rows_says_its_extent_is_nothing()
     {

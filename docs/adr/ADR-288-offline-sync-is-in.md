@@ -415,6 +415,12 @@ serves the same shape. None was stated by the owner.
    The reference was one half: an area with no feature of a layer in it — an empty layer or an empty corner of a full
    one — also left the layer's extent out of its definition, and that alone is refused. It is written as nothing now:
    `MobileGeodatabaseWriterTests.A_layer_with_no_rows_says_its_extent_is_nothing`.)*
+   *(2026-12-31, the same evening's third fault: **a point could be added offline only inside the box around the rows
+   already there.** Field Maps answered "The location is outside the map area" everywhere in an area with one feature.
+   It reads that limit from the layer's `GDB_Layers` box — changing that row alone in the downloaded file moved the
+   limit, and changing the definition's extent or the item's shape did not. The box now covers the area the copy was
+   taken for as well as its rows, in the layer's reference.
+   `MobileGeodatabaseWriterTests.A_layer_reaches_as_far_as_the_area_it_was_taken_for`.)*
 6. **The writer's test vectors are this project's geometries**, and no file Esri wrote is committed. **DISCHARGED
    2026-11-15**, by reading the tree. `git ls-files` lists no `.geodatabase`, `.vtpk`, `.tpk`, `.mmpk` or `.mspk`, and the
    only binary test inputs are three `.sd` files of an earlier ADR, which are made by hand for the import reader's escapes.

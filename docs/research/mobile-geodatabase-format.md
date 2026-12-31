@@ -78,7 +78,7 @@ payload    x0 y0 dx dy dx dy …   then z0 dz …   then m0 dm …         signe
 | Table | What it is | Written by the server as |
 |---|---|---|
 | `GDB_Items`, `GDB_ItemTypes`, `GDB_ItemRelationships`, `GDB_ItemRelationshipTypes` | The catalogue: one item per workspace, domain, dataset and (registered) replica, typed by fixed UUIDs, each with an XML definition | Item types and relationship types are fixed rows; items generated per layer |
-| `GDB_TableRegistry`, `GDB_ColumnRegistry`, `GDB_Layers`, `GDB_RowidGenerators`, `GDB_Tables_Last_Modified`, `GDB_TablesModified` | Registration of each table, its columns, its layer extent, and the next object id | Generated per layer |
+| `GDB_TableRegistry`, `GDB_ColumnRegistry`, `GDB_Layers`, `GDB_RowidGenerators`, `GDB_Tables_Last_Modified`, `GDB_TablesModified` | Registration of each table, its columns, its layer extent, and the next object id | Generated per layer. Field Maps lets a feature be added offline only inside the `GDB_Layers` box (observed 2026-12-31), so a copy's box covers the area it was taken for |
 | `GDB_ServiceItems` | **Each layer's REST JSON, as the service answers it**, plus the service's own | The layer documents this server already writes |
 | `GDB_EditingTemplates`, `…Relationships` | Feature templates (12.1 files only) | Empty is read |
 | `GDB_ReplicaLog`, `GDB_Metadata`, `GDB_Locators` | — | Empty |

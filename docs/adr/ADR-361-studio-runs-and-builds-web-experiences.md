@@ -3771,6 +3771,14 @@ is held at runtime on the server, and no migration.
    layers — because their web maps and layers live on the production portal and the copies ran on the fixture, which
    does not reach it. *Open:* the same widgets drawn with their data, which needs the copies' data sources pointed at
    data the fixture can read.
+   **DISCHARGED 2026-12-31**, drawn with data. The production portal was not read again: the 50 kept documents (40
+   experiences, 10 templates) were rewritten to 50 local layers and 93 local web maps and scenes, each layer with the
+   fields its experience names and 24 rows, and drawn on the fixture in the reader and in the builder. 100 pages, none
+   with a page error. The 76 boxes became 26, thirteen widgets seen in both: eight maps, a table, a search, a bookmark, a
+   swipe and a map-layers widget whose own document names no web map, layer or map widget (the swipe names a map widget
+   that has none), so they say that nothing is chosen yet, as they should. Every widget whose document names a source drew
+   it; 28 of the 29 maps the reader opened hold features. The rows are invented, so what this proves is that the widgets
+   draw, not that they show the numbers the originals did.
 3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
    opens in Studio; measured, both ways. **PARTLY DISCHARGED 2026-12-16.** An experience Studio's builder made and
    published on the fixture — text, map, legend, pie chart — was added to the QA portal (Enterprise 2025.2) as its data
