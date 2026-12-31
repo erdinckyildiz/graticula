@@ -65,10 +65,10 @@ public sealed class WebMapFormTests : ConsoleTest
         await Browser.EvaluateAsync<bool>(
             "(() => { const s = document.querySelector('[data-wmf-mode=visibilityExpression]'); s.value = 'expression';"
             + " s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-        await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "AreaGeodetic($feature) > 1"));
+        await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "TrackCurrentTime() > 1"));
         await ClickAsync("[data-wmf-act=test][data-wmf-prop=visibilityExpression]");
         await WaitForAsync(
-            "document.querySelector('.wmf-expr:has(textarea[data-wmf-expr=visibilityExpression]) .wmf-answer').textContent.includes('AreaGeodetic is not built')",
+            "document.querySelector('.wmf-expr:has(textarea[data-wmf-expr=visibilityExpression]) .wmf-answer').textContent.includes('TrackCurrentTime is not built')",
             "An expression calling a function Studio does not have did not say which.");
         await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "$feature.reading > 0"));
 
@@ -76,10 +76,11 @@ public sealed class WebMapFormTests : ConsoleTest
         await Browser.EvaluateAsync<bool>("(document.querySelector('[data-wmf-expr=valueExpression]').focus(), wmDrawLayerList(), true)");
         Assert.True(await Browser.EvaluateAsync<bool>("document.activeElement === document.querySelector('[data-wmf-expr=valueExpression]')"),
             "A redraw of the layer list took the focus out of the expression being written.");
-        // What the designer says is announced from a region outside the markup a redraw replaces (UX review, finding 7).
+        // What the designer says is announced from a region outside the markup a redraw replaces (UX review, finding 7). The
+        // assistant's own boxes (ADR-346) write their line where it stands, after they are drawn.
         Assert.True(await Browser.EvaluateAsync<bool>(
             "(() => { const r = document.getElementById('layerToolSays'); const tool = document.getElementById('layerTool');"
-            + " return r.getAttribute('aria-live') === 'polite' && !tool.contains(r) && !tool.querySelector('[aria-live], [role=status]'); })()"),
+            + " return r.getAttribute('aria-live') === 'polite' && !tool.contains(r) && !tool.querySelector(':is([aria-live], [role=status]):not(.assthelp-says)'); })()"),
             "The designer's status is not a live region outside #layerTool, or a live region is drawn inside it.");
 
         // The preview is the card's markup for the sample, and follows what is typed (UX review, finding 2).

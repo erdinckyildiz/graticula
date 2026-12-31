@@ -221,21 +221,34 @@ public static class GeocodeServerWriter
     /// <summary>
     /// Whether a street's number is written before it — <i>10 Fifth Avenue</i>, not <i>Fifth Avenue 10</i>. INFERRED
     /// (ADR-326 §5.9): an English street type as the last word says the address is written the English way; every
-    /// other street keeps the number after it, as Turkish, German and most of Europe write it.
+    /// other street keeps the number after it, as Turkish, German and most of Europe write it. A direction after the type
+    /// (<i>212 Lake Merced Hill St North</i>) is not the last word for this.
     /// </summary>
     private static bool NumberFirst(string street)
     {
-        int space = street.TrimEnd().LastIndexOf(' ');
-        string last = (space < 0 ? street : street[(space + 1)..]).TrimEnd('.').Trim().ToUpperInvariant();
+        string[] words = street.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int last = words.Length - 1;
 
-        return space > 0 && EnglishStreetTypes.Contains(last);
+        if (last > 1 && Directions.Contains(words[last].TrimEnd('.').ToUpperInvariant()))
+        {
+            last--;
+        }
+
+        return last > 0 && EnglishStreetTypes.Contains(words[last].TrimEnd('.').ToUpperInvariant());
     }
+
+    private static readonly HashSet<string> Directions = new(StringComparer.Ordinal)
+    {
+        "NORTH", "SOUTH", "EAST", "WEST", "N", "S", "E", "W", "NE", "NW", "SE", "SW",
+        "NORTHBOUND", "SOUTHBOUND", "EASTBOUND", "WESTBOUND",
+    };
 
     private static readonly HashSet<string> EnglishStreetTypes = new(StringComparer.Ordinal)
     {
         "STREET", "ST", "AVENUE", "AVE", "AV", "ROAD", "RD", "LANE", "LN", "DRIVE", "DR", "BOULEVARD", "BLVD", "WAY",
         "COURT", "CT", "PLACE", "PL", "TERRACE", "CRESCENT", "CLOSE", "GROVE", "HIGHWAY", "HWY", "PARKWAY", "PKWY",
-        "SQUARE", "SQ",
+        "SQUARE", "SQ", "TER", "CRES", "ALLEY", "ALY", "CIRCLE", "CIR", "LOOP", "WALK", "PATH", "PLAZA", "PLZ", "TRAIL", "TRL",
+        "TURNPIKE", "TPKE", "EXPRESSWAY", "EXPY", "FREEWAY", "FWY", "CROSSING", "XING",
     };
 
     /// <summary>The place's labels: the long one, the one without the country, and the short one.</summary>

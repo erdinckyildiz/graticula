@@ -241,7 +241,7 @@ public sealed class FormItemPageTests : ConsoleTest
 
             // The proportion is drawn as a bar with its words, not as the browser's meter.
             Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#docFormResults meter').length"));
-            Assert.Equal("Ağır: 1 of 1", await Browser.EvaluateAsync<string>(
+            Assert.Equal("1 of 1 answers", await Browser.EvaluateAsync<string>(
                 "document.querySelectorAll('.formsum[data-question=hasar] .formbar[role=img]')[1].getAttribute('aria-label')"));
 
             // What the client records and what the form works out are not answers, and have no column.
@@ -323,7 +323,7 @@ public sealed class FormItemPageTests : ConsoleTest
 
             // Two cards in the order they were added, the second marked as shown by a rule.
             string[] cards = await Browser.EvaluateAsync<string[]>(
-                "[...document.querySelectorAll('#fdCanvas .fdq .fdqlabel')].map(e => e.textContent.replace('*', '').trim())") ?? [];
+                "[...document.querySelectorAll('#fdCanvas .fdq .fdqlabel bdi')].map(e => e.textContent.trim())") ?? [];
             Assert.Equal(["Hasar var mı", "Hasarı anlatın"], cards);
 
             // The canvas is one tab stop; Delete deletes the focused card and Undo, beside the line that says so, brings it back.

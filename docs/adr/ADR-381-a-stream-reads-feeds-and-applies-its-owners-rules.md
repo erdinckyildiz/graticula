@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on what is computed and kept (tested and measured) · `MEDIUM` on the figures and choices of §5.9, which are ours |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | [ADR-324](ADR-324-a-stream-service-is-fed-over-http.md) §5.10 in part: processing is offered. It also widens §5.5's `where` |
 | **Superseded by** | — |
 
@@ -124,7 +124,7 @@ rule, and the stream's page says so. A layer or an address that fails does not h
 feed was last read, and the latest alerts. Its dialog has a section for each part of §5.1, reads the address on demand, and makes the layer
 that an alert or the history needs, with the right fields.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) The figures: 10 seconds, eight feeds, 10 MB, 20,000 entries and polygons, 20 of each rule, 30 days and 10,000 alerts. (b) The order of §5.3.
 (c) A feed is lenient. (d) A separate switch for private feed addresses. (e) Rules are seen and changed by who manages the item, not by who

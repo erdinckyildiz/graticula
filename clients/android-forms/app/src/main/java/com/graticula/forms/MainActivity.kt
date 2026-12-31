@@ -10,9 +10,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 
 /** The screens, as a stack held here: the app is small enough that a navigation library would be the larger part. */
@@ -46,6 +48,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             GraticulaTheme {
                 BackHandler(enabled = stack.size > 1) { pop() }
+                // The status bar's icons are dark on the white screens and light over the blue bar.
+                val white = stack.last().let { it is Screen.Welcome || it is Screen.Done }
+                SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = white }
                 when (val s = stack.last()) {
                     is Screen.Welcome -> WelcomeScreen(this)
                     is Screen.Forms -> FormsScreen(this)

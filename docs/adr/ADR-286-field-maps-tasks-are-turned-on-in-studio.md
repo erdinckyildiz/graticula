@@ -73,7 +73,7 @@ tasks are for, so it is kept and not argued here.
 | Claim | Evidence | Source |
 |---|---|---|
 | The task fields and their lists | `esritask_type` (integer, coded), `esritask_assignee` (string 255, coded, code = the ArcGIS username), `esritask_status` (integer, coded 0 Unassigned, 1 Assigned, 2 In Progress, 3 Completed), plus priority (0–4), due date, description and notes (string 4000). Required: type, assignee, status, each with a list. | Esri, *Field Maps — Prepare tasks* and *Configure tasks* (public documentation, read 2026-11-08) |
-| What Designer sends to make a task layer | Its `addToDefinition` captured on ArcGIS Enterprise 2025.2 (Field Maps Designer 25.2.3): the fields above, `typeIdField: esritask_status` with feature types per status, `hasAttachments: true`, domain names `ESRITASK_<FIELD>_DOMAIN_<guid>`. The QA portal's hosting server then failed every layer creation with its own internal error, so Designer never finished there. | Aecon QA portal (owner's permission, 2026-11-08), request read from the browser |
+| What Designer sends to make a task layer | Its `addToDefinition` captured on ArcGIS Enterprise 2025.2 (Field Maps Designer 25.2.3): the fields above, `typeIdField: esritask_status` with feature types per status, `hasAttachments: true`, domain names `ESRITASK_<FIELD>_DOMAIN_<guid>`. The QA portal's hosting server then failed every layer creation with its own internal error, so Designer never finished there. | The organization's QA portal (owner's permission, 2026-11-08), request read from the browser |
 | Designer cannot configure a layer of this server | A map on the QA portal holding a Graticula layer: Designer greyed the layer out and logged *Unable to load serviceItemId* — it resolves the layer's item in its own portal. | Same session |
 | The configuration's shape | Of 594 public web maps on ArcGIS Online with the `Collector` keyword, 9 held `tasks-configuration.json`. Read **for structure only**: `version`, `layerId` (the operational layer's id), `displayOptions` (filters, URL-encoded SQL with `CURRENT_USER`), `expressionInfos` (Arcade), `featureActions`, `featureActionLayouts`, `fieldSchema` (the three fields by their list names, status with a `keyMap`), `groupOptions`. The maps' items carry the type keyword `Tasks`. **No file was copied; the downloaded files were deleted.** | arcgis.com public items, 2026-11-08 (§3, the disclosure) |
 | A file written here works | On dev, Field Maps 26.2.2 (Android emulator) signed in as an org member opened a map configured from Studio: *Assigned to me (1)*, the task's type by its list name, the Assigned layout's Start, then Finish — status 1 → 2 → 3 written to the layer. *Pick up* on an unassigned task wrote the member's username and status 1. The *Tasks* filter in Field Maps' map search found the maps carrying the keyword. | dev.graticula.com, 2026-11-08 |
@@ -152,8 +152,15 @@ condition 5 (Field Maps' sign-in and Collect), [ADR-215](ADR-215-what-arcgis-ign
 
 1. **Measured on a device again after any change to the writer** — a Field Maps release that stops showing a configured
    map's tasks is found by this, not by a user. Discharged for the first version by §4's device row.
+   **DISCHARGED 2026-12-31** for the writer as it stands: it was measured on Field Maps 26.3.2, a later version than the first
+   measurement's (condition 2). The rule itself does not end — whoever changes `FieldMapsTasks` measures again on a device.
 2. **A Field Maps version other than 26.2.2 opens a Studio-configured map and shows its tasks**, within the next Field
    Maps upgrade on the emulator.
+   **DISCHARGED 2026-12-31**, Field Maps 26.3.2 on the emulator against the development deployment. A new hosted layer and web
+   map were given tasks by Studio's own route (`PUT /content/webmaps/{id}/tasks`: two types, one assignee) and shared for
+   editing with the member's group. The member's map opened with *Assigned to me (1)*; the task offered *Start*, *Status* and
+   *Directions*; *Start* set the row's status from 1 to 2 and offered *Finish*, which set it to 3; the list then read
+   *Assigned to me (0)*. The rows were read back from the server after each step.
 3. **The owner confirms the INFERRED parts**: where the screen sits (the map's Settings, not the layer's), the domain
    naming `<field>_<layer id>`, that turning off removes only the configuration, and the clean-room reading of §3.
    **DISCHARGED 2026-11-08:** *"Yazsın"* for the configuration and its disclosed derivation; *"ArcGIS ile aynı olsun"*

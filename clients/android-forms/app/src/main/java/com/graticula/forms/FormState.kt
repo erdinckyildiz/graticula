@@ -200,6 +200,10 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             "integer" -> if (v.toLongOrNull() == null) return t("Enter a whole number.")
             "decimal", "range" -> if (v.toDoubleOrNull() == null) return t("Enter a number.")
         }
+        if (q.type == "geotrace" || q.type == "geoshape") {
+            val need = Vertices.needed(q.type)
+            if (Vertices.parse(v).size < need) return t("Add at least {0} points.", need)
+        }
         val c = q.constraint ?: return null
         val ok = runCatching { Expr.bool(c, scope(inst, q.name)) }.getOrDefault(true)
         return if (ok) null else pick(q.constraintMessages).ifEmpty { t("This answer is not allowed.") }
@@ -233,7 +237,7 @@ class FormState(val form: FormDoc, val language: String, private val username: S
         val attachments = JSONArray()
 
         fun emit(inst: Instance, repeat: String) {
-            val layer = form.layers.firstOrNull { it.repeat == repeat } ?: throw IllegalStateException("No layer for ${repeat.ifEmpty { "the form" }}.")
+            val layer = form.layers.firstOrNull { it.repeat == repeat } ?: throw IllegalStateException(t("No layer for {0}.", repeat.ifEmpty { form.title }))
             val attributes = JSONObject().put("globalid", inst.id)
             inst.parent?.let { attributes.put("parentglobalid", it.id) }
             var geometry: JSONObject? = null
@@ -347,12 +351,23 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             else -> v
         }
 
-        /** `lat lon [alt acc]` → an ArcGIS point in WGS 84, as `fill.js` `geometryOf` writes it. */
+        /**
+         * A location answer as an ArcGIS geometry in WGS 84, as `fill.js` `geometryOf` writes it: a point, a line of one
+         * path, or an area of one ring, closed when the person did not close it.
+         */
         fun geometryOf(type: String, v: String): JSONObject? {
-            if (type != "geopoint") return null
-            val p = v.trim().split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
-            if (p.size < 2) return null
-            return JSONObject().put("x", p[1]).put("y", p[0]).put("spatialReference", JSONObject().put("wkid", 4326))
+            val points = Vertices.parse(v)
+            if (points.isEmpty()) return null
+            val sr = JSONObject().put("wkid", 4326)
+            if (type == "geopoint") return JSONObject().put("x", points[0].lon).put("y", points[0].lat).put("spatialReference", sr)
+            val xy = points.mapTo(ArrayList()) { listOf(it.lon, it.lat) }
+            if (type == "geoshape" && xy.first() != xy.last()) xy.add(xy.first())
+            val path = JSONArray().also { p -> xy.forEach { p.put(JSONArray().put(it[0]).put(it[1])) } }
+            return when (type) {
+                "geotrace" -> JSONObject().put("paths", JSONArray().put(path)).put("spatialReference", sr)
+                "geoshape" -> JSONObject().put("rings", JSONArray().put(path)).put("spatialReference", sr)
+                else -> null
+            }
         }
     }
 }

@@ -986,7 +986,7 @@
     try {
       const runs = clbList((await clbAsk(`${at}/workspaces/${w.id}/syncStatus`)).status);
       if (clbForm !== form) return;
-      clbOpen({ title, back, wide: true, body: runs.length ? `<p translate="no"><b>${h(w.name)}</b></p><div class="clbruns">${runs.map(r => {
+      clbOpen({ title, back, wide: true, body: runs.length ? `<p translate="no"><b translate="no">${h(w.name)}</b></p><div class="clbruns">${runs.map(r => {
         const [cls, say] = CLB_RUN[r.status] || ["p-private", r.status];
         const other = clbPerson(r.participantIds?.[0])?.portalInfo.name;
         return `<details data-clb-run="${h(r.syncId)}"><summary><span class="pill ${cls}">${h(say)}</span> <span>${h(clbTime(r.startTime))}</span>

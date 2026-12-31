@@ -800,6 +800,7 @@ public abstract class ConsoleTest : IAsyncLifetime
     {
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(without);
+        await WarmAsync();
 
         if (cookie is not null)
         {
@@ -844,8 +845,6 @@ public abstract class ConsoleTest : IAsyncLifetime
         // about one run in three, naming a different service each time. A blank
         // page in between makes every open mean what every test here assumes it
         // means: a fresh document at this address.
-        await WarmAsync();
-
         await Browser.NavigateAsync("about:blank");
         await Browser.NavigateAsync(Root + address);
     }
@@ -861,6 +860,7 @@ public abstract class ConsoleTest : IAsyncLifetime
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(address);
+        await WarmAsync();
 
         string plant = Plant(token, []);
 
@@ -869,8 +869,6 @@ public abstract class ConsoleTest : IAsyncLifetime
             await Browser.PlantAsync(plant);
             _planted = plant;
         }
-
-        await WarmAsync();
 
         Uri root = new(Root);
         await Browser.NavigateAsync("about:blank");
@@ -912,6 +910,12 @@ public abstract class ConsoleTest : IAsyncLifetime
     /// exists to absorb and it goes round again. Three attempts, because a browser that cannot
     /// settle in three is a browser with a different problem and should say so through the
     /// test rather than here.
+    /// </para>
+    /// <para>
+    /// <b>As nobody, before the token is planted — 2026-12-31, D-201.</b> It warmed as the reader under test, and
+    /// Server and System send a reader who may not enter them back to Studio. That navigation met the warm-up's own next
+    /// one, and Chrome then never answered <c>Page.navigate</c>: the tests of members and of other organizations failed
+    /// after thirty seconds on CI's Linux, a few of them on each run, while the page was running no script.
     /// </para>
     /// <para>
     /// <b>What this is not.</b> It is not a retry of the assertion and does not touch what a
@@ -1204,6 +1208,12 @@ public abstract class ConsoleTest : IAsyncLifetime
             // <b>A write a test let through on purpose — ADR-218's pin.</b> Empty unless the test sets it after the page
             // opens, and matched against the address, so a test can let exactly its own route reach the server and still
             // have every other click trapped. The test that does so owes the server its undo.
+            // A layer's `query` sent as a form is a read: the scene library asks every one so, because a filter or a shape
+            // outgrows an address.
+            if (method === "POST" && /\/query(\?|$)/.test(url)) {
+              return real(input, init);
+            }
+
             if (method !== "GET" && method !== "HEAD"
                 && (window.__letWritesTo || []).some(part => url.includes(part))) {
               window.__writes.push(method + " " + url + " (sent)");

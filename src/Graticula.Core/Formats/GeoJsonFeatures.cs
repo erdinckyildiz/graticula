@@ -95,7 +95,7 @@ public sealed class InferredColumn
         }
     }
 
-    /// <summary>Says the source declared this column's type (<see cref="DeclaredDates"/>, <see cref="DeclaredTypes"/>).</summary>
+    /// <summary>Says the source declared this column's type (<see cref="DeclaredFields"/>, <see cref="DeclaredTypes"/>).</summary>
     /// <param name="type">The type.</param>
     public void Declare(FieldType type) => _declared = type;
 
@@ -153,12 +153,12 @@ public sealed class InferredColumn
     }
 }
 
-/// <summary>Whether the source said this column holds dates — the import reader's header, a field typed <c>Date</c> or <c>DateTime</c>.</summary>
-public static class DeclaredDates
+/// <summary>What the source said each column holds — the import reader's header, by OGR's name of the field's type.</summary>
+public static class DeclaredFields
 {
     /// <summary>
-    /// Marks every column the import reader's header types <c>Date</c> or <c>DateTime</c>, so it is created as a date
-    /// when every value it held reads as one, and as text otherwise.
+    /// Marks every column the import reader's header types <c>Date</c>, <c>DateTime</c>, <c>Real</c> or <c>String</c>, so
+    /// it is created so when every value it held is of that type, and as inferred otherwise.
     /// </summary>
     /// <param name="header">The reader's header line: <c>{ "fields": [ { "name", "type" } ] }</c>.</param>
     /// <param name="columns">The columns inferred from the rows, by name.</param>
@@ -167,8 +167,13 @@ public static class DeclaredDates
     /// landed as a text column, because the reader hands every value it does not type as OGR's text
     /// (<c>2026/11/20 08:48:03+00</c>) and the columns were inferred from the values alone; ArcGIS Map Viewer then
     /// offered string operators for it. A shapefile's <c>Date</c> field came in the same way.
+    /// <para>
+    /// <b>Numbers and texts, found 2026-12-31 the same way (ADR-312 condition 8):</b> a <c>Double</c> field Pro published
+    /// whose heights were 8 and 22 landed as an integer column, which then takes no 8.5; and a text field with no value yet
+    /// was an integer too. Integers are not declared, for <see cref="DeclaredTypes"/>' reason.
+    /// </para>
     /// </remarks>
-    public static void DeclareDates(JsonElement header, IReadOnlyDictionary<string, InferredColumn> columns)
+    public static void Declare(JsonElement header, IReadOnlyDictionary<string, InferredColumn> columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
 
@@ -183,10 +188,17 @@ public static class DeclaredDates
         {
             if (field.ValueKind == JsonValueKind.Object
                 && field.TryGetProperty("name", out JsonElement name) && name.GetString() is { } named
-                && field.TryGetProperty("type", out JsonElement type) && type.GetString() is "Date" or "DateTime"
+                && field.TryGetProperty("type", out JsonElement type)
+                && (type.GetString() switch
+                {
+                    "Date" or "DateTime" => FieldType.Date,
+                    "Real" => FieldType.Double,
+                    "String" => FieldType.Text,
+                    _ => (FieldType?)null,
+                }) is { } declared
                 && columns.TryGetValue(named, out InferredColumn? column))
             {
-                column.Declare(FieldType.Date);
+                column.Declare(declared);
             }
         }
     }
@@ -498,7 +510,20 @@ public static class GeoJsonFeatures
         return true;
     }
 
-    /// <summary>Finds the feature array, and refuses a declared CRS.</summary>
+    /// <summary>
+    /// Whether the 2008 draft's <c>crs</c> member names WGS 84 longitude and latitude. The draft fixed the order of a
+    /// position as easting then northing whatever the name says, so <c>EPSG:4326</c> here is the same thing as <c>CRS84</c>.
+    /// </summary>
+    private static bool SaysWgs84(JsonElement crs) =>
+        crs.ValueKind == JsonValueKind.Object
+        && crs.TryGetProperty("type", out JsonElement type) && type.ValueKind == JsonValueKind.String && type.GetString() == "name"
+        && crs.TryGetProperty("properties", out JsonElement properties) && properties.ValueKind == JsonValueKind.Object
+        && properties.TryGetProperty("name", out JsonElement name) && name.ValueKind == JsonValueKind.String
+        && name.GetString()!.ToUpperInvariant()
+            is "URN:OGC:DEF:CRS:OGC:1.3:CRS84" or "URN:OGC:DEF:CRS:OGC::CRS84" or "OGC:CRS84" or "CRS84"
+            or "HTTP://WWW.OPENGIS.NET/DEF/CRS/OGC/1.3/CRS84" or "EPSG:4326" or "URN:OGC:DEF:CRS:EPSG::4326";
+
+    /// <summary>Finds the feature array, and refuses a declared CRS other than WGS 84.</summary>
     private static bool TryFeatureArray(JsonElement json, out JsonElement features, out string? error)
     {
         features = default;
@@ -515,7 +540,12 @@ public static class GeoJsonFeatures
         // author believes their coordinates are in something other than 4326.
         // Ignoring it publishes their data in the wrong place on the map; RFC
         // 7946 removed the member for exactly this reason.
-        if (json.TryGetProperty("crs", out JsonElement crs) && crs.ValueKind != JsonValueKind.Null)
+        //
+        // <b>Unless it says the thing RFC 7946 requires.</b> GDAL writes `CRS84` into every
+        // GeoJSON file it makes, and open-data portals copy it: found 2026-12-31 on a city's own
+        // street file (ADR-380 condition 4). That declaration is WGS 84 longitude and latitude in
+        // so many words, and refusing it told its author to reproject to what they already had.
+        if (json.TryGetProperty("crs", out JsonElement crs) && crs.ValueKind != JsonValueKind.Null && !SaysWgs84(crs))
         {
             error =
                 "This file declares a 'crs' member. RFC 7946 removed it and requires WGS 84 "

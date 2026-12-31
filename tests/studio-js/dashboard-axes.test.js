@@ -64,3 +64,13 @@ test("a current-family guide keeps its width, its label's side and its hover tex
   assert.equal(g.hover, "Hover");
   assert.equal(g.band, false);
 });
+
+test("a range guide is a fill with its author's opacity, in front or behind, and an unnamed one shows no name", () => {
+  const guide = extra => ({ type: "chartGuide", start: 0, end: 50, visible: true, name: "default", style: { type: "esriSFS", color: [255, 0, 0, 25.5] }, ...extra });
+  const w = { chartConfig: { axes: [{}, { guides: [guide({ above: true }), guide({ above: false, label: { text: "Good", color: [1, 2, 3, 255] } })] }] } };
+  const [front, behind] = D.chartSpec({ raw: w, datasets: [] }).guides;
+  assert.deepEqual([front.band, front.front, front.label, front.hover], [true, true, "", ""]);
+  assert.match(front.colour, /0\.1\)/);
+  assert.deepEqual([behind.front, behind.label], [false, "Good"]);
+  assert.ok(behind.labelColour);
+});

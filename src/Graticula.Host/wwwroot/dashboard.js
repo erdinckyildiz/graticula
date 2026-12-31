@@ -1042,7 +1042,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = text;
-        b.setAttribute("aria-label", `${text}, ${label}, as CSV`);
+        b.setAttribute("aria-label", GraticulaI18n.t("{0}, {1}, as CSV", GraticulaI18n.t(text), label));
         b.addEventListener("click", () => downloadCsv(widget, kind, b));
         bar.appendChild(b);
       };
@@ -1431,16 +1431,18 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       const { columns, rows } = await widgetRows(widget, "summary", cap);
       if (!rows.length) { host.innerHTML = `<p class="dbTableNote">No rows.</p>`; return; }
       const shown = rows.slice(0, cap);
-      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statisticDefinitions || [];
-      const STAT = { count: "Count", sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", stddev: "Standard deviation", var: "Variance" };
+      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statistics || [];
+      const STAT = { count: f => `Count of ${f}`, sum: f => `Sum of ${f}`, avg: f => `Average of ${f}`, min: f => `Minimum of ${f}`, max: f => `Maximum of ${f}`, stddev: f => `Standard deviation of ${f}`, var: f => `Variance of ${f}` };
       for (const c of columns) {
         const st = stats.find(x => x.outStatisticFieldName === c.name);
-        if (st) c.label = `${STAT[st.statisticType] || st.statisticType} of ${st.onStatisticField}`;
+        if (st) { c.stat = true; c.label = STAT[st.statisticType] ? STAT[st.statisticType](st.onStatisticField) : `${st.statisticType} (${st.onStatisticField})`; }
         c.num = shown.every(r => r[c.name] === null || r[c.name] === undefined || r[c.name] === "" || typeof r[c.name] === "number" || /^[-+−]?[\d.,\s\u00a0\u202f]+%?$/.test(String(r[c.name])));
       }
+      // A statistic, and any number with decimals, as the chart's own labels write it; a whole number may be a code or a year.
+      const cell = (c, v) => (typeof v === "number" && (c.stat || !Number.isInteger(v)) ? v.toLocaleString(LOCALE, { maximumFractionDigits: 3 }) : v);
       const esc = v => String(v === null || v === undefined ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       host.innerHTML = `<table class="dbDataTable"><thead><tr>${columns.map(c => `<th scope="col"${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
-        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(cell(c, r[c.name]))}</td>`).join("")}</tr>`).join("")}</tbody></table>
         <p class="dbTableNote">${rows.length > cap ? `The first ${cap.toLocaleString(LOCALE)} of ${rows.length.toLocaleString(LOCALE)} rows.` : `${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"}.`}</p>`;
     } catch (e) {
       host.innerHTML = `<p class="dbTableNote">${String((e && e.message) || e).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`;
@@ -1511,10 +1513,13 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
    * A row of buttons for a selector (`displayType: "button_bar"`, 44 category selectors and 2 date selectors): each a
    * toggle, `aria-pressed`, in a group named by the selector.
    */
-  function buttonBar(id, label, items, isOn) {
-    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+  /** A selector's name is its author's words when it has any, and only our word for its kind when it has none. */
+  const ownName = widget => (D.stripTags(widget.caption) || widget.name ? ' translate="no"' : "");
+
+  function buttonBar(id, label, items, isOn, own) {
+    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label"${own}>${h(label)}</span>
       <div class="dbButtonBar" role="group" aria-labelledby="${h(id)}-label">${items.map((o, i) =>
-        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}">${h(o.label)}</button>`).join("")}</div></div>`;
+        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}" translate="no">${h(o.label)}</button>`).join("")}</div></div>`;
   }
 
   /**
@@ -1542,7 +1547,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     body.onchange = null;
     body.onclick = null;
     if (named.display === "button_bar") {
-      fill(body, buttonBar(id, label, items, isOn));
+      fill(body, buttonBar(id, label, items, isOn, ownName(widget)));
       body.onclick = e => {
         const b = e.target.closest("button[data-v]");
         if (!b) return;
@@ -1554,12 +1559,12 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       return;
     }
     if (named.display === "list") {
-      fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">${items.map((o, i) =>
-        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div></fieldset></div>`);
+      fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend><div class="opts">${items.map((o, i) =>
+        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}</div></fieldset></div>`);
       body.onchange = e => { if (e.target.name === id) pick(e.target.value); };
       return;
     }
-    fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
+    fill(body, `<div class="dbSelector"><label for="${h(id)}"${ownName(widget)}>${h(label)}</label><select id="${h(id)}">${items.map(o =>
       `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
     body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
@@ -1895,19 +1900,49 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       const cTitle = categoryTitle ? (flat
         ? `<text class="axisTitle" transform="translate(${(titleRoom(axes.category.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`
         : `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`) : "";
-      // Guides: a line at a value or a band between two, under the marks, with its label at the left.
-      let guides = "";
+      // Guides: a line at a value or a band between two, behind the marks or in front of them as the author chose.
+      // Their labels stand over everything, outside the clip: beside the line where there is room, else past it, and
+      // stepped clear of the labels already there (ADR-356, second review).
+      let behind = "", before = "", guideText = "";
+      const said = [];
+      const clear = (x, y, w) => !said.some(b => x < b.x + b.w && x + w > b.x && y < b.y + 13 && y + 13 > b.y);
+      const guideLabel = (g, end, x, tops, title, ink) => {
+        const w = g.label.length * 6.2, left = end ? x - w : x, fits = y => y >= 0 && y + 13 <= padT + ih;
+        const steps = [...tops];
+        for (let i = 1; i < 12; i++) steps.push(tops[tops.length - 1] + i * 13, tops[0] - i * 13);
+        const y = steps.find(t => fits(t) && clear(left, t, w)) ?? tops[0];
+        said.push({ x: left, y, w });
+        guideText += `<text class="guide" x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}"${end ? ' text-anchor="end"' : ""}${ink} translate="no">${title}${h(g.label)}</text>`;
+      };
+      // A front guide leaves the marks under it their clicks and their own words; its text is read on its edge, on its
+      // label and wherever no mark lies.
+      const reach = (g, title, shape, edges) => {
+        if (!g.front || !title) return;
+        behind += shape.replace(/ fill="[^"]*"/, "").replace("/>", ` fill="transparent">${title}</rect>`);
+        before += edges.map(([x1, y1, x2, y2]) => `<line class="guideEdge" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="transparent" stroke-width="8" pointer-events="stroke">${title}</line>`).join("");
+      };
       for (const g of spec.guides) {
+        let guides = "";
+        const title = g.hover ? `<title translate="no">${h(g.hover)}</title>` : "";
+        // The author's label colour, moved only as far as it must to read on this dashboard's surface.
+        const inkOf = g.labelColour ? D.nearestReadable(safeColour(g.labelColour), surfaceColour(body.closest(".dbWidget") || undefined), 4.5) : "";
+        const ink = inkOf ? ` style="fill:${inkOf}"` : "";
         if (flat) {
           const a = padL + scale(Math.min(g.from, g.to)), b = padL + scale(Math.max(g.from, g.to));
-          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="1.5"/>`;
+          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}">${title}</rect>`
+            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
+          reach(g, title, `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}"/>`, g.band ? [[a, padT, a, padT + ih], [b, padT, b, padT + ih]] : [[a, padT, a, padT + ih]]);
+          const seen = b >= padL && a <= padL + iw, end = Math.max(a, padL) + 4 + g.label.length * 6.2 > padL + iw + padR;
+          if (g.label && seen) guideLabel(g, end, end ? Math.min(a, padL + iw) - 4 : Math.max(a, padL) + 4, [padT + 2], title, ink);
         } else {
           const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
-          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${g.hover ? `<title>${h(g.hover)}</title>` : ""}</line>`;
-          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end">${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}">${h(g.label)}</text>`;
+          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}">${title}</rect>`
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${title}</line>`;
+          reach(g, title, `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}"/>`, g.band ? [[padL, a, padL + iw, a], [padL, b, padL + iw, b]] : [[padL, a, padL + iw, a]]);
+          const seen = b >= padT && a <= padT + ih, top = Math.max(a, padT);
+          if (g.label && seen) guideLabel(g, g.right, g.right ? padL + iw - 4 : padL + 4, [top - 14, top + 3], title, ink);
         }
+        if (g.front) before += guides; else behind += guides;
       }
       let marks = "";
       const valueLabels = bars.length === 1 && !stacked && !lines.length;
@@ -1968,7 +2003,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       // Marks outside an author's bounds are cut at the plot's edge, as ArcGIS cuts them.
       const clip = `<clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${iw}" height="${ih}"/></clipPath>`;
       const name = (typeof widget.raw.accessibleName === "string" && widget.raw.accessibleName.trim()) || D.stripTags(widget.caption) || widget.name || "Serial chart";
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${guides}${marks}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${behind}${marks}${before ? `<g pointer-events="none">${before}</g>` : ""}</g>${guideText ? `<g>${guideText}</g>` : ""}<g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
     });
 
     if (pickable) {
@@ -1985,7 +2020,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
         const f = fieldOf(info, spec.categoryField);
         await select(widget.id, same ? null : { min: from, max: to, fieldType: f ? f.type : "esriFieldTypeDate", field: spec.categoryField, label: c.label });
       };
-      body.onclick = e => pick(e.target);
+      // A guide's edge or label over a mark does not take the mark's click.
+      const under = e => (e.target.closest(".guide, .guideEdge") && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest(".bar[data-cat]"))) || e.target;
+      body.onclick = e => pick(under(e));
       body.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".bar")) { e.preventDefault(); pick(e.target); } };
     }
   };
@@ -2355,7 +2392,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const head = columns.map((c, ci) => {
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
       const arrow = now === "ascending" ? "▲" : now === "descending" ? "▼" : "";
-      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}"><span translate="no">${h(c.label)}</span>${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
     }).join("");
     const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
     const stopAt = first === undefined ? order[0] : first;
@@ -2591,7 +2628,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     }
 
     if (display === "dropdown" && !multiple) {
-      fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label>
+      fill(body, `<div class="dbSelector"><label for="${h(id)}"${ownName(widget)}>${h(label)}</label>
         <select id="${h(id)}">${allowNone ? `<option value="">All</option>` : ""}${options.map((o, i) =>
           `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
       body.onchange = e => {
@@ -2605,7 +2642,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const kind = multiple ? "checkbox" : "radio";
     if (display === "button_bar") {
       const items = options.map((o, i) => ({ value: String(i), label: o.label }));
-      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value))));
+      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value)), ownName(widget)));
       body.onchange = null;
       body.onclick = e => {
         const b = e.target.closest("button[data-v]");
@@ -2630,9 +2667,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       // that summary together.
       const names = options.filter(o => chosen.has(valueKey(o.value))).map(o => o.label);
       const held2 = state.drawn.get(widget.id);
-      fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+      fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label"${ownName(widget)}>${h(label)}</span>
         <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
-        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
+        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}</div>
         </details></div>`);
       wireSearch(widget, body, ".opts > label");
       const drop = body.querySelector("details.dbDrop");
@@ -2647,9 +2684,9 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
       };
       return;
     }
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
       ${!multiple && allowNone ? `<label data-keep><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
-      ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}
+      ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> <span translate="no">${h(o.label)}</span></label>`).join("")}
       </div></fieldset></div>`);
     wireSearch(widget, body, ".opts > label:not([data-keep])");
     body.onchange = e => {
@@ -2692,7 +2729,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     };
     const parts = spec.range ? [["min", ", from", now.min], ["max", ", to", now.max]] : [["v", "", now.min !== "" && now.min !== undefined ? now.min : now.max]];
     const row = kind => parts.map(([suffix, text, value]) => input(suffix, text, value, kind)).join(spec.range ? `<span aria-hidden="true">–</span>` : "");
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend>
       ${boxes ? `<div class="pair">${row("n")}</div>` : ""}${slider ? `<div class="pair dbSlider">${row("r")}</div>` : ""}
       ${slider && !boxes ? `<p class="dbHint" id="${h(id)}-said">${h(spec.range ? `${now.min ?? spec.min} – ${now.max ?? spec.max}` : String(now.min ?? spec.min))}</p>` : ""}
       </fieldset></div>`);
@@ -2754,7 +2791,7 @@ body>.gwall,#xbApp>.gwall{min-height:100dvh}
     const now = state.selections[widget.id] || {};
     const range = option.selectionType !== "single";
     const day = ms => { if (ms === "" || ms === null || ms === undefined) return ""; const d = new Date(Number(ms)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="pair">
+    fill(body, `<div class="dbSelector"><fieldset><legend${ownName(widget)}>${h(label)}</legend><div class="pair">
       <label for="${h(id)}-min" class="vh">${h(label)}${range ? ", from" : ""}</label><input type="date" id="${h(id)}-min" value="${h(day(now.min))}">
       ${range ? `<span aria-hidden="true">–</span><label for="${h(id)}-max" class="vh">${h(label)}, to</label><input type="date" id="${h(id)}-max" value="${h(day(now.maxDay))}">` : ""}
       </div></fieldset></div>`);

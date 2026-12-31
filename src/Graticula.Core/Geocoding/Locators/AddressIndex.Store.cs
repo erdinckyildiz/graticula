@@ -22,7 +22,7 @@ public sealed partial class AddressIndex
     private const string Magic = "GRATICULA-ADDRESS-INDEX";
 
     /// <summary>Bumped whenever what is written changes; an older file is then built again rather than misread.</summary>
-    private const int Format = 2;
+    private const int Format = 3;
 
     /// <summary>Writes the index (D-525).</summary>
     /// <param name="stream">Where to.</param>

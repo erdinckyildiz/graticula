@@ -49,6 +49,16 @@ public sealed class GeocodeServerWriterTests
         Assert.Equal(0, GeocodeServerWriter.Score("  , ", BusStop));
     }
 
+    /// <summary>The English way puts the number first, with a direction after the street's type as well (ADR-326 §5.9).</summary>
+    [Theory]
+    [InlineData("LAKE MERCED HILL ST NORTH", "212 LAKE MERCED HILL ST NORTH")]
+    [InlineData("SANTIAGO TER", "212 SANTIAGO TER")]
+    [InlineData("Fifth Avenue", "212 Fifth Avenue")]
+    [InlineData("Atatürk Caddesi", "Atatürk Caddesi 212")]
+    [InlineData("Straße Nord", "Straße Nord 212")]
+    public void A_house_number_stands_where_the_street_is_written_with_it(string street, string expected) =>
+        Assert.Equal(expected, GeocodeServerWriter.Labels(Istiklal with { Kind = GeocodePlaceKind.House, Name = null, Street = street, HouseNumber = "212" }).Short);
+
     [Fact]
     public void A_label_says_a_repeated_part_once_and_a_street_by_its_street()
     {

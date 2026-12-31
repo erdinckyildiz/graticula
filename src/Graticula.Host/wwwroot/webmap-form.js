@@ -170,7 +170,7 @@ function wmfPanel(layer, run, key) {
       <div class="row">
         <label class="sr" for="wmf-addfield-${k}">Field to add</label>
         <select id="wmf-addfield-${k}" data-focus="wmf-addfield-${k}"${free.length ? "" : " disabled"}>
-          ${free.length ? free.map(f => `<option value="${wmEscape(f.name)}">${wmEscape(f.alias || f.name)}</option>`).join("") : "<option>Every field is in the form</option>"}
+          ${free.length ? free.map(f => `<option value="${wmEscape(f.name)}" translate="no">${wmEscape(f.alias || f.name)}</option>`).join("") : "<option>Every field is in the form</option>"}
         </select>
         <button type="button" class="tiny" data-wmf-act="addField" data-focus="wmf-addField-${k}"${free.length ? "" : " disabled"}>Add field</button>
       </div>
@@ -274,7 +274,7 @@ function wmfListMarkup(form, fields, k, draft, wide, stop) {
     return `<li class="wmf-row${chosen ? " chosen" : ""}${inGroup ? " ingroup" : ""}">
       <div class="wmf-rowhead">
         <button type="button" class="wmf-pick" data-wmf-act="choose" data-wmf-key="${key}" data-focus="wmf-pick-${uid}"
-          data-wmf-stop="${uid}" tabindex="${stop === uid ? 0 : -1}"${stop === uid ? ` aria-describedby="wmf-keys-${k}"` : ""} aria-pressed="${chosen}"><span class="wmf-name">${wmEscape(name)}</span><span class="lkind">${wmEscape(wmfKindName[element.type] || element.type)}${
+          data-wmf-stop="${uid}" tabindex="${stop === uid ? 0 : -1}"${stop === uid ? ` aria-describedby="wmf-keys-${k}"` : ""} aria-pressed="${chosen}"><span class="wmf-name" translate="no">${wmEscape(name)}</span><span class="lkind">${wmEscape(wmfKindName[element.type] || element.type)}${
           element.type === "field" ? ` · ${wmEscape(element.fieldName || "")}` : ""}${wmfBadges(form, element)}</span></button>
         <button type="button" class="tiny" data-wmf-act="up" data-wmf-key="${key}" data-focus="wmf-up-${uid}" data-focus-fallback="wmf-down-${uid}"${tab}
           aria-label="${wmEscape(`Move ${name} up`)}"${index === 0 ? " disabled" : ""}>&uarr;</button>
@@ -373,7 +373,7 @@ function wmfEditorMarkup(form, element, key, fields, k, draft) {
         <label class="lkind" for="wmf-novaluelabel-${uid}">“No value” is called</label>
         <input type="text" id="wmf-novaluelabel-${uid}" data-focus="wmf-novaluelabel-${uid}" data-wmf-input="noValueOptionLabel" value="${wmEscape(input.noValueOptionLabel || "")}" placeholder="No value">` : ""}
       ${input.type === "switch" ? ["onValue", "offValue"].map(which => `<label class="lkind" for="wmf-${which}-${uid}">${which === "onValue" ? "On" : "Off"} means</label>
-        <select id="wmf-${which}-${uid}" data-focus="wmf-${which}-${uid}" data-wmf-input="${which}">${coded.map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(input[which]) ? " selected" : ""}>${wmEscape(c.name)}</option>`).join("")}</select>`).join("") : ""}
+        <select id="wmf-${which}-${uid}" data-focus="wmf-${which}-${uid}" data-wmf-input="${which}">${coded.map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(input[which]) ? " selected" : ""} translate="no">${wmEscape(c.name)}</option>`).join("")}</select>`).join("") : ""}
       ${input.type === "datetime-picker" ? `<label class="check"><input type="checkbox" id="wmf-time-${uid}" data-focus="wmf-time-${uid}" data-wmf-input="includeTime"${input.includeTime ? " checked" : ""}> Ask for the time as well</label>` : ""}
       ${input.type === "date-picker" ? `<div class="wmf-pairs">${
         wmfPair(`<label class="lkind" for="wmf-min-${uid}">Earliest</label>`, `<input type="date" id="wmf-min-${uid}" data-focus="wmf-min-${uid}" data-wmf-input="min" value="${wmEscape(input.min || "")}">`)}${
@@ -489,7 +489,7 @@ function wmfTestedMarkup(result, fields) {
     const words = [state.visible ? "shown" : "hidden", state.required ? "required" : "optional", state.editable ? "editable" : "read-only"];
     if (state.calculated) words.push(`calculated: ${JSON.stringify(result.values[state.field.name])}`);
     const errors = Object.entries(state.errors).map(([p, m]) => `${p.replace("Expression", "")}: ${m}`);
-    return `<li><b>${wmEscape(name)}</b> — ${wmEscape(words.join(", "))}${errors.length ? `<br><span class="bad">${wmEscape(errors.join(" "))}</span>` : ""}</li>`;
+    return `<li><b translate="no">${wmEscape(name)}</b> — ${wmEscape(words.join(", "))}${errors.length ? `<br><span class="bad">${wmEscape(errors.join(" "))}</span>` : ""}</li>`;
   });
   return `<p class="lsnote">${result.errors.length ? `${result.errors.length} expression${result.errors.length === 1 ? "" : "s"} failed.` : "Every expression ran."}</p><ul class="wmf-tested">${rows.join("")}</ul>`;
 }
@@ -1103,7 +1103,7 @@ function wmfControlMarkup(element, field, value, input, describedBy = `edit-${fi
     const noValue = field.nullable !== false && input.showNoValueOption !== false;
     return `<select id="${wmEscape(id)}" data-field="${name}" aria-describedby="${described}">
       ${noValue || value === null || value === undefined ? `<option value=""${value === null || value === undefined ? " selected" : ""}>${wmEscape(input.noValueOptionLabel || "—")}</option>` : ""}
-      ${coded.map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(value) ? " selected" : ""}>${wmEscape(c.name)}</option>`).join("")}</select>`;
+      ${coded.map(c => `<option value="${wmEscape(String(c.code))}"${String(c.code) === String(value) ? " selected" : ""} translate="no">${wmEscape(c.name)}</option>`).join("")}</select>`;
   }
   if (field.type === "esriFieldTypeDate" && type === "datetime-picker" && !input.includeTime) {
     const local = wmLocalInput(value);
@@ -1430,7 +1430,7 @@ function wmfOpenEdit(key) {
     editType: held.isNew ? "INSERT" : "UPDATE", layer: info,
     // D-476: the layers its expressions read, lent by webmap-form-featuresets.js.
     featureSets: typeof wmfsSource === "function" ? wmfsSource(held) : null });
-  card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind">${
+  card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind" translate="no">${
       wmEscape(held.layer.title)}</span></b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <form class="editform wmf-form" data-editing="${wmEscape(key)}" data-wmf="1" novalidate>

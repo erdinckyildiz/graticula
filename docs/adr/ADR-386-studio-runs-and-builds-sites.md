@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on reading the items (measured on public ones) · `MEDIUM` on what Studio writes, which no ArcGIS application has opened · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -85,7 +85,7 @@ A page is an item of its own, shared on its own. *New page* makes one and puts i
 
 *New item › Site* asks a title, an address and the groups, and opens the builder with a banner and a gallery. **Sites** is one of Studio's apps, with a home page of the member's sites.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) **New sites are Enterprise's type**, not Hub's: that is the product compared with.
 

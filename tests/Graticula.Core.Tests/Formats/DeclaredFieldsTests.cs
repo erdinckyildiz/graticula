@@ -11,7 +11,7 @@ namespace Graticula.Core.Tests.Formats;
 /// A date field the import reader's header declares is created as a date when every value reads as one — found
 /// 2026-11-20 when a file geodatabase date Pro published landed as text (ADR-083 condition 2's check).
 /// </summary>
-public sealed class DeclaredDatesTests
+public sealed class DeclaredFieldsTests
 {
     [Theory]
     [InlineData("2026/11/20 08:48:03+00", "2026-11-20T08:48:03+00:00")]
@@ -59,7 +59,7 @@ public sealed class DeclaredDatesTests
     {
         InferredColumn seen = Column("seen", "2026/11/20 08:48:03+00", null, "2026/11/19 08:48:03+00");
 
-        DeclaredDates.DeclareDates(Header("seen", "DateTime"), new Dictionary<string, InferredColumn> { ["seen"] = seen });
+        DeclaredFields.Declare(Header("seen", "DateTime"), new Dictionary<string, InferredColumn> { ["seen"] = seen });
 
         Assert.Equal(FieldType.Date, seen.Type);
     }
@@ -78,9 +78,26 @@ public sealed class DeclaredDatesTests
     {
         InferredColumn mixed = Column("seen", "2026/11/20 08:48:03+00", "soon");
 
-        DeclaredDates.DeclareDates(Header("seen", "Date"), new Dictionary<string, InferredColumn> { ["seen"] = mixed });
+        DeclaredFields.Declare(Header("seen", "Date"), new Dictionary<string, InferredColumn> { ["seen"] = mixed });
 
         Assert.Equal(FieldType.Text, mixed.Type);
+    }
+
+    [Theory]
+    [InlineData("Real", FieldType.Double)]
+    [InlineData("String", FieldType.Text)]
+    [InlineData("Integer64", FieldType.Integer)]
+    public void A_declared_number_or_text_keeps_its_type_whatever_the_values_look_like(string ogr, FieldType expected)
+    {
+        InferredColumn whole = new() { Name = "height" }, empty = new() { Name = "height" };
+        whole.Observe(JsonSerializer.SerializeToElement(8));
+        whole.Observe(JsonSerializer.SerializeToElement(22));
+
+        foreach (InferredColumn column in new[] { whole, empty })
+        {
+            DeclaredFields.Declare(Header("height", ogr), new Dictionary<string, InferredColumn> { ["height"] = column });
+            Assert.Equal(expected, column.Type);
+        }
     }
 
     [Fact]
@@ -88,7 +105,7 @@ public sealed class DeclaredDatesTests
     {
         InferredColumn label = Column("label", "2026/11/20");
 
-        DeclaredDates.DeclareDates(Header("label", "String"), new Dictionary<string, InferredColumn> { ["label"] = label });
+        DeclaredFields.Declare(Header("label", "String"), new Dictionary<string, InferredColumn> { ["label"] = label });
 
         Assert.Equal(FieldType.Text, label.Type);
     }

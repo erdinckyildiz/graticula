@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(175);
+    public static SchemaVersion ComponentSchemaVersion => new(176);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -203,7 +203,27 @@ public static class PlatformMigrations
         AGraphHasEntitiesV173,
         ALayerMayBeAGeodatabaseClassV174,
         ARasterFunctionMayBeRegisteredV175,
+        ArcGisProSignsInToAPortalV176,
     ]);
+
+    /// <summary>
+    /// ArcGIS Pro signs in to an Enterprise portal as <c>arcgispro</c>, which is a built-in app too — ADR-076 condition 3.
+    /// </summary>
+    /// <remarks>
+    /// Migration 88 registered <c>arcgisprodesktop</c>, the id Pro was seen to send to ArcGIS Online. To this server Pro 3.7's
+    /// own window sends <c>client_id=arcgispro&amp;expiration=129600&amp;redirect_uri=urn:ietf:wg:oauth:2.0:oob&amp;response_type=code</c>,
+    /// and it was answered <i>No app is registered here as 'arcgispro'</i> (2026-12-31). Both rows stay. The insert skips
+    /// itself when any organization holds the id, as migration 157's does. <b>Expand</b>: one more built-in app to an older node.
+    /// </remarks>
+    private static Migration ArcGisProSignsInToAPortalV176 => Migration.Expand(
+        new SchemaVersion(176),
+        "ArcGIS Pro signs in to a portal as arcgispro, a built-in OAuth app (ADR-076 condition 3).",
+
+        """
+        insert into oauth_app (tenant_id, client_id, title, redirect_uris, builtin)
+        select '10000000-0000-0000-0000-000000000001', 'arcgispro', 'ArcGIS Pro', array['urn:ietf:wg:oauth:2.0:oob'], true
+        where not exists (select 1 from oauth_app where client_id = 'arcgispro')
+        """);
 
     /// <summary>
     /// A raster function may be registered — ADR-395: its files as they were sent, and what it says it takes. Its organization's own,

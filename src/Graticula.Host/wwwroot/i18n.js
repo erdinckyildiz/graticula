@@ -100,6 +100,8 @@
       var bare = !/[A-Za-z]{2}/.test(key.replace(/\{\d+\}/g, ""));
       var parts = key.split(/(\{\d+\})/);
       var counted = false;
+      // Which of the values the key itself sets apart, after a colon or an opening quote: any text may stand there.
+      var apart = [];
       // Two values and a small word — "{0} of {1}" — would take apart what people wrote: on the page they are two numbers.
       var tight = /^\{\d+\} [a-z]+ \{\d+\}$/.test(key);
       var source = "^" + parts.map(function (part, i) {
@@ -107,6 +109,7 @@
         // Empty is a value too: English's plural {1} is "" for one ("1 item").
         if (m) {
           order.push(Number(m[1]));
+          apart.push(i > 0 && /(: ?|["“‘'(])$/.test(parts[i - 1]));
           if (tight) return "(\\d[\\d.,\\s]*)";
           // A value the translation does not use is English's plural ending ("service{1}"), and an ending is not several
           // words: "A service or layer named 'x' already exists." read "A servis" and lost the rest (ux review 2026-12-27).
@@ -124,7 +127,7 @@
       // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
       // meant — "{0} layer{1} from {2}.{3}" over "{0} from {1}." (ux review 2026-12-13).
       var weight = key.replace(/\{\d+\}/g, "").length;
-      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted });
+      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight, counted: counted, apart: apart });
       count++;
     }
     return { exact: exact, byWord: byWord, patterns: count };
@@ -211,8 +214,65 @@
     return out;
   }
 
+  /**
+   * The words a person wrote that the page has shown so far, as it marked them. A sentence is told apart from the name
+   * in it by its capital, so a member called "ruler" or a layer called "roads" was read as our word where the page puts
+   * it in a sentence it cannot mark: a check box's "Select roads", a line said aloud (ADR-349 condition 3). Only a text
+   * that would be translated is kept.
+   */
+  var names = Object.create(null), nameCount = 0;
+  function noteName(value) {
+    var core = squash(String(value));
+    if (!core || core.length > 200 || names[core] || nameCount >= 5000) return;
+    var w = words();
+    if (!w || (w.exact[core] === undefined && !/^[a-z\d]/.test(core))) return;
+    names[core] = true;
+    nameCount++;
+  }
+  /** A cell of somebody's table, or code: left alone, but what it holds ("open", "minutes") is no name to keep. */
+  function isValue(element) {
+    return !!SKIP[element.nodeName] || (element.nodeName === "TD" && !element.classList.contains("name"));
+  }
+  /** Every text inside an element marked as a person's words, its own hints apart. */
+  function noteNames(top) {
+    var marked = top.querySelectorAll ? Array.prototype.slice.call(top.querySelectorAll('[translate="no"]')) : [];
+    if (top.getAttribute && top.getAttribute("translate") === "no") marked.push(top);
+    for (var i = 0; i < marked.length; i++) {
+      if (SKIP[marked[i].nodeName]) continue;
+      var texts = marked[i].ownerDocument.createTreeWalker(marked[i], 4), n;
+      while ((n = texts.nextNode())) if (n.parentNode && leftAlone(n.parentNode) && !isValue(n.parentNode)) noteName(n.nodeValue);
+    }
+  }
+
   /** The words of one text in this language, or null when there are none for it. */
-  function translateCore(core) { return match(words(), core, plural); }
+  function translateCore(core) {
+    var w = words(), whole = match(w, core, plural);
+    if (whole !== null || !w) return whole;
+    // Several of our sentences written into one text, each a key of its own — a role's description, then who holds it —
+    // are read one by one, when every one of them is ours.
+    var parts = core.split(/(?<=[.!?…]) (?=[A-Z0-9“"])/);
+    if (parts.length < 2 || parts.length > 12) return null;
+    var out = [];
+    for (var i = 0; i < parts.length;) {
+      // The longest run first: a description of two sentences is one key.
+      var said = null, end = parts.length;
+      for (; end > i; end--) {
+        said = match(w, parts.slice(i, end).join(" "), plural);
+        if (said !== null) break;
+      }
+      if (said === null) return null;
+      out.push(said);
+      i = end;
+    }
+    return out.join(" ");
+  }
+
+  /** Whether a value is a piece of an English sentence rather than a name: some length, begun small, and small words in it. */
+  function isProse(v, w, rules) {
+    if (!v || names[v] || !/^[\s,;:.]*[a-z]/.test(v) || !/\S \S+ \S+ \S/.test(v)) return false;
+    var small = v.match(/\b(the|a|an|is|are|was|were|and|of|to|which|that|not|its|it|with|for|from|by|in|on|be|you|this|when|at)\b/g);
+    return !!small && small.length >= 2 && w.exact[v] === undefined && match(w, v, rules) === null;
+  }
 
   /** The words of one text among compiled words, or null: an exact key first, then the patterns its words point to. */
   function match(w, core, rules) {
@@ -220,7 +280,7 @@
     if (w.exact[core] !== undefined) return w.exact[core];
     if (!w.patterns) return null;
     // Every pattern a word of the text points to is tried, and the one with the most words of its own wins.
-    var seen = Object.create(null), best = null, found = null;
+    var seen = Object.create(null), best = null, found = null, bestNamed = false;
     var tokens = core.toLowerCase().split(" ").concat("*");
     for (var i = 0; i < tokens.length; i++) {
       var token = tokens[i];
@@ -229,14 +289,21 @@
       var list = w.byWord[token];
       if (!list) continue;
       for (var j = 0; j < list.length; j++) {
-        if (best && list[j].weight <= best.weight) continue;
+        // A little lighter pattern may still win, on a name the page has marked: "Show {0}" before "{0} layer" around a layer
+        // called Canary map layer.
+        if (best && (bestNamed ? list[j].weight <= best.weight : list[j].weight + 4 <= best.weight)) continue;
         var m = list[j].re.exec(core);
+        var named = !!m && m.slice(1).some(function (v) { return !!v && names[v]; });
+        if (m && best && !named && list[j].weight <= best.weight + (bestNamed ? 4 : 0)) continue;
         // What a plural counts is a number, or a word or two for one ("no", "all of"): not the start of another sentence.
         if (m && list[j].counted && !/\d/.test(m.slice(1).join(" ")) && m.slice(1).some(function (v) { return / \S+ /.test(v); })) continue;
         // "{0} is {1}." has almost no words of its own, and took "…is already registered here. The database is healthy; …"
         // apart: the reader got half of each language. Such a pattern is one sentence, so its values do not hold the end of one.
         if (m && list[j].weight < 8 && m.slice(1).some(function (v) { return /[a-z][.!?] [A-Z]/.test(v); })) continue;
-        if (m) { best = list[j]; found = m; }
+        // A short pattern is a phrase, and what it takes is a name or a count. "Share {0}" took the whole of "Share an item
+        // with anybody at all. …" and left the reader half of each language (ADR-349 condition 4, 2026-12-31).
+        if (m && list[j].weight < 24 && m.slice(1).some(function (v, n) { return !list[j].apart[n] && isProse(v, w, rules); })) continue;
+        if (m) { best = list[j]; found = m; bestNamed = named; }
       }
     }
     if (!best) return null;
@@ -247,7 +314,9 @@
       // alone: that is where a name goes, and a layer called "Content" is not the word Content. A count with its word
       // — "6 places" — is matched as a text of its own. The value is shorter than the text it came from, so this ends.
       var v = found[k + 1];
-      if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
+      if (v && names[v]) {
+        // A name the page has shown and marked as one.
+      } else if (v && /^[A-Za-z]+(Error|Exception|Interrupt|Exit|Warning)(: |$)/.test(v)) {
         // What Python said of somebody's tool or raster function is theirs, however like one of our patterns it is (ADR-395).
       } else if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
         var inner = match(w, v, rules);
@@ -432,9 +501,12 @@
 
   function doText(node) {
     var parent = node.parentNode;
-    if (!parent || parent.nodeType !== 1 || leftAlone(parent)) return;
+    if (!parent || parent.nodeType !== 1) return;
+    if (leftAlone(parent)) { if (!isValue(parent)) noteName(node.nodeValue); return; }
     var value = node.nodeValue;
     if (written && written.get(node) === value) return;
+    // The window's title cannot be marked, and a form's is its name and nothing else.
+    if (parent.nodeName === "TITLE" && names[squash(value)]) return;
     var out = translateText(value);
     if (out === value) return;
     // An option with no value attribute has its words for a value, and those are what a form or a script sends:
@@ -455,6 +527,8 @@
       // What was written here is not read again: "Not defterlerinde ara" is a sentence of ours that fits the pattern "Not {0}".
       var had = drawnNames && drawnNames.get(element);
       if (had && had[name] === value) continue;
+      // A tooltip that is a name and nothing else, as a cut title's is.
+      if (names[squash(value)]) continue;
       var out = translateText(value);
       if (out === value) continue;
       if (drawnNames) { if (!had) drawnNames.set(element, had = {}); had[name] = out; }
@@ -473,6 +547,7 @@
     if (!top) return;
     if (top.nodeType === 3) { doText(top); return; }
     if (top.nodeType !== 1 && top.nodeType !== 9 && top.nodeType !== 11) return;
+    noteNames(top);   // before the attributes: a row's check box comes before the name it says
     if (top.nodeType === 1) { if (leftAlone(top)) return; doAttributes(top); }
     var doc = top.ownerDocument || top;
     var walker = doc.createTreeWalker(top, 1 | 4, {
@@ -604,9 +679,9 @@
   }
 
   root.GraticulaI18n = {
-    lang: lang, languages: LANGUAGES, t: t, say: say, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
+    lang: lang, languages: LANGUAGES, t: t, say: say, name: function (text) { if (lang !== "en" && text) noteName(text); }, translate: translate, _translateText: translateText, _keptWhole: keptWhole, _wordsOf: wordsOf, setLanguage: setLanguage, chosen: chosen,
     numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
-    _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
+    _compile: compile, _fill: fill, _match: match, _names: names, _numberLocale: numberLocale, _readNumber: readNumber
   };
 
   /** Every select marked data-language-pick: the choices, the reader's current one, and a change that keeps it. */

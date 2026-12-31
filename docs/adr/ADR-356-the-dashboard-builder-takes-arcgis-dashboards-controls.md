@@ -122,10 +122,10 @@ a new way to get focus wrong. §5.4 says how they are built, and condition 2 is 
    and stays in the accessible name. The tooltip is hidden by opacity, never by `visibility`, so screen readers still
    get the name. On a phone the labels are shown. The dashboard's title and description are drawn as a band in the
    element colour.
-6. **What is `INFERRED`**, and listed for the owner's confirmation (condition 1). Neither the driven builder nor the
+6. **What is `INFERRED`**, **CONFIRMED 2026-12-31 by the owner, asked for all of them together** (condition 1). Neither the driven builder nor the
    corpus decided these:
    - a. A *range* guide's fill is written as `esriSFS` at alpha 128 of the line's colour. Only line guides were saved
-     in the driven builder.
+     in the driven builder. *(Settled 2026-12-31 by condition 3: the fill is `esriSFS`, and its opacity is the author's.)*
    - b. A classic-family guide's hover text is written to `balloonText`.
    - c. Full-screen editing hides Studio's own navigation as well. ArcGIS's builder has no Studio around it, so
      nothing there decides this.
@@ -177,7 +177,7 @@ None recorded.
 
 ## 11. Conditions
 
-1. **The owner confirms the `INFERRED` details of §5.6.**
+1. **The owner confirms the `INFERRED` details of §5.6.** **DISCHARGED 2026-12-31**: confirmed as built, (a) to (g).
 2. **A ux-designer review of the new sections, the control forms, the data table and the shell**, as every screen gets.
    **PARTLY DISCHARGED 2026-12-16.** Round 1, read-only against the fixture at 1600, 1280 and 390, light and dark:
    verdict *rework*, five major and seven minor findings and one enhancement, each checked against the code before
@@ -204,4 +204,31 @@ None recorded.
 
    The kit's axe, target-size and state gates were not run: the reviewer's sandbox refused them. A second round
    is owed.
+   **DISCHARGED 2026-12-31.** The second round, read-only against the fixture at 1600, 1280 and 390, light and dark, in
+   English, Turkish and Arabic, with axe-core on the open dialog, measured contrast, target sizes and the keyboard: ten of
+   the first round's repairs held, and it answered *rework* with nine serious and eleven minor findings. All twenty are
+   repaired in the same round and measured again in the three languages:
+   - A change of a guide's type gives back what the change before it replaced, and the focus stays on the choice. A guide
+     without its value, or a range without its end, is not drawn and says so; it was drawn at zero.
+   - A front guide's hover text is read on its edges, on its label and where no mark lies, and the marks under it keep
+     their clicks. Labels are drawn over the plot, kept inside it and stepped clear of each other, in the author's colour
+     moved only as far as it must to read.
+   - Charts are laid out left to right in Arabic. The side panel's selectors keep their height and the panel scrolls.
+   - The data table names its statistic and writes its numbers as the chart does; the first round's repair had read a
+     property that does not exist.
+   - Text that stayed in English is translated, words with a second meaning (*Back*, *Down*) have keys of their own, and
+     what an author wrote is left as written.
+   - The minor ones: messages heard inside the dialog, Escape for a label opened by the mouse, bounds shown in the opacity
+     and width boxes, a minimum above a maximum said, an empty *is one of* narrowing nothing, a mark on focused and picked
+     points, the table reachable by keyboard, the section marker mirrored, a darker colour for a new guide, a hover on
+     segments, and the Turkish suffix.
 3. **A range guide saved by ArcGIS's own builder is read back**, to settle §5.6a.
+   **DISCHARGED 2026-12-31.** The builder was not driven again: 8,402 public dashboards were read through ArcGIS Online's open search,
+   and only their guides were counted. 111 of them hold 1,517 range guides made in ArcGIS's builder. Their form is ours: `start`,
+   `end` and an `esriSFS` fill (1,472 of 1,517; the others keep the line style they had). Three things differed and were corrected.
+   - The opacity is the author's, the fourth number of the colour, and most often 255. Ours was always 128, and changing the colour
+     of a guide somebody had saved in ArcGIS replaced its opacity. The builder now has *Opacity, per cent* and keeps what is there.
+   - `above` puts a band in front of the marks: 149 of the 152 fills with it on a value axis are see-through, and 359 of the 704
+     without it are opaque. Every guide was drawn behind. A guide is now drawn where its author put it.
+   - `default` is the name ArcGIS gives a guide nobody named, and it was shown as a label. A label is now only the label's own text,
+     in its own colour. A classic guide's `fillAlpha` and `lineAlpha` are read as well.

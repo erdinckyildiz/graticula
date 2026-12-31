@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED` |
 | **Confidence** | `HIGH` on the relation (measured) · `MEDIUM` on the choices of §5.7, which are ours |
-| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are `INFERRED`. |
+| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -78,7 +78,7 @@ directions, tiles that change when the joined table does, and ArcGIS's own `addT
    `viewLayerDefinition.table` and one `relatedTables` entry, and the administrative document in the same shape.
    `isMultiServicesView` is said. More than one related table, `topCount` above 1, and an area filter are refused by name.
 6. **Studio** offers *Create join view* beside *Create view*, and a join view's page says what it joins and how.
-7. **`INFERRED`** — our own choices, for confirmation:
+7. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) both layers are hosted, and neither is itself a view;
    (b) a statistics join always shows the number of matches, as `join_count`;
    (c) a joined field whose name is taken is given a number (`name_1`), and may be named otherwise when the view is made;

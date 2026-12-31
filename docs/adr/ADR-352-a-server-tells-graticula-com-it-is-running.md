@@ -104,6 +104,12 @@ None yet beyond the tests named in §5; the condition below asks for the first w
 1. A week after the first release that carries it, the owner reads the page and the count is checked against what is
    known (the project's own servers are absent, a known outside install is present).
 2. The receiver's database is backed up with the site, or its loss is accepted in writing.
+   **DISCHARGED 2026-12-31.** The receiver copies its own database at the first report of each day, by SQLite's online
+   copy, to `backups/` beside it, and keeps fourteen (`deploy/telemetry/app.py`). It runs on the VPS, and its first copy
+   held the same installs as the database. The same step now deletes the installs a year silent; until then that happened
+   only when somebody opened the map. **What this does not cover:** the copies are on the same disk. A lost machine loses
+   the first-seen dates and the installs that had stopped; every server still running is back within a week of its next
+   report.
 
 ## 6. Consequences
 

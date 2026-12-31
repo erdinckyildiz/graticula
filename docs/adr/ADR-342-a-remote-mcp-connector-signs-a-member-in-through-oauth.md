@@ -145,7 +145,7 @@ address every time (seen when ChatGPT's desktop app signed in, ADR-345 condition
 a tool makes the request in process (`McpPipeline.IsAnEditToolsRequest`). The same token sent to those addresses from outside is
 refused as before, everything else under `/admin` stays closed inside a tool too, a form's sharing included, and the member's
 own privileges are checked by the route. The sign-in page said a connector could change *features and attachments* and did not
-name the items it can make; it now does, publishing a form included. **INFERRED**, for the owner to confirm: that *a connector
+name the items it can make; it now does, publishing a form included. ~~**INFERRED**~~ Confirmed by the owner 2026-12-30: that *a connector
 gets the edit tier but never administration* (§5.10 (b)) means the form tools too. The alternative is to stop offering them to
 a connector.
 
@@ -269,6 +269,11 @@ making an exception for a client whose behaviour a member cannot see; it is a ch
    loopback return) and made and published a form with the token. The run found the form tools refused and the sharing and
    deleting tools open (§5.5). **Remaining:** the same with Claude Code or claude.ai. Claude Code was driven as far as discovery (§4) and reported *Needs authentication*; the
    interactive browser step was not run, and claude.ai was not tried against a deployment reachable from the internet.
+   **DISCHARGED 2026-12-31.** Claude Code 2.1.295 completed it on the development server: `claude mcp login` found the
+   authorization server from the `401`, registered itself, showed the page naming it and what it may do, and a member
+   signed in and was sent back to Claude Code's own loopback address with the code; it then reported *Connected* with 25
+   tools, and a Claude Code session called `list_services` nine times and answered with the member's 29 feature services.
+   The credentials and the registration in Claude Code were removed after.
 3. **Registered apps still work as before.** The existing ArcGIS OAuth tests pass unchanged. **DISCHARGED 2026-12-11**: the
    Host and Platform.Postgres suites pass but for failures that were environmental (`53300 too many clients`, no previous
    host, no PostgreSQL binaries), named in the branch's report.

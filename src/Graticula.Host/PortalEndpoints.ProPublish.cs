@@ -188,7 +188,46 @@ internal static partial class PortalEndpoints
     {
         // A data file is a body as large as the upload limit allows (ADR-257), not Kestrel's default.
         HostedDataEndpoints.AllowUpload(context);
-        IFormCollection form = await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false);
+
+        // ADR-383 condition 2: whoever may add content may send a package up to the package limit (ADR-274) in one
+        // request, as Studio's upload takes it. Everyone else, and every other file, keeps the upload limit.
+        long uploadLimit = HostedDataEndpoints.MaximumBytes(context);
+        long bodyLimit = uploadLimit;
+
+        if (Self(context, username) is { } adding && adding.Authorization.Allows(Privilege.ContentCreate)
+            && context.RequestServices.GetService(typeof(HostSettings)) is HostSettings settings)
+        {
+            bodyLimit = Math.Max(uploadLimit, settings.ScenePackageMaximumBytes);
+
+            if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } request)
+            {
+                request.MaxRequestBodySize = bodyLimit + (1024 * 1024);
+            }
+        }
+
+        IFormCollection form;
+
+        try
+        {
+            form = await context.Request.ReadFormAsync(
+                new Microsoft.AspNetCore.Http.Features.FormOptions
+                {
+                    MultipartBodyLengthLimit = bodyLimit + (1024 * 1024),
+                    ValueLengthLimit = 48 * 1024 * 1024,
+                    ValueCountLimit = 4096,
+                },
+                cancellation).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is InvalidDataException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge })
+        {
+            return PortalError(413, $"The item was not added: the request is over the {bodyLimit / 1048576:N0} MB this server takes.");
+        }
+
+        if (form.Files.FirstOrDefault(f => f.Length > uploadLimit && !Documents.MayBeLarge(f.FileName)) is { } over)
+        {
+            return PortalError(413, $"'{over.FileName}' was not added: a file may be at most {uploadLimit / 1048576:N0} MB on this server.");
+        }
+
         string type = First(form, context, "type");
 
         bool webMap = string.Equals(type, "Web Map", StringComparison.OrdinalIgnoreCase);

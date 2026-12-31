@@ -207,8 +207,18 @@ signing Pro in afterwards.
    showcase's switch stays the owner's** — this condition names the showcase; dev is where it can be tried first. A
    person on dev: Pro › Settings › Portals › sign in to `https://dev.graticula.com/studio`; Pro should open this server's
    OAuth page in its own window, and the request should be the one migration 88 serves.)*
+   *(2026-12-31, Pro 3.7 on this machine: **Pro's window was driven against dev, and the first answer was the failure
+   this condition fears** — *No app is registered here as 'arcgispro'*. To a portal Pro sends
+   `client_id=arcgispro&expiration=129600`; `arcgisprodesktop` is what it sends to ArcGIS Online. Migration 176 registers
+   both, and `OAuthConformanceTests.ArcGIS_Pros_own_sign_in_ends_in_a_token` walks each request. With it Pro signs a member
+   in through its own window, second factor included. **Still owed:** the same on the showcase, which serves v2.0.24 and
+   does not have the row: its switch must not be turned on before a release that carries migration 176, and stays the
+   owner's.)*
 4. **Field Maps signs in on a device** against the showcase; and the owner supplies Survey123's
    client id, or confirms it, so it can ship registered too. *(Open — needs a device and the owner.)*
+   **PARTLY DISCHARGED 2026-12-31**: Field Maps 26.3.2 on an Android emulator signed in to the showcase
+   (`https://demo.graticula.com`) through this server's own page in the app's browser, came back by
+   `arcgis-fieldmaps://auth`, and listed the member's maps. Open: Survey123's client id, which the owner supplies.
 5. **The console gets a screen for registered apps**, reviewed like every other screen. Until then
    they are registered through the admin API. **DISCHARGED 2026-09-16**: Server › Apps lists every
    registration with the addresses it returns people to in full, registers one (name, addresses one per

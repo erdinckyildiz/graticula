@@ -154,7 +154,7 @@ public sealed class EveryAbsoluteAddressIsTheOrganisationsHostTests : ArcGisClie
             Assert.Equal(HttpStatusCode.BadRequest, await ExchangeAsync($"{root.Scheme}://{root.Authority}", host, owner));
 
             // Pro, the Python API and Field Maps sign in through OAuth with a client id they carry.
-            foreach (string client in new[] { "arcgisprodesktop", "pythonapi", "fieldmaps" })
+            foreach (string client in new[] { "arcgisprodesktop", "arcgispro", "pythonapi", "fieldmaps" })
             {
                 (HttpStatusCode opened, string page) = await GetTextAsync(
                     $"/sharing/rest/oauth2/authorize?client_id={client}&response_type=code&redirect_uri=urn%3Aietf%3Awg%3Aoauth%3A2.0%3Aoob&expiration=-1",

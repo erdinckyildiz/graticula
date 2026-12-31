@@ -888,7 +888,7 @@
         } catch (e) { console.warn("Search not answered", src.layer.title, e); }
       }
       const list = this.$("[data-results]");
-      list.innerHTML = this.hits.map((h, i) => `<li><button type="button" class="linkish" data-hit="${i}"><bdi>${esc((h.src.displayField && h.f.attributes[h.src.displayField]) ?? h.f.getObjectId())}</bdi></button>${this.sources.length > 1 ? ` <span class="hint">${esc(h.src.layer.title)}</span>` : ""}</li>`).join("");
+      list.innerHTML = this.hits.map((h, i) => `<li><button type="button" class="linkish" data-hit="${i}"><bdi>${esc((h.src.displayField && h.f.attributes[h.src.displayField]) ?? h.f.getObjectId())}</bdi></button>${this.sources.length > 1 ? ` <span class="hint" translate="no">${esc(h.src.layer.title)}</span>` : ""}</li>`).join("");
       this.say(this.hits.length ? `${this.hits.length} found.` : `Nothing has “${term}” in it.`);
     }
     open(i) {
@@ -916,7 +916,7 @@
       super(o, "building");
       this.layers = o.layers || [];
       this.box.innerHTML = `<h3>Building explorer</h3>
-        ${this.layers.length > 1 ? `<label class="field" for="bxLayer">Building</label><select id="bxLayer">${this.layers.map((l, i) => `<option value="${i}">${esc(l.title)}</option>`).join("")}</select>` : ""}
+        ${this.layers.length > 1 ? `<label class="field" for="bxLayer">Building</label><select id="bxLayer">${this.layers.map((l, i) => `<option value="${i}" translate="no">${esc(l.title)}</option>`).join("")}</select>` : ""}
         <label class="field" for="bxLevel">Level</label><select id="bxLevel"><option value="">All levels</option></select>
         <label class="field" for="bxPhase">Construction phase</label><select id="bxPhase"><option value="">All phases</option></select>
         <fieldset class="fields" data-disc><legend>Disciplines</legend></fieldset>
@@ -1053,7 +1053,7 @@
       this.infos = (o.layerInfos || []).filter(i => i.enabled && i.layer && i.layer.type === "feature");
       this.box.innerHTML = `<h3>Edit</h3>
         ${this.infos.length ? `<label class="field" for="edLayer">Layer</label>
-        <select id="edLayer">${this.infos.map((i, k) => `<option value="${k}">${esc(i.layer.title)}</option>`).join("")}</select>
+        <select id="edLayer">${this.infos.map((i, k) => `<option value="${k}" translate="no">${esc(i.layer.title)}</option>`).join("")}</select>
         <div class="row" style="margin-top:8px"><button type="button" class="primary" data-act="add">Add a feature</button><button type="button" data-act="pick">Select a feature</button></div>`
         : `<p class="hint">No layer of this scene takes edits from you.</p>`}
         ${(o.layerInfos || []).some(i => i.layer && i.layer.type !== "feature") ? `<p class="hint">A 3D object layer's models are edited in ArcGIS Pro or by uploading a new model in Studio; here its features are edited through the layer it was made from.</p>` : ""}
@@ -1116,13 +1116,13 @@
         const v = attributes[f.name];
         const id = `ed-${esc(f.name)}`;
         if (f.domain && f.domain.type === "codedValue") {
-          return `<select id="${id}" data-field="${esc(f.name)}"><option value=""></option>${f.domain.codedValues.map(c => `<option value="${esc(c.code)}" ${String(c.code) === String(v) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`;
+          return `<select id="${id}" data-field="${esc(f.name)}"><option value=""></option>${f.domain.codedValues.map(c => `<option value="${esc(c.code)}" ${String(c.code) === String(v) ? "selected" : ""} translate="no">${esc(c.name)}</option>`).join("")}</select>`;
         }
         const type = ["small-integer", "integer", "long", "big-integer", "single", "double"].includes(f.type) ? "number" : f.type === "date" ? "date" : "text";
         const shown = type === "date" && v ? new Date(v).toISOString().slice(0, 10) : v ?? "";
         return `<input id="${id}" type="${type}" data-field="${esc(f.name)}" value="${esc(shown)}" ${type === "number" ? 'step="any"' : ""} ${f.length ? `maxlength="${f.length}"` : ""}>`;
       };
-      form.innerHTML = `${this.fields(layer).map(f => `<label class="field" for="ed-${esc(f.name)}">${esc(f.alias || f.name)}</label>${input(f)}`).join("")}
+      form.innerHTML = `${this.fields(layer).map(f => `<label class="field" for="ed-${esc(f.name)}" translate="no">${esc(f.alias || f.name)}</label>${input(f)}`).join("")}
         <div class="row" style="margin-top:10px"><button type="submit" class="primary">${adding ? "Add" : "Save"}</button>
         ${adding ? "" : `<button type="button" class="danger" data-act="delete">Delete</button>`}<button type="button" data-act="cancel">Cancel</button></div>`;
       form.hidden = false;
@@ -1174,6 +1174,7 @@
       super();
       this.view = o.view || null;
       this.name = name;
+      this.type = name;
       this.result = null;
       this.error = null;
       this.source = null;

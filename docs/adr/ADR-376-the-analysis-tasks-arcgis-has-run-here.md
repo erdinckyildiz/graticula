@@ -78,7 +78,7 @@ describes the tasks to the services, to the door and to Studio's forms.**
     *heat map*. A number is read as the person's language writes it: `1,5` is one and a half in Turkish. A number that can
     be read two ways, such as `1.250`, is not guessed: the form says so and shows both. A refusal of the server is shown in the person's
     language where it has a translation, beside the question it is about. One without a translation stays in English, whole.
-12. **`INFERRED`** — our own choices, for confirmation:
+12. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
     (a) a parameter that is known but has no effect here is named in the job's messages, and the run goes on;
     (b) five unfinished runs for one member, 200,000 features for one input, 1,000 places for travel areas;
     (c) elevation is chosen by coverage first and then by cell size;
@@ -150,3 +150,8 @@ ADR-222 (analysis services), ADR-223 (the process and its limits), ADR-224 and A
    `derive_continuous_flow`), a file (`extract_data`), routes (`plan_routes`) and a value (`train_classifier`).
 3. The image built from `deploy/server.Dockerfile` runs one task of each Python module, so that a missing package is found
    before a release.
+   **DISCHARGED 2026-12-31.** `test_hosted_modules.py` runs one task of each of the nine modules to its answer, training a small
+   model included. It passed in the released image 2.0.24 on arm64, whose Dockerfile this branch has not changed, without a network
+   and with nothing but the tests brought in: 9 tests, 12 s. One test fails when a module is added that the file does not know.
+   `tools/quickstart-rehearsal.sh` now runs the file inside the image it has just built. The release workflow runs that script before
+   it publishes anything, so a missing package stops the release.

@@ -209,7 +209,7 @@
         .map(name => ({ fieldName: name, visible: true }));
     }
     const rows = infos.filter(f => f && f.fieldName && f.visible !== false)
-      .map(f => `<tr><th scope="row">${esc(f.label || ctx.label(f.fieldName))}</th><td>${esc(ctx.value(f.fieldName, f.format || null))}</td></tr>`).join("");
+      .map(f => `<tr><th scope="row" translate="no">${esc(f.label || ctx.label(f.fieldName))}</th><td>${esc(ctx.value(f.fieldName, f.format || null))}</td></tr>`).join("");
     return `${head(element, ctx.value)}<table class="feature">${rows || `<tr><td>No fields are shown here.</td></tr>`}</table>`;
   }
 
@@ -292,7 +292,7 @@
     });
     if (!slices) slices = `<circle cx="${C}" cy="${C}" r="${R}" fill="none" class="pe-caxis"></circle>`;
     const legend = rows.map((r, i) => `<li><span class="pe-swatch" style="background:${CHART_COLOURS[i % CHART_COLOURS.length]}"></span>
-      <span class="pe-lname">${esc(r.label)}</span> <span class="pe-num">${esc(shown(r))}</span></li>`).join("");
+      <span class="pe-lname" translate="no">${esc(r.label)}</span> <span class="pe-num">${esc(shown(r))}</span></li>`).join("");
     return `<div class="pe-pie"><svg class="pe-psvg" viewBox="0 0 120 120" role="presentation" aria-hidden="true" focusable="false">${slices}</svg>
       <ul class="pe-legend" aria-hidden="true">${legend}</ul></div>`;
   }
@@ -322,7 +322,7 @@
       : media.type === "barchart" ? barSvg(rows, shown)
         : columnSvg(rows, media.type === "linechart", shown);
     const table = `<table class="pe-chart pe-sr"><caption>${esc(kind)}</caption>
-      <tbody>${rows.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(shown(r))}</td></tr>`).join("")}</tbody></table>`;
+      <tbody>${rows.map(r => `<tr><th scope="row" translate="no">${esc(r.label)}</th><td>${esc(shown(r))}</td></tr>`).join("")}</tbody></table>`;
     return `<div class="pe-chartbox">${drawn}${table}</div>`;
   }
 
@@ -401,7 +401,7 @@
         const image = thumbs && /^image\//i.test(String(a.contentType || ""));
         const name = a.name || `Attachment ${a.id}`;
         return `<li>${image ? `<img class="pe-thumb" alt="" data-pe-thumb="${esc(a.id)}" data-pe-key="${esc(ctx.key || "")}">` : ""}<div class="pe-frow">
-          <span class="pe-fname">${esc(name)}</span> <span class="lkind">${esc(sizeText(a.size))}</span>
+          <span class="pe-fname" translate="no">${esc(name)}</span> <span class="lkind">${esc(sizeText(a.size))}</span>
           <button type="button" class="tiny" data-pe-open="${esc(a.id)}" data-pe-key="${esc(ctx.key || "")}" aria-label="Open ${esc(name)}">Open</button></div></li>`;
       }).join("")}</ul>` : `<p class="pe-desc">No attachments.</p>`;
     }

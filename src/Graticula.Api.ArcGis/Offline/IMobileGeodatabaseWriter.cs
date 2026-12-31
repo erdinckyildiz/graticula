@@ -77,6 +77,10 @@ public sealed record OfflineCopy(
 /// The layer's subtypes, or null for none: the file names them in the dataset's definition, so a contingent value that
 /// names a subtype has one to name (D-600).
 /// </param>
+/// <param name="Area">
+/// The area the copy was taken for, in the layer's own reference, or null for the whole layer. The file states it as
+/// where the layer reaches, because Field Maps refuses a point outside that as "outside the map area" (ADR-288).
+/// </param>
 public sealed record OfflineLayer(
     int Id,
     string Name,
@@ -94,7 +98,8 @@ public sealed record OfflineLayer(
     Func<CancellationToken, IAsyncEnumerable<OfflineRow>> Rows,
     Func<CancellationToken, IAsyncEnumerable<OfflineAttachment>> Attachments,
     ContingentValuesDocument.ServedDefinition? ContingentValues = null,
-    OfflineSubtypes? Subtypes = null);
+    OfflineSubtypes? Subtypes = null,
+    Envelope? Area = null);
 
 /// <summary>A layer's subtypes as an offline copy carries them — D-600.</summary>
 /// <param name="Field">The subtype field.</param>

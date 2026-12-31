@@ -1106,6 +1106,11 @@ internal static partial class PortalEndpoints
     {
         bool administrator = current.Authorization.Allows(Privilege.AdminManageServer);
 
+        // The name an administrator or a provider gave the member, as `community/users` already lists them. ArcGIS Pro shows
+        // it beside the user name in its Portals list, and showed the user name twice (2026-12-31).
+        string full = current.Principal.DisplayName is { Length: > 0 } named ? named : current.Principal.Name;
+        string[] names = full.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
         return new
         {
             // <b>A portal user has an id beside the name, and the ArcGIS API for Python
@@ -1118,9 +1123,9 @@ internal static partial class PortalEndpoints
             username = current.Principal.Name,
             // ADR-202 condition 3: where an ArcGIS client looks for this member's favourites, `group:<favGroupId>`.
             favGroupId = FavoritesGroupOf(current.Principal.Id).ToString("N"),
-            fullName = current.Principal.Name,
-            firstName = current.Principal.Name,
-            lastName = string.Empty,
+            fullName = full,
+            firstName = names.Length > 0 ? names[0] : full,
+            lastName = names.Length > 1 ? names[1] : string.Empty,
             description = (string?)null,
             email = (string?)null,
             // A member of another organisation is that organisation's, as ArcGIS Online answers a member of another
@@ -1196,7 +1201,7 @@ internal static partial class PortalEndpoints
                 expDate = -1,
                 maxUsersPerLevel = new { },
 
-                // What an Enterprise portal answers (Aecon's QA Enterprise 12.0, 2026-11-12): no organisation
+                // What an Enterprise portal answers (an organization's QA Enterprise 12.0, 2026-11-12): no organisation
                 // capabilities. ADR-299.
                 orgCapabilities = Array.Empty<string>(),
             })
@@ -1300,7 +1305,7 @@ internal static partial class PortalEndpoints
                             id = PortalId(context),
                             name = context.Request.Host.Value,
                             url = $"{context.Request.Scheme}://{context.Request.Host}/arcgis",
-                            // The server's base, as a real portal lists it (Aecon's QA Enterprise 12.0, 2026-11-12): Pro
+                            // The server's base, as a real portal lists it (an organization's QA Enterprise 12.0, 2026-11-12): Pro
                             // appends /admin itself. ADR-299.
                             adminUrl = $"{context.Request.Scheme}://{context.Request.Host}/arcgis",
                             isHosted = true,
@@ -2553,7 +2558,15 @@ internal static partial class PortalEndpoints
 
         // <b>A document's data is its file</b> (ADR-188), and it leaves as every document does: a download, never a
         // page (DocumentDownload).
-        if (await ReadableDocumentAsync(context, id, cancellation).ConfigureAwait(false) is { } document
+        Document? document = await ReadableDocumentAsync(context, id, cancellation).ConfigureAwait(false);
+
+        // A package above the document limit is a file in the server directories, not bytes in the store (ADR-274).
+        if (document is { ContentFile: not null } && !Documents.IsThreeDPackage(document.Kind))
+        {
+            return DocumentDownload.FileResult(document, PortalError(404, $"The file of '{document.Title}' is missing from the server directories."));
+        }
+
+        if (document is not null
             && context.RequestServices.GetService(typeof(IDocumentStore)) is IDocumentStore documents
             && await documents.ContentAsync(document.Id, cancellation).ConfigureAwait(false) is { } content)
         {

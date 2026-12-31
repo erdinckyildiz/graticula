@@ -92,8 +92,8 @@ class Api(private val account: Account) {
     /** The browser came back to `graticula-forms://auth/?code=…&state=…`. */
     suspend fun finishSignIn(uri: Uri) {
         uri.getQueryParameter("error")?.let { throw Refused(uri.getQueryParameter("error_description") ?: it, 401) }
-        val code = uri.getQueryParameter("code") ?: throw Refused("The sign-in page sent no code back.", 400)
-        if (uri.getQueryParameter("state") != account.state) throw Refused("The sign-in answer was not for this request.", 400)
+        val code = uri.getQueryParameter("code") ?: throw Refused(t("The sign-in page sent no code back."), 400)
+        if (uri.getQueryParameter("state") != account.state) throw Refused(t("The sign-in answer was not for this request."), 400)
         val body = post("$portal/sharing/rest/oauth2/token", form(
             "client_id" to CLIENT_ID, "grant_type" to "authorization_code", "code" to code,
             "redirect_uri" to REDIRECT, "code_verifier" to account.verifier,
@@ -131,11 +131,12 @@ class Api(private val account: Account) {
         account.username = self.optString("username").ifEmpty { account.username }
         account.fullName = self.optString("fullName").ifEmpty { null }
         val type = self.optString("userLicenseTypeId")
+        // Kept in English and translated where it is shown, so it follows the device when its language changes.
         account.role = when {
-            type.contains("viewer", ignoreCase = true) -> t("Viewer")
-            self.optString("role") == "org_admin" -> t("Administrator")
-            self.optString("role") == "org_publisher" -> t("Publisher")
-            self.optString("role") == "org_user" -> t("User")
+            type.contains("viewer", ignoreCase = true) -> "Viewer"
+            self.optString("role") == "org_admin" -> "Administrator"
+            self.optString("role") == "org_publisher" -> "Publisher"
+            self.optString("role") == "org_user" -> "User"
             else -> self.optString("roleId").ifEmpty { self.optString("role") }.replaceFirstChar { it.uppercase() }
         }
     }
@@ -217,7 +218,7 @@ class Api(private val account: Account) {
                 val r = results?.optJSONObject(i)
                 if (r != null && r.optBoolean("success")) { done.put(gid, r.optLong("objectId", -1)); continue }
                 val err = r?.optJSONObject("error")
-                val msg = err?.optString("description")?.ifEmpty { null } ?: err?.optString("message") ?: "The server did not take the record."
+                val msg = err?.optString("description")?.ifEmpty { null } ?: err?.optString("message") ?: t("The server did not take the record.")
                 // A row an earlier attempt delivered: its GlobalID is already there (fill.js reads it so too).
                 if (Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(msg)) done.put(gid, -1) else refusals.add(msg)
             }
@@ -230,15 +231,15 @@ class Api(private val account: Account) {
             val key = f.getString("globalid") + "/" + f.getString("question")
             if (attached.has(key)) continue
             val oid = done.optLong(f.getString("globalid"), Long.MIN_VALUE)
-            if (oid == Long.MIN_VALUE) throw Refused("The row of ${f.getString("question")} was not added.", 400)
-            if (oid == -1L) throw Refused("The record reached the server on an earlier attempt, but this device could not learn which row it became, so ${f.getString("name")} could not be attached.", 400)
+            if (oid == Long.MIN_VALUE) throw Refused(t("The row of {0} was not added.", f.getString("question")), 400)
+            if (oid == -1L) throw Refused(t("The record reached the server on an earlier attempt, but this device could not learn which row it became, so {0} could not be attached.", f.getString("name")), 400)
             val answer = upload(
                 absolute(f.getString("submitUrl")) + "/" + oid + "/addAttachment?parentGlobalId=" + URLEncoder.encode(f.getString("globalid"), "UTF-8"),
                 f.getString("question"), java.io.File(f.getString("path")), f.getString("name"), f.getString("type"),
             )
             val r = answer.optJSONObject("addAttachmentResult")
             if (r != null && !r.optBoolean("success", true)) {
-                throw Refused(r.optJSONObject("error")?.optString("description")?.ifEmpty { null } ?: "The attachment was refused.", 400)
+                throw Refused(r.optJSONObject("error")?.optString("description")?.ifEmpty { null } ?: t("The attachment was refused."), 400)
             }
             attached.put(key, true)
             save()
@@ -273,8 +274,8 @@ class Api(private val account: Account) {
             val status = c.responseCode
             val text = (if (status >= 400) c.errorStream else c.inputStream)?.bufferedReader()?.readText() ?: ""
             val json = runCatching { JSONObject(text) }.getOrNull() ?: JSONObject()
-            json.optJSONObject("error")?.let { throw Refused(it.optString("message").ifEmpty { "The attachment was refused." }, it.optInt("code", status)) }
-            if (status >= 400) throw Refused("The server answered $status.", status)
+            json.optJSONObject("error")?.let { throw Refused(it.optString("message").ifEmpty { t("The attachment was refused.") }, it.optInt("code", status)) }
+            if (status >= 400) throw Refused(t("The server answered {0}.", status), status)
             json
         } catch (e: IOException) {
             throw Offline(t("The server could not be reached."))
@@ -315,7 +316,7 @@ class Api(private val account: Account) {
                 val msg = err?.optString("message")?.ifEmpty { null }
                     ?: json?.optString("error_description")?.ifEmpty { null }
                     ?: json?.optString("message")?.ifEmpty { null }
-                    ?: "The server answered $status."
+                    ?: t("The server answered {0}.", status)
                 throw Refused(msg, code)
             }
             text

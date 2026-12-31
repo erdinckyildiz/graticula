@@ -262,6 +262,25 @@ public sealed class GeoJsonFeaturesTests
         Assert.Contains("7946", error, StringComparison.Ordinal);
     }
 
+    /// <summary>GDAL writes CRS84 into every GeoJSON file it makes: that is the reference system RFC 7946 asks for, said aloud.</summary>
+    [Theory]
+    [InlineData("urn:ogc:def:crs:OGC:1.3:CRS84")]
+    [InlineData("urn:ogc:def:crs:EPSG::4326")]
+    [InlineData("EPSG:4326")]
+    public void A_declared_crs_that_is_WGS84_is_read(string name)
+    {
+        ImportedDataset read = Read(
+            $$"""
+            {"type":"FeatureCollection",
+             "crs":{"type":"name","properties":{"name":"{{name}}"} },
+             "features":[{"type":"Feature",
+                          "geometry":{"type":"Point","coordinates":[-122.4,37.7]},
+                          "properties":{} } ] }
+            """);
+
+        Assert.Single(read.Features);
+    }
+
     [Fact]
     public void A_coordinate_outside_WGS84_is_refused_and_names_the_axis_order()
     {

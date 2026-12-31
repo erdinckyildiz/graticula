@@ -68,8 +68,8 @@ page. Two colours, with the rest derived and checked, is the most freedom that c
 - **The dark theme gets a mixed result.** The organization's bar is drawn on the dark theme only when the bar is itself
   dark, and the organization's action colour replaces the accent on the light theme only, because a colour chosen for
   white text on a light page is rarely right on a navy one. So a forest-green organization in dark mode has a green bar
-  and the dark theme's blue buttons. Deriving a dark-theme accent from the chosen one would be better and is not done
-  (condition 3).
+  and the dark theme's blue buttons. Deriving a dark-theme accent from the chosen one would be better; it was done
+  2026-12-31 (condition 3), so that organization's buttons are green in dark mode too.
 - **Server and System do not wear the theme.** An organization's administrator who is also the server's sees Studio in
   green and Server in white. That is deliberate (§5.3) and still a surprise.
 - **Density is a taste the owner has approved twice before at a different setting.** The content rows' 104 × 70 pictures
@@ -157,8 +157,16 @@ layout, and the review's own prototype drew both open.
    out sat 28 pixels below an 844-pixel phone since the ADR-349 pickers joined the drawer; its rows went from 48 to 44.
 2. **A conformance test across two organizations**: one sets a theme, the other's `/studio/org-theme.css` is still empty.
    The unit test proves the setting names are organizational; this proves the endpoint reads the right one.
+   **DISCHARGED 2026-12-31** — `AnOrganisationsThemeIsItsOwnTests` makes a second organization, themes the first, and
+   reads `/studio/org-theme.css` as each: the first has its colours and the second's is empty.
 3. **A dark-theme accent derived from the organization's**, or a recorded decision not to, after the owner has seen a
-   themed organization in dark mode.
+   themed organization in dark mode. **DISCHARGED 2026-12-31** — it is derived. `OrganizationTheme.DarkAccent` keeps the
+   colour's hue and lightens it until it reads at 4.5:1 or better on every dark ground it is drawn on, and the dark
+   theme's buttons, links and focus rings take it. Unit tests hold the ratio for every preset and for colours chosen to
+   be awkward. The same work gave the themed page a band of its own: white text on it is at least 7.5:1. It also found
+   two faults that predate it, both corrected: the app launcher's dots and the focus rings on a themed bar were drawn in
+   the unthemed ink, and on a dark bar could not be seen. Both are white now on Forest in Studio, Map Viewer, Scene
+   Viewer and Forms, light and dark.
 
 ## 6. Consequences
 

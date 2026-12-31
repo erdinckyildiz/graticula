@@ -478,6 +478,13 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    fixture) and `ContingentValuesInTheFileTests.A_layer_with_subtypes_carries_them_and_its_values_name_them`
    (Offline.Sqlite.Tests); `arcpy.da.ListSubtypes` and `arcpy.da.ListContingentValues` (Pro 3.7) read the writer's file
    with both subtypes, their defaults and domains, and all seven values under the subtypes they name (by hand).
+   **DISCHARGED 2026-12-31**, Field Maps 26.3.2 on the emulator against dev, in airplane mode on an area it had
+   downloaded. After *Boeing* in Make, Model's list recommends B737 and B747 and puts the rest under *Other*, as it does
+   online. It took two corrections. The dataset said client version 10.2, at which Field Maps leaves the field groups
+   unread and offers every model; a dataset that carries field groups says 12.3 now. And an area with no row in it could
+   neither be opened nor added to (ADR-288 condition 5's notes). With both, an area taken of an empty layer was opened with
+   the network off, a point placed, both lists answered and the feature sent; *Sync now* then brought `BOE`/`B747` to the
+   layer.
 8. **Pro's publish carries the definition** (D-473). ~~Open: the file geodatabase's storage is not public.~~
    **PARTLY DISCHARGED 2026-12-11** (branch e-cv): the storage is not public but is observed, and is the mobile geodatabase's
    (§5.8; research note §7). The geodatabase reader passes a table's field groups and `ContingentValues` blob to the
@@ -489,3 +496,9 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    reads the writer's file encoding back value for value and refuses malformed bytes. Open: a service definition ArcGIS Pro
    staged was not opened to see that its geodatabase keeps the column (Pro's desktop is not driven; the import path is
    the one a staged geodatabase takes, ADR-191), and a Pro-written file with subtypes and contingent values was not read.
+   **DISCHARGED 2026-12-31.** ArcGIS Pro 3.7 staged a service definition from a file geodatabase it made — a layer with two
+   subtypes, two field groups and four contingent values: a code, Any, a range of 3 to 12, and a retired one — and published
+   it to the development deployment. The service answered the subtypes, both groups and all four values, each under its
+   subtype and the retired one marked, from `contingentValues`: the staged geodatabase keeps the column, and a Pro-written
+   file with subtypes was read. The same publish showed a whole-valued Double field arriving as an Integer, which a hosted
+   layer now declares from the geodatabase's own field types (ADR-390).

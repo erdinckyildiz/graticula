@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` — 2026-11-22, when the owner started group 1 of the Enterprise 12.2 plan (*"Başla"*, [enterprise-12-2-gap.md](../research/enterprise-12-2-gap.md) band 2). The prototype this status asked for was run: all seven conditions in §12 are discharged, each on a device or by reading the tree, and the server side has been on main since v1.0.516. What is left is debt rather than prototype, and each item has its own row: ~~the race in [D-401](../architecture-debt.md)~~ (repaid the same day), Pro's basemap export in D-425, and the attachment residue in D-420, D-421 and D-423. |
 | **Confidence** | ~~`MEDIUM` that the format can be written (§4: ArcGIS Pro reads and edits a file written without Esri's library) · `LOW` on what Field Maps uploads, which nobody here has seen yet~~ `HIGH` that the format is written and read correctly for the clients measured — Field Maps 26.2.2 on Android (on-demand and preplanned areas, attachments both ways, conflicts) and ArcGIS Pro 3.7 (Download Map and Sync), §12 · `MEDIUM` beyond them: a format derived by observation can change under a client version nobody has run here |
-| **Decided** | 2026-11-10, **by owner decision**, in four answers the same evening. Asked whether Field Maps support was partial and told the offline gap was ADR-082's, the owner said *"Çevrimdışını açalım"* ("let's open offline"). Asked how the mobile geodatabase — a format Esri does not publish — should be come by, the owner chose *"Gözleyerek türet"* ("derive it by observing") from three options (§2). Asked what the first version covers, the owner chose **on-demand offline areas and preplanned map areas both** — *"Bir de hazır harita alanları"*. Asked nothing, the owner then widened the test ground: *"test verisi açacaksak [Aecon's production portal]'u da kullanabilirsin. sorun yok"*. **Everything in §5 not traced to one of those four sentences is `INFERRED`**, listed in §11 and asked as [Q-233](../open-questions.md). |
+| **Decided** | 2026-11-10, **by owner decision**, in four answers the same evening. Asked whether Field Maps support was partial and told the offline gap was ADR-082's, the owner said *"Çevrimdışını açalım"* ("let's open offline"). Asked how the mobile geodatabase — a format Esri does not publish — should be come by, the owner chose *"Gözleyerek türet"* ("derive it by observing") from three options (§2). Asked what the first version covers, the owner chose **on-demand offline areas and preplanned map areas both** — *"Bir de hazır harita alanları"*. Asked nothing, the owner then widened the test ground: *"test verisi açacaksak [an organization's production portal]'u da kullanabilirsin. sorun yok"*. **Everything in §5 not traced to one of those four sentences is `INFERRED`**, listed in §11 and asked as [Q-233](../open-questions.md). |
 | **Supersedes** | [ADR-082](ADR-082-offline-sync-is-not-in-v1.md) — *offline sync is not in v1* |
 | **Superseded by** | — |
 
@@ -91,7 +91,7 @@ because they reuse every part of it.
 | A registered replica is archiving, the same shape ADR-078 keeps | `gdb_from_date`/`gdb_to_date` on every table; update closes and reopens; delete closes | research note §4; [ADR-078](ADR-078-a-hosted-layer-can-keep-its-history.md) §5.2 |
 | A download delta is three kinds of row table under one change record | Two `synchronizeReplica` downloads after a server insert, update, delete and attachment | research note §5 |
 | What Field Maps uploads | **Not measured.** It arrives at this server once `createReplica` is answered | — condition 1 |
-| Enterprise hosted services refuse `perReplica` | *"Enterprise hosted feature services do not support replicas of type 'perReplica'"* — the service's own answer | Aecon production, 2026-11-10 |
+| Enterprise hosted services refuse `perReplica` | *"Enterprise hosted feature services do not support replicas of type 'perReplica'"* — the service's own answer | The organization's production portal, 2026-11-10 |
 
 ## 5. Decision
 
@@ -408,6 +408,19 @@ serves the same shape. None was stated by the owner.
    was edited on the phone with the network off and deleted on the server meanwhile. After *Sync now*, p2 stayed
    deleted on the server and was gone from the phone. Before commit 3cf9ab74, the phone kept such a row, because the
    download left out the client's own edit even though that edit was dropped.
+   *(2026-12-31, Field Maps 26.3.2: **a layer nobody has put a row in could be downloaded and not opened** — "Geodatabase
+   invalid XML". Such a layer states no extent, the file's reference was read from the extent, and a Web Mercator layer's
+   file said 4326 beside Web Mercator's WKT. The file, the JSON replica and the reading of an upload now take the
+   reference the rows are read in. `OfflineReplicaTests.A_layer_with_no_rows_yet_keeps_its_reference_in_the_file`.
+   The reference was one half: an area with no feature of a layer in it — an empty layer or an empty corner of a full
+   one — also left the layer's extent out of its definition, and that alone is refused. It is written as nothing now:
+   `MobileGeodatabaseWriterTests.A_layer_with_no_rows_says_its_extent_is_nothing`.)*
+   *(2026-12-31, the same evening's third fault: **a point could be added offline only inside the box around the rows
+   already there.** Field Maps answered "The location is outside the map area" everywhere in an area with one feature.
+   It reads that limit from the layer's `GDB_Layers` box — changing that row alone in the downloaded file moved the
+   limit, and changing the definition's extent or the item's shape did not. The box now covers the area the copy was
+   taken for as well as its rows, in the layer's reference.
+   `MobileGeodatabaseWriterTests.A_layer_reaches_as_far_as_the_area_it_was_taken_for`.)*
 6. **The writer's test vectors are this project's geometries**, and no file Esri wrote is committed. **DISCHARGED
    2026-11-15**, by reading the tree. `git ls-files` lists no `.geodatabase`, `.vtpk`, `.tpk`, `.mmpk` or `.mspk`, and the
    only binary test inputs are three `.sd` files of an earlier ADR, which are made by hand for the import reader's escapes.

@@ -45,3 +45,10 @@ not stored and not written to the log.** An install not seen for a year is delet
 and the site's nginx passes `/telemetry/` on to it (`nginx-telemetry.conf`). Both databases are replaced monthly, from
 `https://download.db-ip.com/free/dbip-city-lite-YYYY-MM.mmdb.gz` and `.../dbip-asn-lite-YYYY-MM.mmdb.gz`; they are
 licensed CC BY 4.0, which is why the page names DB-IP. The receiver reads them at start, so restart it after a swap.
+
+## Its copies
+
+At the first report of each day the receiver writes `backups/installs-YYYY-MM-DD.sqlite` beside its database, by SQLite's
+own online copy, and keeps the last fourteen. To go back to one: stop the container, copy it over `installs.sqlite`, start
+it. They are on the same disk, so losing the machine loses them; every server still running reports again within a week,
+and what is lost then is the first-seen dates and the installs that had stopped.

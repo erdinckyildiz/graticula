@@ -57,7 +57,7 @@ public sealed class RecycleBinScreenTests : ConsoleTest
 
         // The bare name, its folder and its kind under it, in words (a design review found "web map" lower-case).
         string rows = await Browser.EvaluateAsync<string>("document.getElementById('recycleRows').innerText") ?? string.Empty;
-        Assert.Contains("Service in hosted", rows, StringComparison.Ordinal);
+        Assert.Contains("Service in the folder hosted", rows, StringComparison.Ordinal);
         Assert.Contains("Web map", rows, StringComparison.Ordinal);
 
         // Searched by name.

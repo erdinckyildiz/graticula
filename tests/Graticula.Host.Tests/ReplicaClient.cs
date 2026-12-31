@@ -201,7 +201,7 @@ internal sealed class ReplicaClient(TwoNodeSite.Node node, string token)
     {
         JsonElement document = await SendAsync(HttpMethod.Get, $"{layer.Feature}?f=json");
         return OfflineReplicaShapes.Layer(
-            layer.Name, 0, document.GetRawText(), "PROJCS[\"WGS 84 / Pseudo-Mercator\"]", _ => Nothing<OfflineRow>(), _ => Nothing<OfflineAttachment>());
+            layer.Name, 0, document.GetRawText(), OfflineReplicaShapes.WkidOf(document) ?? 3857, "PROJCS[\"WGS 84 / Pseudo-Mercator\"]", _ => Nothing<OfflineRow>(), _ => Nothing<OfflineAttachment>());
     }
 
     /// <summary>One statement against the layer's database.</summary>

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis;
 using Graticula.Catalog;
+using Graticula.Host.Mcp;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Identity;
@@ -118,7 +119,7 @@ public static partial class FormEndpoints
             return Results.Empty;
         }
 
-        (FormModel? model, string? title, IResult? refused) = await ReadUploadAsync(context, cancellation).ConfigureAwait(false);
+        (FormModel? model, string? title, IReadOnlyList<string> leftOut, IResult? refused) = await ReadNewAsync(context, cancellation).ConfigureAwait(false);
 
         if (refused is not null)
         {
@@ -154,7 +155,14 @@ public static partial class FormEndpoints
             .ConfigureAwait(false);
 
         context.Response.StatusCode = StatusCodes.Status201Created;
-        return Results.Json(new { id = made.Id, title, notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)) }, statusCode: StatusCodes.Status201Created);
+        return Results.Json(new
+        {
+            id = made.Id,
+            title,
+            questions = check.Definition!.AllQuestions.Count(),
+            leftOut,
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
+        }, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> ReadAsync(HttpContext context, string id, CancellationToken cancellation)
@@ -1371,6 +1379,78 @@ public static partial class FormEndpoints
     }
 
     // ---------------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>What a new form is made from: an upload or a model, or <c>layer</c>, whose fields become its questions (ADR-353 §5.6).</summary>
+    private static async Task<(FormModel? Model, string? Title, IReadOnlyList<string> LeftOut, IResult? Refused)> ReadNewAsync(
+        HttpContext context, CancellationToken cancellation)
+    {
+        if (!context.Request.HasFormContentType)
+        {
+            context.Request.EnableBuffering();
+            JsonNode? body;
+
+            try
+            {
+                body = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation).ConfigureAwait(false);
+            }
+            catch (JsonException e)
+            {
+                return (null, null, [], Error(400, $"The form could not be read: {e.Message}"));
+            }
+
+            if (body is JsonObject whole && whole["model"] is null && whole["layer"] is { } named)
+            {
+                return await FromLayerAsync(context, whole["title"], named, cancellation).ConfigureAwait(false);
+            }
+
+            context.Request.Body.Position = 0;
+        }
+
+        (FormModel? model, string? title, IResult? refused) = await ReadUploadAsync(context, cancellation).ConfigureAwait(false);
+        return (model, title, [], refused);
+    }
+
+    private static async Task<(FormModel? Model, string? Title, IReadOnlyList<string> LeftOut, IResult? Refused)> FromLayerAsync(
+        HttpContext context, JsonNode? titled, JsonNode named, CancellationToken cancellation)
+    {
+        string[] parts = named is JsonObject o && o["service"] is JsonValue sv && sv.TryGetValue(out string? service)
+            ? service.Trim('/').Split('/') : [];
+        int layer = 0;
+
+        if (parts.Length is not (1 or 2) || parts.Any(p => p.Length == 0 || p is "." or "..")
+            || (named["layer"] is { } number && !(number is JsonValue nv && nv.TryGetValue(out layer) && layer >= 0)))
+        {
+            return (null, null, [], Error(400, "Name the layer as {\"service\": \"folder/name\", \"layer\": 0}."));
+        }
+
+        if (context.RequestServices.GetRequiredService<McpPipeline>().Pipeline is not { } pipeline)
+        {
+            return (null, null, [], Error(503, "The server is starting."));
+        }
+
+        // The layer's own document, read as the person who asks: what they may not see, they cannot make a form from.
+        string path = $"/rest/services/{string.Join('/', parts.Select(Uri.EscapeDataString))}/FeatureServer/{layer}";
+        RestAnswer described = await new InProcessRest(context, pipeline, null, null, context.Features.Get<RequestPrincipal>(), "Graticula-Forms", synchronising: false)
+            .SendAsync(new RestRequest("GET", path, new Dictionary<string, string> { ["f"] = "json" }), cancellation).ConfigureAwait(false);
+
+        if (described.Refused || described.Json is not JsonObject json || json["error"] is not null)
+        {
+            string? why = (described.Json as JsonObject)?["error"]?["message"]?.ToString();
+            return (null, null, [], Error(404, why is { Length: > 0 } ? why : $"There is no layer {layer} in '{string.Join('/', parts)}'."));
+        }
+
+        try
+        {
+            string title = titled is JsonValue tv && tv.TryGetValue(out string? given) && given.Trim().Length > 0 ? given.Trim()
+                : json["name"]?.ToString() ?? parts[^1];
+            (IReadOnlyList<FormQuestionSpec> questions, IReadOnlyList<string> left) = FormFromLayer.QuestionsOf(json);
+            return (FormModel.FromJson(FormFromLayer.Model(title, questions, McpAuth.Origin(context.Request) + path)), title, left, null);
+        }
+        catch (FormWorkbookException e)
+        {
+            return (null, null, [], Error(400, e.Message));
+        }
+    }
 
     private static async Task<(FormModel? Model, string? Title, IResult? Refused)> ReadUploadAsync(HttpContext context, CancellationToken cancellation)
     {

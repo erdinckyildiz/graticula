@@ -367,7 +367,7 @@ public sealed class ScreenBodiesTests : ConsoleTest
     }
 
     /// <summary>
-    /// Groups is a table with its New group and its search in the head's row, at the right, and Members has its filters on the
+    /// Groups is a table with its New group and its search in one row under the title band (ADR-360), and Members has its filters on the
     /// left of a compact table.
     /// </summary>
     [Fact]
@@ -386,11 +386,11 @@ public sealed class ScreenBodiesTests : ConsoleTest
                   const add = document.getElementById('groupNew').getBoundingClientRect();
                   const find = document.getElementById('groupFilter').getBoundingClientRect();
                   const table = document.querySelector('#view-groups table').getBoundingClientRect();
-                  return add.top < h1.bottom + 20 && find.left > h1.right && add.left > h1.right && table.top > add.bottom
+                  return add.top > h1.bottom && Math.abs(add.top - find.top) < 8 && find.left > add.right && table.top > add.bottom
                     && getComputedStyle(document.querySelector('#view-groups table')).display === 'table';
                 })()
                 """),
-            "Groups' New group and search are not in the head's row over a table.");
+            "Groups' New group and search are not in one row between the title band and the table (ADR-360).");
 
         await OpenAsync("/studio/#/members", token);
         await WaitForAsync("document.querySelectorAll('#members tr').length > 0", "Members listed nothing.");

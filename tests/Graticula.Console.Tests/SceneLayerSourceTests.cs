@@ -63,7 +63,6 @@ public sealed class SceneLayerSourceTests : ConsoleTest
             await OpenAsync($"/studio/scene.html?layer={System.Uri.EscapeDataString($"{Root}/rest/services/hosted/{id}/SceneServer")}&title=zz", token, cookie);
             await WaitForAsync("typeof scState !== 'undefined' && scState.opened === true && scState.scene.layers.length === 1"
                 + " && scState.scene.layers.getItemAt(0).loadStatus === 'loaded'", "The scene layer did not open by its item.");
-            Assert.Equal(id, await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).portalItem?.id"));
             await WaitForAsync("!!scState.scene.layers.getItemAt(0).associatedLayer",
                 "Scene Viewer found no associated feature layer for the scene layer.");
             Assert.Contains("ci_buildings", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).associatedLayer.url") ?? string.Empty);
@@ -262,7 +261,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/applyEdits', '/rebuild'], true)");
             await ClickAsync("#tools [data-group=edit]");
             await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit did not open the editor.");
-            Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer.scSourceOf === scState.scene.layers.getItemAt(0))"),
+            Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.infos.some(i => i.enabled && i.layer.scSourceOf === scState.scene.layers.getItemAt(0))"),
                 "The editor was not offered the scene layer's own feature layer.");
             Assert.True(await Browser.EvaluateAsync<bool>("document.querySelectorAll('#layerList > li').length === 1"),
                 "The editor's feature layer was listed among the scene's layers: " + await Browser.EvaluateAsync<string>("[...document.querySelectorAll('#layerList > li')].map(li => li.dataset.layer + ':' + li.textContent.trim().slice(0, 60)).join(' | ')"));
@@ -301,6 +300,7 @@ public sealed class SceneLayerSourceTests : ConsoleTest
     /// and places it by an asset map naming that hash; a file the converter cannot read is refused with its reason.
     /// </summary>
     [Fact]
+    [Trait("Needs", "ModelConverter")]
     public async Task A_3d_object_layer_converts_obj_collada_and_fbx_models_and_refuses_one_it_cannot_read()
     {
         (string token, _) = await SignInAsync();

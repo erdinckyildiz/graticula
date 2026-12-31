@@ -16,7 +16,7 @@ A published GeoJSON or CSV column gets its type from its values. GeoJSON has no 
 column with no value at all became an integer. Neither can be seen in the file: the program that wrote it knows.
 
 The RustGIS extension publishes GeoJSON and knows the types. A file geodatabase's dates already keep their type, because
-its reader says which columns are dates (`DeclaredDates`, 2026-11-20). GeoJSON had no way to say it.
+its reader says which columns are dates (`DeclaredFields`, 2026-11-20). GeoJSON had no way to say it.
 
 ~~**INFERRED:** the owner asked on 2026-12-29 that the extension leave nothing out, not for this. It is the author's reading.~~
 **Confirmed by the owner 2026-12-29** (*"üç sunucu değişikliğini de onaylıyorum"*).

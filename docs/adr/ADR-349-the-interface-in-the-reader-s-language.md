@@ -190,8 +190,31 @@ None recorded. The owner chose the outcome and delegated the means.
    re-translation. **What is open:** the other 8,398 texts in each language have been read only by the model that
    wrote them, and no reviewer was a native speaker. The owner reads Turkish; the other four want a person.
 2. **The observer's cost measured** on Content with its full list and on Map Viewer, against the same screens in English.
+   **DISCHARGED 2026-12-31.** Measured in Chrome at 1440 × 900 on the local fixture, the median of four loads after a
+   first one, the page 0.8 seconds past its last request. Content drew its ten rows of 1,223 items on a page of 4,400
+   elements:
+
+   | Screen | Script, English | Script, Turkish | Script, Arabic | Main thread, English | Turkish | Arabic |
+   |---|---|---|---|---|---|---|
+   | Content | 31 ms | 327 ms | 296 ms | 451 ms | 707 ms | 768 ms |
+   | Map Viewer | 32 ms | 113 ms | 116 ms | 137 ms | 246 ms | 246 ms |
+
+   So a translated Content costs a quarter to a third of a second once, at the load, and Map Viewer a tenth. About 35 ms
+   of it is making the patterns and 7 ms reading the 1.4 MB of words; the rest is the page's own texts, most of them in
+   dialogs that are not open. A page that translated a dialog when it opens would save most of it; it was not done.
 3. **What a person wrote is marked `translate="no"` wherever it is drawn:** item titles and names, layer and field
    names, group and member names, a map's and a dashboard's own text.
+   **DISCHARGED 2026-12-31.** It was not so, and was tested by a canary: every name on a set of items — a group, a
+   service, its layer, fields and values, a map with its bookmarks and pop-up, a form, a folder, a member — was given a
+   false translation in the page's words, and every screen was then searched for one. The first pass found them on every
+   item page: a layer called *Settings* was read in the reader's language, and Server's limits were saved to the name as
+   the page showed it, so a service whose name is one of our words could not be given a limit in Turkish. 230 places are marked
+   now. A sentence cannot be marked around the name in it — a check box's *Select roads*, a window's title — so `i18n.js`
+   keeps the names the page has marked and leaves them alone inside a sentence. The canary is silent on 45 addresses of
+   Studio and Server, on every dialog their buttons open, on Map Viewer with a pop-up, Scene Viewer, the form and its
+   designer, and on the fixture's own dashboards, experiences, stories, workflows, notebooks and knowledge graphs, whose
+   own texts were made the canary. A cell of somebody's table is left alone and is not kept as a name, because its
+   *open* or *minutes* is our word elsewhere.
 4. **Every screen seen in each language** for words that do not fit, fragments that do not read, and English left over;
    in Arabic also for what the logical properties did not turn (icons that point a direction, a script's own
    positions, a phone's sheets).
@@ -204,5 +227,24 @@ None recorded. The owner chose the outcome and delegated the means.
    beside the translated word), the Turkish dotted *İ* in the wordmark, Hindi's line height, typed text's direction in
    Arabic, and the drawers, switches and map controls that opened from the wrong side in Arabic. After the fixes no
    English is left on those screens but names, product names (Studio, MCP, Claude) and the fixture's own model names,
-   and no script errors. **What is open:** Scene, Dashboards, the form app, the Server pages and the dark theme have
-   not been shot in any of the five.
+   and no script errors. ~~**What is open:** Scene, Dashboards, the form app, the Server pages and the dark theme have
+   not been shot in any of the five.~~
+   **DISCHARGED 2026-12-31.** 43 addresses of Studio, Server, System, the form app and the viewers were shot in all five
+   languages at 1440 and 390, and in German and Arabic in the dark theme, each measured for clipped words, a page wider
+   than its window and English left in it, and read by eye on contact sheets. Beside it every English text of those
+   screens and of the dialogs their buttons open — 4,067 — was put through each language's words by a script, which finds
+   what a picture does not show. What was wrong and is not any more:
+   - **154 texts had no words**: the privileges' descriptions, which the server says; halves of a sentence around a name
+     drawn as code; the ten once-only jobs a machine runs, shown by their internal names even in English.
+   - **Half-translated sentences.** A short pattern — *Share {0}* — took a whole English sentence as its value. One of
+     fewer than 24 letters no longer takes a value that reads as English prose, and a text of several of our sentences is
+     read sentence by sentence.
+   - **The form app's words inside a question** — *Use my location*, *Clear*, *Latitude* — were English in German,
+     Spanish, Hindi and Arabic: a question is marked as its author's words, and only Turkish had its own. The value an
+     acknowledged answer holds stays the form's own and is not translated.
+   - **Widths**: Security was 587 pixels wide on a phone in Spanish (410 in English), Members' count fell off the page in
+     Spanish and German, and Status broke *Kacheln* and *Karolar* inside the word.
+   - **Arabic**: the bar's back arrow, the arrow between an old and a new value, and an experience's Previous and Next
+     view pointed against the line of reading.
+
+   What a machine finds here is a missing word, not a clumsy one; that is condition 1's.

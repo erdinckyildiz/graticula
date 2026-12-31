@@ -76,8 +76,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.DateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** Studio's colours (console.css `--accent`, `--ink`), so the app and the website read as one product. */
 val Accent = Color(0xFF1565D8)
@@ -96,6 +98,7 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Accent, onPrimary = Color.White, primaryContainer = AccentSoft, onPrimaryContainer = Ink,
+            secondaryContainer = AccentSoft, onSecondaryContainer = Ink,
             background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
             surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
             error = Bad,
@@ -210,8 +213,10 @@ fun FormsScreen(app: MainActivity) {
         error = null
         try {
             if (app.account.signedIn && app.account.fullName == null) runCatching { app.api.loadSelf() }
-            items = app.api.forms()
+            items = app.api.forms().also { app.store.keepList(it) }
         } catch (e: Offline) {
+            // The forms opened on this device before, from the list as it last was.
+            if (items == null) items = app.store.list().ifEmpty { null }
             error = t("No connection. Forms you opened before still open.")
         } catch (e: Exception) {
             error = e.message
@@ -285,7 +290,7 @@ fun FormsScreen(app: MainActivity) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmOut = false
-                    app.account.signOut()
+                    app.account.signOut(); app.store.keepList(emptyList())
                     app.reset(Screen.Welcome)
                 }) { Text(if (app.account.signedIn) t("Sign out") else t("Change")) }
             },
@@ -415,7 +420,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
         Column(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(18.dp)) {
-                    Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(item.title, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     item.snippet?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Muted) }
                     Spacer(Modifier.height(16.dp))
                     Button(
@@ -450,7 +455,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                t("Saved {0}", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(k.json.optLong("saved")))),
+                                t("Saved {0}", moment(k.json.optLong("saved"))),
                                 color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f),
                             )
                             Text(t("Open"), color = Accent, fontWeight = FontWeight.SemiBold)
@@ -465,7 +470,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
                     BoxRow(Icons.Outlined.TaskAlt, t("Sent"), sent.size, null) {}
                     sent.take(5).forEach { k ->
                         Text(
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(k.json.optLong("sentAt"))),
+                            moment(k.json.optLong("sentAt")),
                             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 56.dp, bottom = 6.dp),
                         )
                     }
@@ -474,6 +479,11 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
         }
     }
 }
+
+/** A moment in the reader's words, with the same digits as the date questions and the counts beside it. */
+private fun moment(at: Long): String = latinDigits(
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at)),
+)
 
 @Composable
 private fun BoxRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, count: Int, action: String?, onAction: () -> Unit) {
@@ -503,7 +513,7 @@ fun DoneScreen(app: MainActivity, s: Screen.Done) {
                 tint = if (s.queued) Muted else Good, modifier = Modifier.size(88.dp),
             )
             Spacer(Modifier.height(20.dp))
-            Text(if (s.queued) t("Saved in the Outbox") else t("Sent"), fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(if (s.queued) t("Saved in the Outbox") else t("Sent"), fontSize = 28.sp, lineHeight = 36.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, color = Ink)
             Spacer(Modifier.height(8.dp))
             Text(
                 s.message ?: if (s.queued) t("It is sent when you are back online.") else t("Thank you. Your answers reached {0}.", app.account.orgName ?: t("the organization")),

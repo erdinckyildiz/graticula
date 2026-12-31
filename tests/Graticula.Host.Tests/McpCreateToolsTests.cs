@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Graticula.Host.Forms;
 using Graticula.Host.Mcp;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Identity;
@@ -79,7 +80,7 @@ public sealed class McpCreateToolsTests
     [Fact]
     public void A_layer_becomes_a_question_for_each_field_a_person_fills_in_and_a_location()
     {
-        (IReadOnlyList<McpCatalog.FormQuestionSpec> questions, IReadOnlyList<string> left) = McpCatalog.QuestionsOf(JsonNode.Parse(Trees)!.AsObject());
+        (IReadOnlyList<FormQuestionSpec> questions, IReadOnlyList<string> left) = FormFromLayer.QuestionsOf(JsonNode.Parse(Trees)!.AsObject());
 
         Assert.Equal(["location", "species", "height", "planted", "health"], questions.Select(q => q.Name));
         Assert.Equal(["geopoint", "text", "decimal", "dateTime", "select_one"], questions.Select(q => q.Type));
@@ -95,8 +96,8 @@ public sealed class McpCreateToolsTests
     [Fact]
     public void The_model_has_a_survey_a_choice_list_and_the_layer_it_writes_to()
     {
-        (IReadOnlyList<McpCatalog.FormQuestionSpec> questions, _) = McpCatalog.QuestionsOf(JsonNode.Parse(Trees)!.AsObject());
-        JsonObject model = McpCatalog.FormModel("Tree survey", questions, $"{Origin}/rest/services/hosted/trees/FeatureServer/0");
+        (IReadOnlyList<FormQuestionSpec> questions, _) = FormFromLayer.QuestionsOf(JsonNode.Parse(Trees)!.AsObject());
+        JsonObject model = FormFromLayer.Model("Tree survey", questions, $"{Origin}/rest/services/hosted/trees/FeatureServer/0");
 
         Assert.Equal("xlsform/1", model["format"]!.GetValue<string>());
         JsonObject[] sheets = [.. model["sheets"]!.AsArray().OfType<JsonObject>()];
@@ -148,9 +149,9 @@ public sealed class McpCreateToolsTests
         FormQuestion(McpCatalog.Questions(new JsonArray("""{"type":"text","name":"species","label":"Species","required":true}""")));
         Assert.Throws<McpArgumentException>(() => McpCatalog.Questions(new JsonArray("species")));
 
-        static void FormQuestion(IReadOnlyList<McpCatalog.FormQuestionSpec> read)
+        static void FormQuestion(IReadOnlyList<FormQuestionSpec> read)
         {
-            McpCatalog.FormQuestionSpec question = Assert.Single(read);
+            FormQuestionSpec question = Assert.Single(read);
             Assert.Equal(("text", "species", "Species", true), (question.Type, question.Name, question.Label, question.Required));
         }
     }

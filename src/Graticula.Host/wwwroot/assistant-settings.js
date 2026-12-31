@@ -488,7 +488,7 @@
     $("asstSetNoConns").hidden = connections.length > 0;
     list.innerHTML = connections.map(c => `
       <li class="asstset-connrow" data-id="${h(c.id)}">
-        <span class="asstset-conntext"><strong>${h(c.name)}</strong><span class="hint">${h(asstSetConnectionLine(c))}</span>
+        <span class="asstset-conntext"><strong translate="no">${h(c.name)}</strong><span class="hint">${h(asstSetConnectionLine(c))}</span>
           <span class="hint">${h(asstSetSendsWords(c))}</span></span>
         <span class="asstset-connactions">
           <button type="button" data-asst-edit="${h(c.id)}" aria-label="Edit ${h(c.name)}">Edit</button>
@@ -501,7 +501,7 @@
 
   function asstSetDrawPlaces() {
     const places = (asstSetLast && asstSetLast.places) || Object.keys(ASST_SET_PLACES);
-    const options = [`<option value="">None</option>`, ...asstSetDraft.connections.map(c => `<option value="${h(c.id)}">${h(c.name)}</option>`)].join("");
+    const options = [`<option value="">None</option>`, ...asstSetDraft.connections.map(c => `<option value="${h(c.id)}" translate="no">${h(c.name)}</option>`)].join("");
     $("asstSetPlaces").innerHTML = places.map(place => {
       const words = asstSetPlaceWords(place);
       // One row a place where the card has room, a group named by the place (ux review 2026-12-12: six identical

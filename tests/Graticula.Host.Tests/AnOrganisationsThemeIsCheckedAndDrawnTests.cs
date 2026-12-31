@@ -96,6 +96,10 @@ public sealed class AnOrganisationsThemeIsCheckedAndDrawnTests
 
         Assert.True(OrganizationTheme.Contrast(text, soft) >= 4.5);
         Assert.True(OrganizationTheme.Contrast(text, new OrganizationTheme.Rgb(255, 255, 255)) >= 4.5);
+
+        // The band's resting tabs: white at 82 per cent on it.
+        OrganizationTheme.Rgb band = OrganizationTheme.Band(act);
+        Assert.True(OrganizationTheme.Contrast(OrganizationTheme.Mix(new OrganizationTheme.Rgb(255, 255, 255), band, 0.82), band) >= 4.5);
     }
 
     [Fact]
@@ -124,6 +128,35 @@ public sealed class AnOrganisationsThemeIsCheckedAndDrawnTests
         string dark = css.Split('\n').Single(line => line.Contains("[data-theme=\"dark\"] {", StringComparison.Ordinal));
 
         Assert.Contains("--org-bar: var(--surface)", dark, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("#0f6d5f")]
+    [InlineData("#25598c")]
+    [InlineData("#464c53")]
+    [InlineData("#1565d8")]
+    [InlineData("#000000")]
+    [InlineData("#5a0000")]
+    [InlineData("#757575")]
+    [InlineData("#00007f")]
+    public void The_dark_themes_accent_is_the_organisations_colour_and_reads_there(string action)
+    {
+        OrganizationTheme.Check("custom", "#172924", action, out OrganizationTheme.Stored? theme);
+        string dark = OrganizationTheme.Css(theme, null, Rules).Split('\n')
+            .Single(line => line.Contains("[data-theme=\"dark\"] {", StringComparison.Ordinal));
+
+        OrganizationTheme.Rgb Of(string name)
+        {
+            string hex = dark[(dark.IndexOf($" {name}: ", StringComparison.Ordinal) + name.Length + 3)..][..7];
+            Assert.True(OrganizationTheme.TryParse(hex, out OrganizationTheme.Rgb rgb), $"{name} is '{hex}'");
+            return rgb;
+        }
+
+        OrganizationTheme.Rgb white = new(255, 255, 255);
+        Assert.True(OrganizationTheme.Contrast(white, Of("--accent")) >= 4.5, "white on the button");
+        Assert.True(OrganizationTheme.Contrast(Of("--accent"), OrganizationTheme.DarkSurface) >= 3, "the button on the page");
+        Assert.True(OrganizationTheme.Contrast(Of("--accent-ink"), Of("--accent-soft")) >= 4.5, "text on its soft ground");
+        Assert.True(OrganizationTheme.Contrast(Of("--accent-ink"), OrganizationTheme.DarkLightestGround) >= 4.5, "text on the lightest ground");
     }
 
     [Fact]

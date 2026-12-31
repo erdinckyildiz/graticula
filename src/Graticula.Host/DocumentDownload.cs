@@ -72,19 +72,35 @@ internal static class DocumentDownload
         }
 
         HttpResponse response = context.Response;
-        ContentDispositionHeaderValue disposition = new("attachment");
-        disposition.SetHttpFileName(document.FileName);
-
-        response.StatusCode = StatusCodes.Status200OK;
-        response.ContentType = document.Kind.MediaType;
-        response.ContentLength = new System.IO.FileInfo(path).Length;
-        response.Headers.ContentDisposition = disposition.ToString();
         response.Headers.XContentTypeOptions = "nosniff";
         response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'";
         response.Headers.CacheControl = "private, no-cache";
 
-        await response.SendFileAsync(path, cancellation).ConfigureAwait(false);
+        // Ranges, because a file of gigabytes is the one whose download is broken off and gone on with.
+        cancellation.ThrowIfCancellationRequested();
+        await Results.File(path, document.Kind.MediaType, document.FileName, enableRangeProcessing: true).ExecuteAsync(context).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>
+    /// The download of a document kept as a file, as an <see cref="IResult"/>; <paramref name="missing"/> answers when the
+    /// file is not there.
+    /// </summary>
+    /// <remarks>
+    /// Its <c>content</c> column is empty by a constraint, so a handler that answers with that column sends a file of no
+    /// bytes and says 200. The portal's <c>data</c> did, for every package above the document limit, until 2026-12-31.
+    /// </remarks>
+    public static IResult FileResult(Document document, IResult missing) => new FileDownload(document, missing);
+
+    private sealed class FileDownload(Document document, IResult missing) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            if (!await WriteFileAsync(httpContext, document, httpContext.RequestAborted).ConfigureAwait(false))
+            {
+                await missing.ExecuteAsync(httpContext).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>The same download as an <see cref="IResult"/>, for a handler that answers with one.</summary>

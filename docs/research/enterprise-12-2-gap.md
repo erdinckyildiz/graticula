@@ -120,7 +120,7 @@ Both are band 1.
 | Monitoring | Logs, usage and health. No metrics endpoint found (not verified) | ADR-045, ADR-061, ADR-135 |
 | Pro licensing through the portal | Refused | ADR-285 |
 | IWA (Windows authentication) | ~~Missing~~ **Have since 2026-11-23**; tried with Kerberos against a Samba domain | [ADR-316](../adr/ADR-316-a-member-signs-in-with-windows.md) |
-| PKI and client certificates | ~~Missing~~ **Have since 2026-11-23**; ArcGIS Pro has not signed in this way yet | [ADR-315](../adr/ADR-315-a-member-signs-in-with-a-client-certificate.md) |
+| PKI and client certificates | ~~Missing~~ **Have since 2026-11-23**; ArcGIS Pro 3.7 signed in this way on 2026-12-31 | [ADR-315](../adr/ADR-315-a-member-signs-in-with-a-client-certificate.md) |
 | SAML, OIDC, LDAP, 2FA, API keys, multi-tenancy | Have | ADR-088–090, 200, 201, 204 |
 
 ## C. The plan

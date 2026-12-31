@@ -137,18 +137,18 @@ public sealed class PartneredCollaborationsScreenTests : ConsoleTest
 
         try
         {
-            // <b>A server of one organization</b>: the column does not offer the page, and the address says why.
+            // <b>A server of one organization</b>: the page is offered for collaborations with other servers (ADR-372), and
+            // its part about partners on this server is not drawn: there is nobody here to partner with.
             await OpenAsync("/studio/orgsettings", token);
             await LetWritesAsync();
             await WaitForAsync("document.querySelectorAll('.view.on > nav.subpages a').length > 0", "Settings drew no column.");
-            Assert.False(await Browser.EvaluateAsync<bool>(Shown(".view.on > nav.subpages a[href$='/collaborations']")),
-                "A server of one organization offers Collaborations.");
+            Assert.True(await Browser.EvaluateAsync<bool>(Shown(".view.on > nav.subpages a[href$='/collaborations']")),
+                "A server of one organization does not offer Collaborations, which it may have with another server.");
             await OpenAsync("/studio/collaborations", token);
             await LetWritesAsync();
-            await WaitForAsync(Drawn, "Collaborations never drew.");
-            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#pcNew")), "A server of one organization offers to start a collaboration.");
-            Assert.Contains("one organization", await Browser.EvaluateAsync<string>("document.getElementById('pcLists').textContent") ?? string.Empty,
-                StringComparison.Ordinal);
+            await WaitForAsync(Shown("#clbHome"), "Collaborations never drew its part about other servers.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#pcNew")), "A server of one organization offers to start a collaboration with another here.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#pcLists")), "A server of one organization draws the lists of partners on this server.");
             NothingWentWrong(await PageErrorsAsync());
 
             string? theirs = await OrganizationAsync(key, Partner);
@@ -258,7 +258,7 @@ public sealed class PartneredCollaborationsScreenTests : ConsoleTest
 
             await ClickAsync("#pcEnded [data-pc-delete]");
             await ConfirmAsync("both organizations");
-            await WaitForAsync("!!document.querySelector('.pcempty')", "Deleting the ended one did not leave the empty state.");
+            await WaitForAsync("!!document.querySelector('#pcLists .pcempty')", "Deleting the ended one did not leave the empty state.");
             NothingWentWrong(await PageErrorsAsync());
 
             (int s, string b) = await AdminAsync(HttpMethod.Get, "/admin/partnerships");

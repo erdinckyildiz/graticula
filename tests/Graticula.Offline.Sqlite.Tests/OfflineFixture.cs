@@ -101,6 +101,8 @@ internal static class OfflineFixture
 
     public static OfflineLayer InspectionsLayer => Layer(3, "inspections", null, GeometryOrdinates.None, TableFields, false, Inspections, []);
 
+    public static OfflineLayer EmptyLayer => Layer(4, "empty", "esriGeometryPoint", GeometryOrdinates.None, FeatureFields, false, [], []);
+
     public static IReadOnlyList<OfflineLayer> Layers => [PointsLayer, LinesLayer, AreasLayer, InspectionsLayer];
 
     public static OfflineReplica Replica => new(

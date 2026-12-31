@@ -278,6 +278,9 @@ public sealed class ContingentValuesInTheFileTests
             + "<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>seen</FieldName><DefaultValue xsi:type='xs:dateTime'>2019-01-01T00:00:00</DefaultValue></SubtypeFieldInfo>"
             + "</FieldInfos></Subtype></Subtypes><ControllerMemberships";
         Assert.Contains(subtypes, definition, StringComparison.Ordinal);
+
+        // Field Maps reads the values of a dataset that asks for this client, and of no older one (2026-12-31).
+        Assert.Contains("<RequiredGeodatabaseClientVersion>12.3</RequiredGeodatabaseClientVersion>", definition, StringComparison.Ordinal);
         Assert.Contains("<FieldGroups xsi:type='typens:ArrayOfFieldGroup'>", definition, StringComparison.Ordinal);
 
         // The subtype's own domain is an item of the file, related to the dataset as the field's domains are.

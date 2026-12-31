@@ -130,5 +130,13 @@ None recorded. §5.6 trades how early a fault is found for how long work waits. 
    - a full dispatch runs everything;
    - the push of a release commit after a full run runs only `what changed` and `registers`.
 
-   **PARTLY DISCHARGED 2026-12-23.** The first runs after the change: 51361592144 (f8567fd6) and 51365545594 (eb34cb3a). Both ran everything, because the workflow itself had changed, and every test job started with the build. They took 12.4 and 14.1 minutes, against an 18-minute median before; the longest jobs were `conformance (suites)` at 11.8 and `datastore` at 13.4. The first failed in `datastore` on a product race: a backup still being written was listed. That race is fixed in eb34cb3a. Still to see: a `web` dispatch, and a release push that runs only the registers.
+   **PARTLY DISCHARGED 2026-12-23.** The first runs after the change: 51361592144 (f8567fd6) and 51365545594 (eb34cb3a). Both ran everything, because the workflow itself had changed, and every test job started with the build. They took 12.4 and 14.1 minutes, against an 18-minute median before; the longest jobs were `conformance (suites)` at 11.8 and `datastore` at 13.4. The first failed in `datastore` on a product race: a backup still being written was listed. That race is fixed in eb34cb3a. *(2026-12-31: the release push is seen. Run 52722135509, the push of v2.0.24 to `main` (4ef3e466) after the full run 52719545920 of the same tree, ran `what changed` and `registers` and skipped the other thirteen, green in 71 seconds.)* Still to see: a `web` dispatch.
+   **DISCHARGED 2026-12-31.** All three are seen. *A `web` dispatch:* run 52876982439 of 31d5c407, whose only change since
+   8f2c9511 was the browser's files and the console tests, took six and a half minutes. It built without the Debug build, ran
+   `datastore` without the platform store, `conformance` as the part `web` without the converters and with only the classes
+   marked `Reads=Web`, and skipped `quickstart`, `grapy` and the four providers. *A full dispatch:* 52719545920, before
+   v2.0.24, ran every job. *The release push after it:* 52722135509, above. The first `web` dispatch, 52861531801 the same
+   night, chose the right jobs and then ran the whole console suite, which D-398 had taken out: that step asked whether its
+   part was not `suites`, and `web` is not. It asks for the console's own parts now. The mistaken run was worth its hour —
+   D-398 records what it found.
 2. **The mark is checked against a miss.** This stays open until either five full runs after `web` runs have passed with no failure in an unmarked class, or the trigger in §9 fires. **OPEN.** Under §5.6 there are few `web` runs to count, so this condition may stay open for a long time. That is the honest state of it, not a reason to close it.

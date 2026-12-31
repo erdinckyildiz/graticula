@@ -1189,6 +1189,9 @@ internal static partial class OAuthEndpoints
             : invalid;
         bool focus = !providers || message is not null;
 
+        // A refused sign-in keeps the name and asks for the password again, so that is where typing begins (Pro, 2026-12-31).
+        bool retype = message is not null && typedName is { Length: > 0 };
+
         Html body =
             Html.Markup("<h1>Sign in</h1>")
             + (request.Resource is not null
@@ -1217,10 +1220,10 @@ internal static partial class OAuthEndpoints
             + Html.Markup("<label for=\"username\">User name</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required")
             + (typedName is { Length: > 0 } typed ? Html.OfReferenced($" value=\"{typed}\"") : Html.Empty)
             + nameInvalid
-            + (focus ? Html.Markup(" autofocus") : Html.Empty)
+            + (focus && !retype ? Html.Markup(" autofocus") : Html.Empty)
             + Html.Markup(">")
             + (several ? Html.Markup(OtherOrganizationHint) : Html.Empty)
-            + Html.OfReferenced($"<label for=\"password\">Password</label><input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" required{invalid}>")
+            + Html.OfReferenced($"<label for=\"password\">Password</label><input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" required{invalid}{(retype ? Html.Markup(" autofocus") : Html.Empty)}>")
             // ADR-201: the second step, for an account that has one.
             + Html.Markup("<label for=\"code\">Code <span class=\"small\">(only if your account asks for one)</span></label><input id=\"code\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\">")
             // UX review 2026-12-10, W1 (INFERRED, ADR-316): the password form's Sign in is the page's one primary action,

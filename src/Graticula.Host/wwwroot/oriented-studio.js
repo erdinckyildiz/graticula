@@ -332,7 +332,7 @@
     photos = placed;
     $("oistKindOf").value = oistKind(placed);
     if (!$("oistName").value && placed.length) $("oistName").value = "pictures_" + new Date(placed[0].taken ?? Date.now()).toISOString().slice(0, 10).replace(/-/g, "_");
-    const list = some => `<ul translate="no">${some.map(p => `<li>${esc(p.name)}</li>`).join("")}</ul>`;
+    const list = some => `<ul translate="no">${some.map(p => `<li translate="no">${esc(p.name)}</li>`).join("")}</ul>`;
     box.innerHTML = `<p>${esc(!placed.length ? T("None of these photographs says where it was taken.") : placed.length === 1 ? T("1 photograph says where it was taken.") : T("{0} photographs say where they were taken.", placed.length))}</p>
       ${placed.length > turned.length ? `<p class="hint">${esc(placed.length - turned.length === 1 ? T("1 of them does not say which way the camera looked: its picture opens, but nothing can be marked or measured in it.") : T("{0} of them do not say which way the camera looked: their pictures open, but nothing can be marked or measured in them.", placed.length - turned.length))}</p>` : ""}
       ${magnetic ? `<p class="hint">Some directions are from magnetic north and are kept as they are.</p>` : ""}

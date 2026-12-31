@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the operations and their parameters (read from ArcGIS's public pages) · `MEDIUM` on the numbers and choices of §5.7, which are ours |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | [ADR-326](ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md) §5.8 in part: street ranges and intersections are in |
 | **Superseded by** | — |
 
@@ -96,7 +96,7 @@ found, so `excludeIntersectionType=virtual` is accepted and changes nothing.
 - `POST /content/locators` and its update take `streets` beside the point source, and need one of the two.
 - Studio's *New locator* has one part for each source. The notice about sharing speaks of the source that the fewest people can open.
 
-### 5.7 Choices that are ours (`INFERRED`)
+### 5.7 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) The 6 and 8 metres of §5.2, which ArcGIS leaves to who makes the locator. (b) The weights and the limits of §5.4. (c) An interpolated point
 comes in place of the range's answer, since the reference calls it the more exact one. (d) A point of the same number and street within 500 metres
@@ -142,3 +142,14 @@ ADR-258 (the service and its shapes), ADR-326 (the index, its score and its item
    replaced or left out; an error goes when either field of its rule is mended; every way out of a changed form asks; the sharing notice is
    whole sentences in each language; and the question before making a locator public names every layer strangers cannot open.)*
 4. **Real data.** The first answer for a sample of addresses over a real agency's centrelines is compared with that agency's own points.
+   **DISCHARGED 2026-12-31.** San Francisco's open data: its 16,378 active street segments, published here and made into a
+   locator over their left and right address ranges, asked for 3,000 addresses drawn at random (fixed seed) from the city's
+   219,319 distinct ones. All 3,000 were answered, 2,997 of them as a street address; 2,964 (98.9 %) stood on the very
+   segment the city's own record names for the address. From the city's own point — which is on the building, not the street
+   — the answer was 22 m away at the median, 34 m at the ninetieth percentile, 45 m at the ninety-fifth and 101 m at the
+   ninety-ninth. With the postal code given the figures are the same (99 m at the ninety-ninth). Of the 44 not on the
+   segment or more than 150 m off, most are numbers the city's own ranges do not hold, and the two furthest are streets the
+   centrelines lack, answered with a score under 65. **What the first run found, repaired the same night:** three addresses
+   on *Lane Street* had no answer, because *Lane* was read as a street type and the street had no name left; a match written
+   as `… ST NORTH` put its number last; and the city's GeoJSON was refused at import for naming its reference (CRS84), which
+   is the one GeoJSON has. The data stays off this repository.

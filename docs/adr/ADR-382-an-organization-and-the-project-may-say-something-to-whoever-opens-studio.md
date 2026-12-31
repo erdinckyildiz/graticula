@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the banner, the notices and their addresses (tested) · `MEDIUM` on reading announcements by default (§5.6) |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | Adds a second request to what [ADR-352](ADR-352-a-server-tells-graticula-com-it-is-running.md) §6 says a server makes |
 | **Superseded by** | — |
 
@@ -91,7 +91,7 @@ is not dismissed is a line above every screen. All of them are in System › Gen
 - **One text for all languages** in the banner and the notices, as in ArcGIS.
 - **No record of who accepted.** What was shown, and when it changed, is in the audit log.
 
-### 5.6 Choices that are ours (`INFERRED`)
+### 5.6 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) Announcements are read by default, under the telemetry switch. (b) Forms and embedded pages are left out. (c) An answer lasts for a tab, or for
 a member's sign-in, not for a day or for ever. (d) The limits: 300 characters for a banner, 100 for a title, 10,000 for a notice. (e) `portals/self/settings` is public. (f) An
@@ -124,4 +124,4 @@ ADR-352 (the switch), ADR-012 (one node of the site), ADR-204 (what is an organi
 1. **DISCHARGED 2026-12-29.** Tested: what an announcement is let say and whom it concerns, what is refused, and the ArcGIS addresses.
 2. **DISCHARGED 2026-12-29.** The banner, the notice and both settings cards pass the interface review (ADR-034): one round, eighteen findings and none critical, all repaired and measured again in
    English, Turkish and Arabic at 320 to 1440 pixels.
-3. **Published.** `announcements.json` is on graticula.com when a release carries this.
+3. **DISCHARGED 2026-12-30.** `announcements.json` is on graticula.com, with no announcement in it, since v2.0.24 carries this.

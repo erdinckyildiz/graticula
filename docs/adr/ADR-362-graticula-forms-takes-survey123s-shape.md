@@ -1553,9 +1553,34 @@ gallery is §5.26's.
 ## 7. Conditions
 
 1. The ux-designer reviews each step on desktop, phone and dark, in English, Turkish and Arabic.
+   **DISCHARGED 2026-12-31.** Each step had its own review as it was built; this one walked all of them again together,
+   read-only against the fixture, 1440 and 390, light and dark, in the three languages, over a form of 25 mixed questions
+   with 30 submissions, an empty one and a themed one. It answered *rework*: one critical, five serious and ten minor
+   findings, all repaired in the same round and drawn again in Arabic and Turkish at both widths, with axe-core clean:
+   - **Critical.** Arabic respondents read the translation's plural rule itself in the summary of errors and in the
+     countdown of the thank-you page. A counted sentence now goes through the reader of plurals.
+   - **Serious.** Five paragraphs of Collaborate, Data and Overview, the theme names and five screen-reader names stayed
+     in English; a choice's label had 50 px to be written in and now has a line of its own; a long English answer lost its
+     beginning on an Arabic page.
+   - **Minor.** A grid's headings wrap; the gallery's focus ring is on the link and not on the card; *Settings* no longer
+     lands on *Delete*; hints, descriptions, addresses and code keep their own direction; a table row reads as one line; an
+     empty repeat says so; *Recently changed* replaces a label shared with another place.
 2. Each step keeps the offline client working: what a step adds to the page is kept on the device with the form
    (step 1: the header picture is among the media downloaded for offline use).
+   **DISCHARGED 2026-12-31.** One form with what the steps added — the header's and the page's pictures, the theme, a
+   description and footer, pictures on a question and on its choices, a list from a file, a ranking, a Likert row, a grid,
+   an address, a rating, a signature and a repeat — was downloaded, and the browser taken off the network and reloaded:
+   every picture, the colours and the list were there, the address box said that search needs a connection, and the
+   submission waited on the device and arrived with its repeat row when the network came back. **One fault was found and
+   repaired:** the page opened in English whatever language its reader had chosen, because the service worker turned away
+   everything outside `/forms/` before it asked about the words it was written to keep. It now keeps the reader's words,
+   the organization's language and the typeface files the page used (D-651), on the first visit too;
+   `tests/studio-js/forms-worker.test.js` holds it. What stays online is said in the sections: a submission opened by its
+   link, the address search, a list read from a layer, and the map behind a point.
 3. Every string is in the five locales.
+   **DISCHARGED 2026-12-31.** Of the catalog's words, 1,248 come from the form pages (`forms/*`, `form-*.js`,
+   `app-galleries.js`). Each is in all five locales but two, which are the fill page's own Turkish and no English a reader
+   sees.
 
 ## 8. Open points
 

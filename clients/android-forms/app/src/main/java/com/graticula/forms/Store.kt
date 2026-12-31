@@ -27,6 +27,16 @@ class Store(context: Context) {
     fun keepForm(id: String, json: String) = File(forms, "$id.json").writeText(json)
     fun form(id: String): String? = File(forms, "$id.json").takeIf { it.exists() }?.readText()
 
+    /** The list of forms as it last came from the server, so the forms opened before can be reached with no signal. */
+    fun keepList(items: List<Api.Item>) = File(root, "list.json").writeText(org.json.JSONArray(items.map {
+        JSONObject().put("id", it.id).put("title", it.title).put("owner", it.owner).put("access", it.access).put("modified", it.modified).put("snippet", it.snippet)
+    }).toString())
+    fun list(): List<Api.Item> = runCatching {
+        val a = org.json.JSONArray(File(root, "list.json").readText())
+        (0 until a.length()).map { a.getJSONObject(it) }.filter { File(forms, it.getString("id") + ".json").exists() }
+            .map { Api.Item(it.getString("id"), it.optString("title"), it.optString("owner"), it.optString("access"), it.optLong("modified"), it.optStringOrNull("snippet")) }
+    }.getOrDefault(emptyList())
+
     data class Kept(val file: File, val json: JSONObject) {
         val formId get() = json.optString("formId")
         val created get() = json.optLong("created")
@@ -66,5 +76,5 @@ class Store(context: Context) {
 
     fun discard(k: Kept) { k.file.delete() }
 
-    fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
+    fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } }; File(root, "list.json").delete() }
 }

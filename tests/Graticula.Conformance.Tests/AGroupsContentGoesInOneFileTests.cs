@@ -132,6 +132,72 @@ public sealed class AGroupsContentGoesInOneFileTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// A package above the document limit is kept as a file (ADR-274), and until 2026-12-31 its data was answered as 200 with
+    /// no bytes: the content column a small document has is empty there.
+    /// </summary>
+    [Fact]
+    public async Task A_package_larger_than_a_document_downloads_whole_and_in_parts()
+    {
+        await StartAsync();
+        string tag = $"zz_epk_{Guid.NewGuid():N}"[..16];
+        string group = await GroupAsync(tag);
+        List<string> items = [];
+
+        try
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                byte[] bytes = new byte[40 * 1024 * 1024];
+                new Random(i).NextBytes(bytes);
+                "%PDF-1.7\n"u8.CopyTo(bytes);
+                string item = (await FileAsync($"{tag} {i}", "PDF", $"{tag}{i}.pdf", bytes)).GetProperty("id").GetString()!;
+                items.Add(item);
+                await PostAsync($"/content/users/{_me}/items/{item}/share", ("groups", group), ("everyone", "false"), ("org", "false"));
+            }
+
+            JsonElement done = await EndedAsync(await PostAsync($"/community/groups/{group}/export", ("async", "true"), ("outputFilename", tag)));
+            Assert.True(done.GetProperty("status").GetString() == "completed", done.GetRawText());
+            string package = done.GetProperty("result").GetProperty("itemId").GetString()!;
+            items.Add(package);
+            long size = (await PostAsync($"/content/items/{package}")).GetProperty("size").GetInt64();
+            Assert.True(size > 64 * 1024 * 1024, $"the package is {size} bytes");
+
+            using HttpRequestMessage whole = new(HttpMethod.Get, $"{_root}/sharing/rest/content/items/{package}/data");
+            whole.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            using HttpResponseMessage answer = await Http.SendAsync(whole);
+            byte[] all = await answer.Content.ReadAsByteArrayAsync();
+            Assert.Equal(size, all.LongLength);
+            Assert.Equal("attachment", answer.Content.Headers.ContentDisposition?.DispositionType);
+
+            using HttpRequestMessage part = new(HttpMethod.Get, whole.RequestUri);
+            part.Headers.Authorization = whole.Headers.Authorization;
+            part.Headers.Range = new RangeHeaderValue(size - 100, null);
+            using HttpResponseMessage tail = await Http.SendAsync(part);
+            Assert.Equal(System.Net.HttpStatusCode.PartialContent, tail.StatusCode);
+            Assert.Equal(all[^100..], await tail.Content.ReadAsByteArrayAsync());
+
+            // The other half of the journey: the same package, sent to addItem in one request.
+            JsonElement again = await FileAsync($"{tag} again", "Export Package", $"{tag}again.epk", all);
+            Assert.True(again.TryGetProperty("id", out JsonElement added), again.GetRawText());
+            items.Add(added.GetString()!);
+            Assert.Equal(size, (await PostAsync($"/content/items/{added.GetString()}")).GetProperty("size").GetInt64());
+
+            // A file that is no package keeps the ordinary limit.
+            JsonElement refused = await FileAsync($"{tag} pdf", "PDF", $"{tag}big.pdf", all);
+            Assert.Equal(413, refused.GetProperty("error").GetProperty("code").GetInt32());
+        }
+        finally
+        {
+            foreach (string item in items)
+            {
+                await DeleteAsync(item);
+            }
+
+            await PostAsync($"/community/groups/{group}/delete");
+        }
+    }
+
     [Fact]
     public async Task A_file_that_is_no_package_is_refused_and_so_is_an_answer_that_cannot_be_the_file()
     {

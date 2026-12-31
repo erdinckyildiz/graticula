@@ -83,10 +83,10 @@ function wmchPanel(layer) {
     const name = wmchName(layer, chart);
     return `<li class="wmch-row"><div class="wmch-said"><b translate="no">${wmEscape(name)}</b><span class="lkind">${wmEscape(kind ? WMCH_KINDS[kind] : "A kind of chart this viewer does not draw")}</span></div>
       <div class="wmch-acts">
-        ${kind ? `<button type="button" class="tiny" data-wmch="show" data-chart="${id}" data-focus="wmch-show-${id}" aria-pressed="${open}">${open ? "Hide" : "Show"}<span class="sr"> ${wmEscape(name)}</span></button>` : ""}
-        ${wmchReader() ? "" : `${kind ? `<button type="button" class="tiny" data-wmch="edit" data-chart="${id}" data-focus="wmch-edit-${id}">Edit<span class="sr"> ${wmEscape(name)}</span></button>
-        <button type="button" class="tiny" data-wmch="copy" data-chart="${id}" data-focus="wmch-copy-${id}">Duplicate<span class="sr"> ${wmEscape(name)}</span></button>` : ""}
-        <button type="button" class="tiny danger" data-wmch="remove" data-chart="${id}" data-focus="wmch-remove-${id}" data-focus-fallback="${charts[i + 1] ? `wmch-remove-${wmEscape(charts[i + 1].id)}` : "wmch-add-bar"}">Remove<span class="sr"> ${wmEscape(name)}</span></button>`}
+        ${kind ? `<button type="button" class="tiny" data-wmch="show" data-chart="${id}" data-focus="wmch-show-${id}" aria-pressed="${open}">${open ? "Hide" : "Show"}<span class="sr" translate="no"> ${wmEscape(name)}</span></button>` : ""}
+        ${wmchReader() ? "" : `${kind ? `<button type="button" class="tiny" data-wmch="edit" data-chart="${id}" data-focus="wmch-edit-${id}">Edit<span class="sr" translate="no"> ${wmEscape(name)}</span></button>
+        <button type="button" class="tiny" data-wmch="copy" data-chart="${id}" data-focus="wmch-copy-${id}">Duplicate<span class="sr" translate="no"> ${wmEscape(name)}</span></button>` : ""}
+        <button type="button" class="tiny danger" data-wmch="remove" data-chart="${id}" data-focus="wmch-remove-${id}" data-focus-fallback="${charts[i + 1] ? `wmch-remove-${wmEscape(charts[i + 1].id)}` : "wmch-add-bar"}">Remove<span class="sr" translate="no"> ${wmEscape(name)}</span></button>`}
       </div></li>`;
   }).join("");
   return `<div class="wmch" data-layer="${k}">

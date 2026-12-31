@@ -540,7 +540,7 @@ public sealed class ImportFormTests : ConsoleTest
             await Browser.EvaluateAsync<bool>("(document.getElementById('imageElevationOn').focus(), true)");
             await ClickAsync("#imageElevationOn");
             await WaitForAsync("/^Saved\\. 3D scenes can now use it/.test(document.getElementById('imageElevationSaid').textContent)"
-                + " && !!document.querySelector('#imageElevationSaid a[href*=\"scene=1\"]')"
+                + " && !!document.querySelector('#imageElevationSaid a[href*=\"/studio/scene.html?layer=\"]')"
                 + " && document.activeElement && document.activeElement.id === 'imageElevationOn'",
                 "Making it an elevation surface did not say so, offer the 3D scene, or keep focus on the control.");
 

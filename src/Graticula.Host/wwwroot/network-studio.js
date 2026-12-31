@@ -351,7 +351,7 @@ function netDrawPublished() {
     <p class="hint">Each is an item in Content, where it is shared and deleted like any other.</p>
     <ul class="netlist">${services.map(s => `
       <li>
-        <span class="netname"><a href="#/item/${encodeURIComponent(s.id)}" data-net-open data-net-key="o:${h(s.name)}"><b>${h(s.title)}</b></a>
+        <span class="netname"><a href="#/item/${encodeURIComponent(s.id)}" data-net-open data-net-key="o:${h(s.name)}"><b translate="no">${h(s.title)}</b></a>
           <span class="val">· ${h(netRowFacts(s))}</span></span>
         <span class="netrow">
           <a href="${h(s.url)}" target="_blank" rel="noopener" data-net-key="u:${h(s.name)}">Service URL</a>
@@ -469,7 +469,7 @@ async function netItem(doc, box) {
         <button type="button" class="tiny" data-copy="${h(service.url)}" data-copied="The service URL is on the clipboard."
           aria-label="Copy the service URL">Copy</button></dd>
       <dt>Streets</dt><dd>${layer
-        ? `<a href="${h(layer.url)}" target="_blank" rel="noopener">${h(layer.title)}</a>`
+        ? `<a href="${h(layer.url)}" target="_blank" rel="noopener" translate="no">${h(layer.title)}</a>`
         : "The layer it was built from is gone."}</dd>
       ${netMappingFacts(service.mapping).map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}
       <dt>Network</dt><dd id="netItemNetwork">${h(netNetworkFact(service))}</dd>
@@ -502,7 +502,7 @@ function netShareLink(service) {
   return service.sharing === "private"
     ? `${h(service.title)} is private, so only you see it. <a href="/studio/item/${encodeURIComponent(service.id)}">Share it from its item page</a>
        with the organization for everyone.`
-    : `<a href="/studio/item/${encodeURIComponent(service.id)}">${h(service.title)}</a> is shared: ${h(netScope(service.sharing))}. Its item page changes that.`;
+    : `<a href="/studio/item/${encodeURIComponent(service.id)}" translate="no">${h(service.title)}</a> is shared: ${h(netScope(service.sharing))}. Its item page changes that.`;
 }
 
 /** Draws the card from GET /content/network-services; called by console.js when Utilities is shown. */

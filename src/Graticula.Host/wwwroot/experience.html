@@ -104,6 +104,7 @@
   .xbTlBar button[aria-disabled="true"] { color: var(--dark-400); cursor: default; }
   .xbTlBar button[data-playing="true"] { background: var(--dark-800); color: var(--white); }
   .xbTimeline:dir(rtl) .xbTlStep svg { transform: scaleX(-1); }
+  [dir="rtl"] #xbMapPrev svg, [dir="rtl"] #xbMapNext svg, [dir="rtl"] .gjsWBtn[data-step] svg { transform: scaleX(-1); }
   .xbTlBar button:focus-visible, .xbTlRange:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   .xbTlTrack { flex: 1 1 auto; min-width: 80px; display: flex; flex-direction: column; }
   .xbTlRange { width: 100%; margin: 8px 0 0; accent-color: var(--primary); }

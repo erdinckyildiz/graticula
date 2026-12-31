@@ -260,10 +260,10 @@ function scDrawLayers() {
     <li class="${layer.visible ? "" : "off"}${mine ? " sel" : ""}${group ? " group" : ""}" data-layer="${k}">
       <div class="lhead">
         <input type="checkbox" data-act="visible" aria-label="Show ${title}" ${layer.visible ? "checked" : ""}>
-        ${group ? `<span class="lname gname"><span class="ltitle">${title}</span><span class="lkind">Group · ${children.length} ${children.length === 1 ? "layer" : "layers"}</span></span>`
+        ${group ? `<span class="lname gname"><span class="ltitle"${layer.title ? ' translate="no"' : ""}>${title}</span><span class="lkind">Group · ${children.length} ${children.length === 1 ? "layer" : "layers"}</span></span>`
           : `<button type="button" class="lname" data-act="select" aria-pressed="${mine ? "true" : "false"}" aria-controls="side"${
             silent ? ` aria-describedby="${silent.described}"` : ""}>
-          <span class="ltitle">${title}</span><span class="lkind">${scEscape(scKind(layer))}${
+          <span class="ltitle"${layer.title ? ' translate="no"' : ""}>${title}</span><span class="lkind">${scEscape(scKind(layer))}${
             layer.loadStatus === "failed" ? ` · <span class="lnote">could not be read</span>`
             : silent ? silent.note : ""}</span></button>${silent ? silent.hidden : ""}`}
         <button type="button" class="lmore" data-act="menu" aria-expanded="${scState.menu === layer.id}" aria-controls="menu-${k}"
@@ -322,7 +322,7 @@ function scDrawLayerTool() {
   // Which layer, and which of its parts — the parts switch inside the panel too, since a phone's toolbar has one button
   // for all four (ADR-259 §3.5's pattern).
   box.innerHTML = `<div class="lhead"><label for="layerPick">Layer</label>
-      <select id="layerPick">${layers.map(l => `<option value="${scEscape(l.id)}" ${l.id === layer.id ? "selected" : ""}>${scEscape(l.title || "Untitled layer")}</option>`).join("")}</select></div>
+      <select id="layerPick">${layers.map(l => `<option value="${scEscape(l.id)}" ${l.id === layer.id ? "selected" : ""}${l.title ? ' translate="no"' : ""}>${scEscape(l.title || "Untitled layer")}</option>`).join("")}</select></div>
     ${scCanEdit() ? `<div id="layerParts" role="group" aria-label="Layer settings">${SC_LAYER_PARTS.map(([key, label]) =>
       `<button type="button" data-part="${key}" aria-pressed="${key === part}">${label}</button>`).join("")}</div>` : ""}
     ${scLayerDetail(layer)}`;
@@ -732,7 +732,7 @@ function scColorFieldOptions(layer, colorBy) {
   const fields = colorBy === "unique"
     ? (layer.fields || []).filter(f => ["string", "small-integer", "integer", "long"].includes(f.type) && !scQuietField(f))
     : scNumberFields(layer).filter(f => !scQuietField(f));
-  return fields.map(f => `<option value="${scEscape(f.name)}">${scEscape(f.alias || f.name)}</option>`).join("");
+  return fields.map(f => `<option value="${scEscape(f.name)}" translate="no">${scEscape(f.alias || f.name)}</option>`).join("");
 }
 
 /** What the colour well means under each colouring; a colour each has none. */
@@ -909,7 +909,7 @@ function scPopupForm(layer) {
     <label class="check"><input type="checkbox" data-popup="enabled" ${layer.popupEnabled !== false ? "checked" : ""}> Show a pop-up when a feature is clicked</label>
     <label class="field" for="pt-${id}">Pop-up title</label>
     <select data-popup="title" id="pt-${id}"><option value="">The layer's title</option>${
-      fields.map(f => `<option value="${scEscape(f.name)}" ${f.name === titleField ? "selected" : ""}>${scEscape(f.alias || f.name)}</option>`).join("")}</select>
+      fields.map(f => `<option value="${scEscape(f.name)}" ${f.name === titleField ? "selected" : ""} translate="no">${scEscape(f.alias || f.name)}</option>`).join("")}</select>
     <fieldset class="fields"><legend>Fields shown</legend>${fields.length === 0 ? `<span class="hint">This layer has no fields to show.</span>` : fields.map(f => `
       <label><input type="checkbox" data-popup-field="${scEscape(f.name)}" ${(all ? !scQuietField(f) : shown.has(f.name)) ? "checked" : ""}> ${scEscape(f.alias || f.name)}</label>`).join("")}</fieldset>
     `;
@@ -1290,8 +1290,11 @@ async function scAddUrl(url, title, itemId, kind) {
 /** Whether a service is already a layer of the scene, so the add list says so rather than adding it twice. */
 function scHasLayer(url) {
   const plain = String(url || "").replace(/\/+$/, "");
-  return !!scState.scene && scLeaves().some(l => (l.url || "").replace(/\/+$/, "") === plain
-    || (l.parsedUrl && `${l.url}/${l.layerId}` === plain));
+  // A service is in the scene when one of its layers is: the list offers the service, and the scene holds `…/FeatureServer/0`.
+  return !!plain && !!scState.scene && scLeaves().some(l => {
+    const has = (l.url || "").replace(/\/+$/, "");
+    return has === plain || (has.startsWith(`${plain}/`) && /^\d+$/.test(has.slice(plain.length + 1)));
+  });
 }
 
 /** The header's line about the scene as it now is: whether it is new, and how many layers it has. */
@@ -1396,7 +1399,7 @@ function scDrawAddItems() {
       : words ? `No layer's title has “${scEscape(words)}” in it.`
       : "No layers of this kind are shared with you yet. Publish one in Content, or add one by its address."}</li>`
     : shown.map(item => `
-      <li><span class="lname">${scEscape(item.title)}<span class="lkind">${scEscape(scTypeLabel(item.type))}${
+      <li><span class="lname"><bdi translate="no">${scEscape(item.title)}</bdi><span class="lkind">${scEscape(scTypeLabel(item.type))}${
         item.owner && item.owner !== scState.user ? ` · ${scEscape(item.owner)}` : ""}</span></span>
         ${scHasLayer(item.url) ? `<span class="hint" style="margin:0">Added</span>` : `<button type="button" class="tiny" data-add="${scEscape(item.url)}" data-title="${scEscape(item.title)}" data-item="${scEscape(item.id)}" data-kind="${scEscape(item.type)}"
           aria-label="Add ${scEscape(item.title)}">Add</button>`}</li>`).join("");
@@ -2066,7 +2069,7 @@ function scCaption(slide, at, count) {
   if (!slide) return;
   const title = slide.title.text || "Untitled slide";
   const description = slide.description && slide.description.text;
-  box.innerHTML = `<div aria-hidden="true"><span class="where">Slide ${at + 1} of ${count}</span><strong>${scEscape(title)}</strong>${
+  box.innerHTML = `<div aria-hidden="true"><span class="where">Slide ${at + 1} of ${count}</span><strong translate="no">${scEscape(title)}</strong>${
     description ? `<p translate="no" dir="auto">${scEscape(description)}</p>` : ""}</div><button type="button" class="tiny" id="captionStop">Stop</button>`;
   scSay(`Slide ${at + 1} of ${count}: ${title}.`);
 }
@@ -2632,6 +2635,7 @@ async function scAnalysisTool(tool, panel) {
     // A volume says its result; Escape says it was cancelled, as every other tool does (ux round 92, 7).
     if (failed) return;
     if (cancelled && !done && !analysis.count) says("Cancelled.");
+    else if (!analysis.count) says("Nothing was placed.");
     else if (tool.key === "volume" && analysis.result) says(`Cut ${scVolume(analysis.result.cutVolume)}, fill ${scVolume(analysis.result.fillVolume)}.`);
     else if (tool.key !== "volume") says(analysis.count === 1 ? "One placed." : `Placed: ${analysis.count}.`);
     if (!box.querySelector("#anStart").hidden && (document.activeElement === document.body || !document.activeElement)) box.querySelector("#anStart").focus();
@@ -2711,7 +2715,7 @@ sc$("appCreate").addEventListener("click", async () => {
       typeKeywords: "JavaScript,Map,Mapping Site,Online Map,Ready To Use,Scene",
       snippet: `The scene ${sc$("sceneTitle").value.trim() || ""} as an app.`.replace("  ", " "),
     });
-    said.innerHTML = `Created <a href="/studio/#/item/${scEscape(made.id)}">${scEscape(title)}</a>. It opens <a href="/studio/scene-embed.html?id=${encodeURIComponent(scState.id)}" target="_blank" rel="noopener">the scene alone</a>.`;
+    said.innerHTML = `Created <a href="/studio/#/item/${scEscape(made.id)}" translate="no">${scEscape(title)}</a>. It opens <a href="/studio/scene-embed.html?id=${encodeURIComponent(scState.id)}" target="_blank" rel="noopener">the scene alone</a>.`;
     scSay(`${title} was created.`);
   } catch (e) {
     said.className = "said bad";

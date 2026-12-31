@@ -15,9 +15,9 @@ options; ADR-288 §5). The sources, all five of them:
 | Source | What it gave | Whose data |
 |---|---|---|
 | ArcGIS Pro 3.x's `arcpy`, writing geometries **we chose** into a mobile geodatabase it created (`CreateMobileGDB`, `InsertCursor`) | The geometry blob, by comparing known input with the bytes written — 50 geometries, every type, Z and M, parts, holes | Ours |
-| ArcGIS Server 12.1 on Aecon's production portal, a hosted service **we created** and filled (owner's permission, 2026-11-10: *"test verisi açacaksak [Aecon's production portal]'u da kullanabilirsin"*): `createReplica` with `syncModel=none` and `perLayer`, then `synchronizeReplica` downloads after a server-side insert, update, delete and attachment | The snapshot file, the registered replica file and two delta files | Ours |
-| Esri's public sample server (`sampleserver6`, `Sync/SaveTheBaySync`), `createReplica` with `syncModel=none` | A first look at the table set, before the Aecon service existed; nothing below rests on it alone | Esri's public sample data — **structure read, no content kept** |
-| A preplanned map area's package on the same portal, which another Aecon user set up in 2024, read 2026-11-12 under the same permission (§5a) | The package item's `properties`, and the file's system tables and replica definitions | Aecon's — **system tables read, no rows read, nothing kept in the repository** |
+| ArcGIS Server 12.1 on an organization's production portal, a hosted service **we created** and filled (owner's permission, 2026-11-10: *"test verisi açacaksak [an organization's production portal]'u da kullanabilirsin"*): `createReplica` with `syncModel=none` and `perLayer`, then `synchronizeReplica` downloads after a server-side insert, update, delete and attachment | The snapshot file, the registered replica file and two delta files | Ours |
+| Esri's public sample server (`sampleserver6`, `Sync/SaveTheBaySync`), `createReplica` with `syncModel=none` | A first look at the table set, before that service existed; nothing below rests on it alone | Esri's public sample data — **structure read, no content kept** |
+| A preplanned map area's package on the same portal, which one of the organization's own users had set up earlier, read 2026-11-12 under the same permission (§5a) | The package item's `properties`, and the file's system tables and replica definitions | The organization's — **system tables read, no rows read, nothing kept in the repository** |
 | [FGDB Spec](https://github.com/rouault/dump_gdbtable/wiki/FGDB-Spec), Even Rouault's public reverse-engineered description of the File Geodatabase | That coordinates are integers on a grid, stored as signed variable-length integers delta-coded from the previous point. The exact bit layout below was **measured here**, not taken from it — the spec's revisions describe the sign bit differently | Public |
 
 **Nothing was copied into the repository from any of these files.** The statements that create tables are written
@@ -78,7 +78,7 @@ payload    x0 y0 dx dy dx dy …   then z0 dz …   then m0 dm …         signe
 | Table | What it is | Written by the server as |
 |---|---|---|
 | `GDB_Items`, `GDB_ItemTypes`, `GDB_ItemRelationships`, `GDB_ItemRelationshipTypes` | The catalogue: one item per workspace, domain, dataset and (registered) replica, typed by fixed UUIDs, each with an XML definition | Item types and relationship types are fixed rows; items generated per layer |
-| `GDB_TableRegistry`, `GDB_ColumnRegistry`, `GDB_Layers`, `GDB_RowidGenerators`, `GDB_Tables_Last_Modified`, `GDB_TablesModified` | Registration of each table, its columns, its layer extent, and the next object id | Generated per layer |
+| `GDB_TableRegistry`, `GDB_ColumnRegistry`, `GDB_Layers`, `GDB_RowidGenerators`, `GDB_Tables_Last_Modified`, `GDB_TablesModified` | Registration of each table, its columns, its layer extent, and the next object id | Generated per layer. Field Maps lets a feature be added offline only inside the `GDB_Layers` box (observed 2026-12-31), so a copy's box covers the area it was taken for |
 | `GDB_ServiceItems` | **Each layer's REST JSON, as the service answers it**, plus the service's own | The layer documents this server already writes |
 | `GDB_EditingTemplates`, `…Relationships` | Feature templates (12.1 files only) | Empty is read |
 | `GDB_ReplicaLog`, `GDB_Metadata`, `GDB_Locators` | — | Empty |
@@ -165,7 +165,7 @@ the delete.
 
 ## 5a. What a map needs before Field Maps offers to take it offline *(one portal, read only)*
 
-Read on Aecon's production portal (Enterprise 12.1) on 2026-11-10, item metadata only:
+Read on an organization's production portal (Enterprise 12.1) on 2026-11-10, item metadata only:
 
 - **An offline-enabled web map carries the type keyword `Offline`** — Map Viewer's *Enable offline* switch. Its data
   has no `applicationProperties.offline`; the keyword is the whole mark. Two of two maps read.
@@ -265,7 +265,7 @@ Twelve items of type `Map Area` existed and six were read; no host is named and 
 
 ## 5c. A JSON replica *(measured 2026-11-12, one service)*
 
-`createReplica` with `dataFormat=json`, `syncModel=perLayer`, `async=true` and `returnAttachments=true` on the Aecon
+`createReplica` with `dataFormat=json`, `syncModel=perLayer`, `async=true` and `returnAttachments=true` on that organization's
 test service (ArcGIS Server 12.1, our own data). The job answered like a SQLite one (`statusUrl`, then `replicaID`,
 `replicaName`, `layerServerGens`, `responseType`, `targetType`, `transportType` and `resultUrl`). The file at
 `resultUrl` is one JSON object:
@@ -347,6 +347,11 @@ order is not significant.
 the same values read from Pro's own file print identically. The dataset's `RequiredGeodatabaseClientVersion` was left
 at this writer's 10.2 (the sample says 12.3, Pro 3.7 13.2) and Pro read it; **whether Field Maps needs it raised is not
 known** — no device was driven.
+*(Corrected 2026-12-31, measured on a device: Pro reads the values whatever that version says, and ArcGIS Field Maps 26.3.2
+does not. The same file, on the device, offered every value of a list offline at `10.2` and narrowed it at `12.3`, the
+version Esri's sample carries; nothing else was changed. A dataset with field groups is now written `12.3`. The same day:
+a feature class with no rows writes `<Extent xsi:nil='true'/>`, as the server's files do; without the element Field Maps
+refuses the file.)*
 
 **Read in (D-473, 2026-12-11).** The geodatabase reader takes both from a file geodatabase's catalogue: the
 `FieldGroups` element of the table's definition, and `GDB_Items.ContingentValues`, which GDAL's C# binding (3.13) has no

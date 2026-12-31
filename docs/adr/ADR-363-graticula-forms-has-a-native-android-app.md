@@ -81,6 +81,7 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
 | A native app can sign in with OAuth code + PKCE and a custom scheme | the built-in `fieldmaps` client signs ArcGIS Field Maps in through `arcgis-fieldmaps://auth/` (migration 30s, ADR-076); `code_challenge_method=S256` is enforced on exchange | [OAuthEndpoints.cs](../../src/Graticula.Host/OAuthEndpoints.cs), measured with Field Maps 2026-11-08 |
 | The app, signed in as a Viewer, fills in and sends a form shared with everyone | on the dev server, the emulator (Android 15) sent *Android field check* as a Viewer: the rank stored as `litter,lights,paint`, a `repeat_count` of 2 gave two species rows (Oak, Pine), `created_user` the Viewer's name. The file picker was not exercised | measured 2026-12-20 on dev |
 | The app reads a list from a CSV uploaded with the form | on dev, a public form with `select_one_from_file trees.csv` filtered by a zone: the emulator showed Oak and Birch for North and *Pine, Scots* (a quoted CSV cell) for South, and the record stored `zone=north`, `tree=oak`, `created_user` the Viewer's name | measured 2026-12-21 on dev |
+| The app sends a line, an area, a scanned code, a drawing, an annotated picture and a recording | on a local server, the emulator (Android 15) sent two test forms; the layers answered with `paths` of three points, a closed `rings` of three points, the code, and the attachments `photo.jpg`, `sketch.png`, the annotated JPEG at 960 × 1280, `sign.png` and a playable `.m4a` | measured 2026-12-31 on a local server |
 | Survey123's field app refuses a Viewer at sign-in | *"You do not have sufficient user level to access this application"*, Windows field app, portal 2026.1 | measured 2026-12-19 on a production portal (not named) |
 
 ## 5. Decision
@@ -114,6 +115,21 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
 9. **The app speaks the device's language**, its own words keyed by their English text as `fill.js`'s `t('…')` are,
    English and Turkish first; a form's own text is in the form's languages, picked by the device's language and the
    form's default. *(INFERRED (g), **CONFIRMED 2026-12-19 by the owner, asked directly**: Turkish first, the owner's language; Studio's other four follow — condition 5.)*
+10. **Barcodes are read on the device with CameraX and ZXing**, not with Google's code scanner, so a device without
+   Google Play services reads them too; the answer can always be typed. ZXing stays in `Barcodes.kt`. *(INFERRED (h), 2026-12-31, **CONFIRMED the same day by the owner**.)*
+11. **Lines and areas are drawn on a small map of the app's own** (a Compose canvas in Web Mercator), with no map
+   library: a tap adds a point, two fingers move the map, and buttons zoom, undo and clear, so drawing needs no
+   dragging. **It loads tiles only when the form's `basemap` names OpenStreetMap or OpenTopoMap**; otherwise it draws
+   a grid of longitude and latitude with a scale, which also works offline. This differs from the web form, which
+   falls back to OpenStreetMap when a form names nothing. Tiles seen are kept seven days; there is no download of an
+   area for offline use. *(INFERRED (i), 2026-12-31, **CONFIRMED the same day by the owner**.)*
+12. **A drawing is sent as PNG and an annotated picture as one flattened JPEG**, its longest side 1280 pixels unless
+   the form's `max-pixels` says otherwise, as `fill.js` does. *(INFERRED (j), 2026-12-31, **CONFIRMED the same day by the owner**.)*
+13. **The app records sound itself**, as AAC in an MP4 file (`.m4a`), asking for the microphone when *Record* is
+   pressed; a refusal says so and leaves *Choose a file*. A form without `max-duration` stops a recording at ten
+   minutes. *(INFERRED (k), 2026-12-31, **CONFIRMED the same day by the owner**.)*
+14. **The list of forms is kept on the device** for the next time there is no connection, and is removed at sign-out.
+   *(INFERRED (l), 2026-12-31, **CONFIRMED the same day by the owner**. The app said that forms opened before still open, and showed none.)*
 
 ## 6. Consequences
 
@@ -126,7 +142,7 @@ organisation, the tokens, each opened form's `form.json` and the Outbox and Sent
 
 **Negative.** A second renderer and a second expression evaluator, which will drift until condition 1 holds them
 together. A Gradle toolchain beside the .NET one. Every question type ADR-287 built is now owed a second time, and
-until it is paid the app refuses forms the web fills in (§5.6).
+until it is paid the app refuses forms the web fills in (§5.6). It was paid on 2026-12-31 (condition 4); the next type is owed twice again.
 
 ## 7. Assumptions this decision rests on
 
@@ -160,30 +176,38 @@ until it is paid the app refuses forms the web fills in (§5.6).
 3. **Signing and distribution** (a release APK, a store listing, or neither) decided by the owner before any build is
    handed to anyone outside the project.
 4. **The question types the web has and the app does not** are listed in this record and burned down; §5.6's refusal
-   is the bridge, not the destination. **PARTLY DISCHARGED 2026-12-20.** Added: `rank` (Survey123's Ranking, as
-   `fill.js` draws it: an untouched order is no answer, Move up and Move down are buttons), `audio`, `video` and `file`
-   (a file from the device, and for `video` the camera's recording, sent as the row's attachment) and `repeat_count`
-   (the items follow the count, 0 to 200, and are sent answered or not, as `fill.js` sends them). Added 2026-12-21:
-   `select_one_from_file` and `select_multiple_from_file`. The app downloads each CSV the form names with the form,
-   from the item's files as `fill.js` does, and keeps it inside the form's JSON on the device, so the list is there
-   offline. A list that is not uploaded or cannot be read is a reason the app gives for not opening the form. The
-   CSV's `name`, `label` and `label::language` columns are the choices, and its other columns are what a
-   `choice_filter` reads. **Still refused, each
-   with its reason:**
-   - `barcode` — needs a scanner on the device: the camera with a decoder library, or Google's code scanner, which
-     brings Google Play services. Neither is chosen yet.
-   - `geotrace` and `geoshape` — need a map to draw on. The app has no map, and the choice of one (a tile client and
-     whose tiles, offline included) is a decision of its own.
-   - `image` with `draw` or `annotate` — a drawing canvas over a picture.
-   The `audio` field picks a recording from the device; it does not record, because Android has no recorder every
-   device is sure to answer, and a recorder of the app's own is not written yet.
+   is the bridge, not the destination. **DISCHARGED 2026-12-31:** the app refuses no question type `fill.js` renders.
+   Added 2026-12-20: `rank` (Survey123's Ranking, as `fill.js` draws it: an untouched order is no answer, Move up and
+   Move down are buttons), `audio`, `video` and `file` (a file from the device, and for `video` the camera's
+   recording, sent as the row's attachment) and `repeat_count` (the items follow the count, 0 to 200, and are sent
+   answered or not, as `fill.js` sends them). Added 2026-12-21: `select_one_from_file` and
+   `select_multiple_from_file`: the app downloads each CSV the form names with the form and keeps it inside the form's
+   JSON on the device, so the list is there offline; a list that is not uploaded or cannot be read is a reason the app
+   gives for not opening the form. Added 2026-12-31, by §5.10 to §5.13:
+   - `barcode` — the camera, or typed. Codes the tests generate are decoded in `MediaTest`; on the emulator the
+     virtual camera read a QR code. **Its limit, measured:** ZXing did not read a small (version 1) QR code tilted by
+     about 10 degrees or more, and read it held level. Not tried with a real camera.
+   - `geotrace` and `geoshape` — the app's own map, the device's position, or typed coordinates.
+   - `image` with `draw` or `annotate`, and `audio` recorded in the app up to the form's `max-duration`.
+   What was sent was compared with the web: the functions of `fill.js` that make the geometry, the stored points, the
+   picture sizes and the file names were run in Node on the inputs the app's unit tests use, and gave the values those
+   tests expect. On the emulator (Android 15) against a local server, one form sent a scanned code, a three-point line
+   and five attachments, and a second sent an area as a closed ring with a repeat's own position; the rows were read
+   back from the layers.
 5. **The app's words in Studio's other languages** — German, Spanish, Arabic (right to left) and Hindi — as
    [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md) gives the website. **PARTLY DISCHARGED
-   2026-12-20:** every word of the app is in all five languages (`Strings.kt`); a key Studio's catalogue already
+   2026-12-31:** every word of the app is in all five languages (`Strings.kt`); a key Studio's catalogue already
    translates takes Studio's words, the rest were translated for the app, and `StringsTest` fails a language that
-   lacks a key or drops one of its `{n}`. What is open: the German, Spanish, Arabic and Hindi words that are the app's
-   own were written by this session and read by no speaker of them, and the app has not been looked at right to left
-   on a device.
+   lacks a key or drops one of its `{n}`. **The app was looked at on the emulator on 2026-12-31 in Arabic, German,
+   Spanish, Hindi and Turkish**: the welcome screen, the list online and offline, the menu and its question, a form's
+   page with a draft, an outbox and a sent record, a filled form with every question type, and the screen after
+   sending. The app has no settings screen. The open scanner, a recording in progress, sign-in and the refusals were
+   not looked at in the five languages. Corrected from that: a form's text ignored the device's language when the
+   form named it as `Deutsch (de)`; the map's credit covered its scale right to left; a moment was written in Arabic
+   digits beside counts in Latin ones; a number typed with a decimal comma was refused; the Arabic words for the Outbox
+   differed between screens, and *Sent* read as *date of sending*; the status bar's icons were dark on the blue bar;
+   the heading after sending lost its centring on two lines; and an empty strip stood above the keyboard. What is open: the German, Spanish, Arabic and Hindi words that are the
+   app's own were written by a session and **no native speaker has read them**.
 
 ## 10. Revisit triggers
 

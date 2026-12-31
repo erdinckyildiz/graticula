@@ -174,8 +174,7 @@ internal static partial class OfflineReplicaEndpoints
         foreach ((Planned p, ExtractWindow window, long to, long min) in planned)
         {
             OfflineLayer shape = OfflineReplicaShapes.Layer(
-                service.Name, p.Id, p.Document, wkts[p.Wkid], _ => Empty<OfflineRow>(), _ => Empty<OfflineAttachment>());
-            shape = shape with { Wkid = p.Wkid };
+                service.Name, p.Id, p.Document, p.Wkid, wkts[p.Wkid], _ => Empty<OfflineRow>(), _ => Empty<OfflineAttachment>());
 
             if (shape.GlobalIdField is null)
             {

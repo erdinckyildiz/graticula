@@ -1187,7 +1187,7 @@ button:hover .ico { opacity: 1; }
   28 pixels tall, and the metric's name drops to the label size — so the row reads value first, shape
   second, name last, which is the order somebody scanning an operations widget wants.
 */
-.meter { display: grid; grid-template-columns: 52px 1fr 82px; align-items: center;
+.meter { display: grid; grid-template-columns: minmax(76px, auto) 1fr 82px; align-items: center;
          gap: var(--gap-3); padding: 10px 0; font-size: var(--t-small);
          border-top: 1px solid var(--rule); }
 .meter:first-child { border-top: 0; }
@@ -1900,6 +1900,9 @@ dialog { color: var(--ink); }
   .segmented { flex: 0 1 auto; min-width: 0; max-width: 100%;
                overflow-x: auto; scrollbar-width: none; }
   .pagehead .segmented { align-self: stretch; }
+  /* The page is as wide as the phone, whatever a strip in it would like to be: "Inicio de sesión en dos pasos" beside three
+     more made the Spanish page 587 pixels wide, and the English one 410 (ADR-349 condition 4). */
+  #app { min-width: 0; max-width: 100vw; }
 
   /* Two tables are not in `.widetable`, so they pushed their own card open instead of scrolling in it. */
   #view-roles .panel, #view-sources .panel { overflow-x: auto; }
@@ -2738,7 +2741,9 @@ html[data-session="held"] #app { display: block !important; }
    other screen is a document in a 44-pixel margin; this one is an instrument panel, and a
    column of controls that stops 44 pixels short of the edge reads as a panel that failed to
    load. `#app` keeps its padding for every other view. */
-#app.symfull { padding: 0; max-width: none; }
+/* `width` is said, because `#main` is a flex column and an item centred by auto margins is as wide as its content (D-652);
+   the editor's container has no content width of its own, so the page stood at 0 pixels (found 2026-12-31). */
+#app.symfull { padding: 0; width: 100%; max-width: none; }
 #app.symfull .edithead { display: none; }
 #app.symfull #edit {
   display: block; min-height: 0; border: 0; border-radius: 0; box-shadow: none;
@@ -4775,7 +4780,7 @@ ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
 #createView input[type=text], #createView select, #analyzeDialog input[type=text], #analyzeDialog select { width: 100%; font: inherit; }
 #createView fieldset + fieldset, #analyzeDialog fieldset + fieldset { margin-top: 14px; }
 #createView .fieldchips .linkbtn { margin-inline-end: 6px; }
-#createView code { direction: ltr; unicode-bidi: isolate; }
+#createView code, #formInboxFilterHint code { direction: ltr; unicode-bidi: isolate; }
 /* One width whatever the dialog says, and what it says on a line of its own (ux review 2026-12-27). */
 #createView { width: min(674px, calc(100vw - 32px)); }
 #createView .dialogfoot { flex-wrap: wrap; justify-content: flex-end; }
@@ -6050,6 +6055,8 @@ button svg, .iconbtn svg, a.iconbtn svg { pointer-events: none; }
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   #services td.acts > * + * { margin-inline-start: 0; }
   #services td.acts > .rowbtn { width: auto; margin: 0 !important; }
+  /* The button on the line of the row's own words, not on the card's edge. */
+  #services tr.svcrow td.acts { padding-inline-start: var(--gap-3); }
 }
 /* Folders as a row of chips under 1080px, so the first service is on the first screen of a phone. */
 @media (max-width: 1080px) {
@@ -7006,6 +7013,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   nav[data-navmenu].menuopen a:hover { background: var(--surface-2); }
   nav[data-navmenu].menuopen a .count { margin-inline-start: auto; }
   .navmenubtn { max-width: 60vw; }
+  .navmenubtn + .navmenubtn { margin-inline-start: 8px; }
   .navmenubtn .navmenulabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #servicePagehead > .navmenubtn, #mapPagehead > .navmenubtn, #docPagehead > .navmenubtn { grid-area: tabs; justify-self: start; }
   #servicePagehead > .navmenubtn { order: 2; }
@@ -7191,7 +7199,8 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #memberNarrowBar label.q {
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
-  #memberNarrowBar select { min-height: 44px; max-width: 55%; border: 0; background: none; font-size: 13px; color: var(--ink); }
+  #memberNarrowBar > #memberCount { white-space: nowrap; }
+  #memberNarrowBar select { min-height: 44px; flex: 1 1 0; min-width: 0; max-width: 55%; text-overflow: ellipsis; border: 0; background: none; font-size: 13px; color: var(--ink); }
   #view-members .panel.widetable:has(#members) { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
   #members tr { position: relative; gap: 2px 8px; flex-wrap: wrap; }
   #members td { padding: 0; border: 0; }
@@ -8169,6 +8178,23 @@ th.tick .tickword { display: none; }
   :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button:hover { background: rgba(255, 255, 255, .08); }
   #view-groups > .pagehead > #groupScope button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 }
+/* Organization's Members and Settings wear the same band (ADR-360 condition 3): the name at its start, the two pages as its
+   tabs, the settings column under it. Two tabs fit beside the name at every width above a phone's. */
+nav.orgstrip > .orgname { display: none; }
+#formLayerPart:not([hidden]) { margin-top: var(--gap-3); }
+@media (min-width: 721px) {
+  :root .view > nav.orgstrip { display: flex; align-items: stretch; gap: 0; min-height: 60px; margin: 0 0 var(--gap-4); padding: 0;
+    padding-inline-start: 24px; border: 0; border-radius: var(--round-lg); background: var(--band, #1565d8); overflow: hidden; }
+  nav.orgstrip > .orgname { display: flex; align-items: center; margin-inline-end: auto; color: #fff; font-size: 22px; font-weight: 600;
+    white-space: nowrap; }
+  :root nav.orgstrip > a { display: flex; align-items: center; min-height: 60px; margin: 0; padding: 0 18px; border: 0; border-radius: 0;
+    background: none; color: rgba(255, 255, 255, .94); font-size: 14.5px; font-weight: 400; text-decoration: none; }
+  :root nav.orgstrip > a:hover { background: rgba(0, 0, 0, .12); color: #fff; }
+  :root nav.orgstrip > a[aria-current="page"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #fff; }
+  :root nav.orgstrip > a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  :root[data-theme="dark"] nav.orgstrip > a[aria-current="page"] { background: rgba(255, 255, 255, .14); }
+  :root[data-theme="dark"] nav.orgstrip > a:hover { background: rgba(255, 255, 255, .08); }
+}
 /* Below 1,100 pixels the title and the tabs do not fit one row in every language (Content's five are 755 pixels in English,
    791 in Turkish): the title takes the band's first row and the tabs its second, wrapping rather than hiding one. */
 @media (min-width: 721px) and (max-width: 1100px) {
@@ -8436,7 +8462,9 @@ th.tick .tickword { display: none; }
 .formlayers li + li { margin-top: 4px; }
 .formissues caption { text-align: start; font-weight: 650; padding: 10px 0 6px; }
 .formissues td, .formplan td, .formresults td, .formchoices td { padding: 8px 12px; vertical-align: top; }
-.formresults td { white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+.formresults td { vertical-align: middle; white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+/* Each answer in its own direction, all of them on the page's side. */
+.formresults td[dir=auto] { text-align: -webkit-match-parent; text-align: match-parent; }
 .formsums { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 20px; }
 .formsum { min-width: 0; }
 .formchoices td:last-child { width: 40%; }
@@ -8478,6 +8506,9 @@ th.tick .tickword { display: none; }
 .fdhist button { display: inline-flex; align-items: center; gap: 6px; }
 .fdhist svg { width: 16px; height: 16px; flex: none; }
 [dir="rtl"] .fdhist svg { transform: scaleX(-1); }
+/* Arrows that point along the line of reading. */
+.rtlflip { display: inline-block; }
+[dir="rtl"] .rtlflip, [dir="rtl"] #barBack svg { transform: scaleX(-1); }
 @media (max-width: 480px) {
   /* A phone keeps the arrows and reads the word: the name is still the button's. */
   .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -8555,11 +8586,12 @@ th.tick .tickword { display: none; }
 .fdgrid.toolsclosed .fdtools { grid-template-columns: 72px; }
 .fdgrid.toolsclosed .fdtoolwrap { display: none; }
 .fdgrid.toolsclosed .fdrail [role=tab][aria-selected=true] { box-shadow: none; background: none; color: var(--muted); font-weight: 400; }
-#fdPanel .fdchoicelist li { flex-wrap: nowrap; }
+/* The label is what is written most, so it has a line of its own; the value and the buttons stand under it. */
+#fdPanel .fdchoicelist li { flex-wrap: wrap; margin-block-end: 12px; }
 /* A fieldset is never narrower than its content by default; in a 300 px column that pushed the arrows off the edge. */
 #fdPanel fieldset, #fdTools fieldset { min-inline-size: 0; }
-#fdPanel .fdchoicelist input { flex: 1 1 0; min-width: 0; }
-#fdPanel .fdchoicelist .fdchoicename { flex: 0 0 104px; }
+#fdPanel .fdchoicelist input { flex: 1 1 100%; min-width: 0; }
+#fdPanel .fdchoicelist .fdchoicename { flex: 1 1 104px; }
 .fdtypes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .fdtype { display: flex; align-items: center; gap: 8px; text-align: start; padding: 8px 10px; min-height: 40px; line-height: 1.25; }
 .fdtype .fdglyph { width: 18px; height: 18px; flex: none; color: var(--accent-ink, var(--accent)); }
@@ -8613,6 +8645,7 @@ th.tick .tickword { display: none; }
 /* A grid's header and its rows share one set of columns: the row's label, then a column per choice (review 39). */
 .fdgroup.fdgridq > .fdchildren { padding-inline: 0; border-inline-start: 0; margin-inline: 0; }
 .fdgridq > .fdchildren > .fdq { margin-inline: -1px; }
+.fdmk-gridhead span { min-width: 0; overflow-wrap: anywhere; }
 .fdmk-gridhead { display: grid; grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px;
   font-size: 12px; color: var(--ink); text-align: center; align-items: end; }
 .fdgridrow > .fdqhead > .fdqpick { grid-template-columns: minmax(0, 2fr) repeat(var(--fd-cols), minmax(0, 1fr)); column-gap: 4px; align-items: center; }

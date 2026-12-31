@@ -156,6 +156,9 @@ None recorded.
    `/rest/info` name `https://dev.graticula.com`, so a stream document there names `wss://dev.graticula.com/…`, which
    is the page's own host and scheme, and the token is sent. What is still owed is the live check itself: dev had no
    stream service on 2026-12-15, signed in as an administrator, so no socket was opened.
+   **DISCHARGED 2026-12-31.** A private stream service was made on dev from a public vehicle feed asked every 10 seconds, and its page
+   opened in Chrome. The page opened one socket, `wss://dev.graticula.com/ws/services/…/subscribe`, with its token; 70 messages came in
+   40 seconds and none closed it. The service was then deleted.
 3. **A ux-designer review of the cards and the picker**, as every screen gets.
    **DISCHARGED 2026-12-15.** Three rounds against the fixture, read-only. The fixture's dashboard has no filled
    indicator, so the reviewer rewrote the item's `/data` in the browser only, with four fills: navy, orange with white

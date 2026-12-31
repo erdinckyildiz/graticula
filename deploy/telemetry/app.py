@@ -14,6 +14,7 @@ Standard library only, apart from `maxminddb` to read the database. Configuratio
   TELEMETRY_ASN       the provider database, MaxMind format (default /data/dbip-asn-lite.mmdb)
   TELEMETRY_USER      the map page's user name
   TELEMETRY_PASSWORD  the map page's password; with none set, the page is not served
+  TELEMETRY_BACKUPS   where the daily copies go (default backups/ beside the SQLite file)
   TELEMETRY_PORT      the port to listen on (default 8080)
 """
 import base64
@@ -42,6 +43,10 @@ MOST = 100_000
 # How long an install that has stopped reporting is kept: its network is personal data in some readings of the GDPR,
 # and a year is long enough to see a server that is only started now and then.
 KEPT_DAYS = 365
+# A copy of the installs a day, beside them, and how many days' copies are kept: few, because a copy also keeps an
+# install that has been deleted since (ADR-352 condition 2).
+BACKUPS = os.environ.get("TELEMETRY_BACKUPS", os.path.join(os.path.dirname(DB) or ".", "backups"))
+KEPT_BACKUPS = 14
 ID = re.compile(r"^[0-9a-f]{32}$")
 VERSION = re.compile(r"^[0-9A-Za-z.\-]{1,40}$")
 EVENTS = {"install", "running"}
@@ -61,6 +66,27 @@ def connect():
         if column not in have:
             db.execute(f"alter table installs add column {column} {kind}")
     return db
+
+
+def copy_of_today():
+    return os.path.join(BACKUPS, f"installs-{datetime.now(timezone.utc):%Y-%m-%d}.sqlite")
+
+
+def back_up():
+    """Copies the database as today's, and removes the copies over fourteen."""
+    target = copy_of_today()
+    os.makedirs(BACKUPS, exist_ok=True)
+    part = target + ".part"
+    source, copy = sqlite3.connect(DB), sqlite3.connect(part)
+    try:
+        source.backup(copy)
+    finally:
+        copy.close()
+        source.close()
+    os.replace(part, target)
+    kept = sorted(name for name in os.listdir(BACKUPS) if re.fullmatch(r"installs-\d{4}-\d\d-\d\d\.sqlite", name))
+    for name in kept[:-KEPT_BACKUPS]:
+        os.remove(os.path.join(BACKUPS, name))
 
 
 def public(address):
@@ -130,18 +156,30 @@ def record(body, address):
                     network, provider, asn) values (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)""",
                     (id_, version, now, now, country, city, lat, lon, net, held_by, number))
             db.commit()
+            # Once a day: installs a year silent go, whether or not anybody opens the map, and what is left is copied.
+            try:
+                if not os.path.exists(copy_of_today()):
+                    forget(db)
+                    back_up()
+            except (OSError, sqlite3.Error) as error:
+                print(f"The day's copy was not made: {error}", flush=True)
         finally:
             db.close()
     return 204
+
+
+def forget(db):
+    """Deletes the installs not seen for a year."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=KEPT_DAYS)).isoformat(timespec="seconds")
+    db.execute("delete from installs where last_seen < ?", (cutoff,))
+    db.commit()
 
 
 def summary():
     with lock:
         db = connect()
         try:
-            cutoff = (datetime.now(timezone.utc) - timedelta(days=KEPT_DAYS)).isoformat(timespec="seconds")
-            db.execute("delete from installs where last_seen < ?", (cutoff,))
-            db.commit()
+            forget(db)
             rows = db.execute("""select id, version, first_seen, last_seen, reports, country, city, lat, lon, network,
                 provider, asn from installs order by last_seen desc""").fetchall()
         finally:

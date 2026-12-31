@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on what a trace answers (compared answer by answer, §4) · `MEDIUM` on the choices of §5.8, which are ours |
-| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.8 are `INFERRED`. |
+| **Decided** | 2026-12-28, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.8 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -133,7 +133,7 @@ and `deleteAssociations` as ArcGIS 12.0 sends it.
 Whoever may read the service may trace it. Whoever may edit it may validate, and make and update subnetworks. Enabling and disabling the
 topology, and setting the network up, are the owner's and an administrator's.
 
-### 5.8 Choices that are ours (`INFERRED`)
+### 5.8 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) No rules of a kind means that everything of that kind may connect; ArcGIS connects nothing then. (b) An asynchronous request is
 carried out at once and its job is finished when it is answered. (c) `forceRebuild` does what a validation does, because every validation finds all errors again. (d) A trace at a

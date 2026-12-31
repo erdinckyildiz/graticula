@@ -244,10 +244,16 @@ internal static class OfflinePackager
             foreach (OfflineReplicaEndpoints.Planned p in plan.Layers)
             {
                 OfflineLayer shape = OfflineReplicaShapes.Layer(
-                    service.Name, p.Id, p.Document, plan.Wkts[p.Wkid],
+                    service.Name, p.Id, p.Document, p.Wkid, plan.Wkts[p.Wkid],
                     _ => OfflineReplicaEndpoints.Empty<OfflineRow>(), _ => OfflineReplicaEndpoints.Empty<OfflineAttachment>());
+                // The area in the layer's reference: where Field Maps lets a feature be added while offline (ADR-288).
+                Envelope? reach = request.Extent is { } asked && shape.GeometryType is not null
+                    ? await ImageServerEndpoints.ProjectEnvelopeAsync(
+                        asked, request.Srid, p.Wkid, services.GetRequiredService<IProjector>(), cancellation).ConfigureAwait(false)
+                    : null;
                 layers.Add(shape with
                 {
+                    Area = reach,
                     Rows = token => OfflineReplicaEndpoints.RowsAsync(p, shape.Fields, moment, null, token),
                     Attachments = token => request.ReturnAttachments && shape.HasAttachments && p.Filter.Option != "none"
                         ? OfflineReplicaEndpoints.AttachmentsAsync(connections, p, shape, moment, token)

@@ -164,7 +164,10 @@ internal static class OfflineReplicaShapes
     /// <param name="serviceName">The service's name, which prefixes each domain's, as the file names domains.</param>
     /// <param name="id">The layer's id.</param>
     /// <param name="document">Its REST document, as written.</param>
-    /// <param name="referenceWkt">Its reference's WKT.</param>
+    /// <param name="wkid">The reference its rows are read in. Taken, not read from the document: a layer with no rows has no
+    /// extent and so states none, and a file that then said 4326 beside another reference's WKT is one ArcGIS Field Maps
+    /// refuses to open (<i>Geodatabase invalid XML</i>, 26.3.2, 2026-12-31).</param>
+    /// <param name="referenceWkt">That reference's WKT.</param>
     /// <param name="rows">Its rows, read when the writer reaches it.</param>
     /// <param name="attachments">Its attachments, read when the writer reaches it.</param>
     /// <returns>The layer.</returns>
@@ -172,6 +175,7 @@ internal static class OfflineReplicaShapes
         string serviceName,
         int id,
         string document,
+        int wkid,
         string referenceWkt,
         Func<CancellationToken, IAsyncEnumerable<OfflineRow>> rows,
         Func<CancellationToken, IAsyncEnumerable<OfflineAttachment>> attachments)
@@ -188,7 +192,6 @@ internal static class OfflineReplicaShapes
         GeometryOrdinates ordinates = (Flag("hasZ") ? GeometryOrdinates.Z : GeometryOrdinates.None)
             | (Flag("hasM") ? GeometryOrdinates.M : GeometryOrdinates.None);
 
-        int wkid = WkidOf(root) ?? 4326;
         List<OfflineField> fields = [];
 
         if (root.TryGetProperty("fields", out JsonElement written) && written.ValueKind == JsonValueKind.Array)

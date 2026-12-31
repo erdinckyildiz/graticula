@@ -259,7 +259,6 @@ function agInstall() {
     #agGrid .agacts .menu > summary { min-height: 32px; min-width: 32px; }
     #agGrid .agacts:has(details[open]) { z-index: 5; }
 
-    #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
     #agGrid .agthumb { position: relative; }
     #agGrid .agthumb .agsketch { line-height: 0; color: var(--accent-ink, var(--accent)); } #agGrid .agthumb.agnopic .agsketch svg { width: 96px; height: 64px; }
@@ -282,7 +281,7 @@ function agInstall() {
     #agGrid .agacts.agways .aglinks svg { width: 17px; height: 17px; }
     #agGrid .agrecords { background: var(--ag-scrim, rgba(16, 24, 38, .82)); }
     :root[data-theme="dark"] #agGrid .agrecords { --ag-scrim: rgba(0, 0, 0, .78); box-shadow: 0 0 0 1px var(--rule-strong); }
-    #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
+    #agGrid > li a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; text-decoration: underline; }
     #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
       border-radius: var(--round); }
     #view-apps .agempty p { margin: 0 0 12px; }
@@ -348,7 +347,7 @@ function agInstall() {
       <div class="agbar">
         <nav class="segmented" id="agScopes" aria-label="Whose"></nav>
         <label for="agSort">Sort by <select id="agSort">
-          <option value="modified">Last changed</option>
+          <option value="modified">Recently changed</option>
           <option value="created">Newest</option>
           <option value="title">Title</option>
         </select></label>
@@ -535,7 +534,7 @@ function agMenu(d, title) {
     page ? `<button type="button" data-ag-copy="${h(page)}" data-ag-focus="${h(d.id)}:l">Copy link</button>` : "",
     agState.app === "forms" ? "" : `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
     d.manages ? `<a href="${settings}" data-ag-focus="${h(d.id)}:s">Settings</a>` : "",
-    d.manages ? `<a class="danger" href="${settings}" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
+    d.manages ? `<a class="danger" href="${settings}&amp;section=delete" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
   ].filter(Boolean).join("");
   return `<details class="menu"><summary aria-label="${h(`More actions for ${title}`)}" data-ag-focus="${h(d.id)}:m">⋯</summary>
       <div class="sheet">${items}</div></details>`;
@@ -619,9 +618,8 @@ function agNewItem(tile) {
 }
 
 /**
- * New form: Survey123's New survey page, with the ways this server makes one. Feature layer (a form from a layer's
- * fields) is not offered yet: the server makes it only through the assistant's create_form, and the page would have to
- * repeat that rule (ADR-353 §4).
+ * New form: Survey123's New survey page, with the ways this server makes one. Feature layer sends the layer's name and the
+ * server makes the questions, by the rule the assistant's create_form uses (ADR-353 §5.6).
  */
 function agOpenMake() {
   const assistant = $("asstOpen") && !$("asstOpen").hidden;
@@ -639,6 +637,8 @@ function agOpenMake() {
         <b>Blank form</b><span>Start from nothing and add questions one at a time in the designer.</span></button></li>
       ${assistant ? `<li><button type="button" data-ag-make="assistant">${glyph('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')}
         <b>With the assistant</b><span>Say what the form is for and the assistant writes the questions for you to approve.</span></button></li>` : ""}
+      <li><button type="button" data-ag-make="layer">${glyph('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/>')}
+        <b>Feature layer</b><span>Choose a layer you have. Each field becomes a question, and the answers go to that layer.</span></button></li>
       <li><button type="button" data-ag-make="xlsform">${glyph('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12l4 5M13 12l-4 5"/>')}
         <b>XLSForm workbook</b><span>Upload a form made in Survey123 Connect or any spreadsheet, and publish it as it is.</span></button></li>
     </ul>
@@ -656,11 +656,10 @@ function agCloseMake(focus = true) {
 }
 
 function agMake(how) {
-  if (how === "blank" || how === "xlsform") {
+  if (how === "blank" || how === "xlsform" || how === "layer") {
     agNewItem("kindForm");
     // The form step asks how to start; the choice made here is made there too.
-    const radio = $(how === "blank" ? "formPathBlank" : "formPathUpload") || document.querySelector(
-      `input[name="formPath"][value="${how === "blank" ? "blank" : "upload"}"]`);
+    const radio = $({ blank: "formPathBlank", layer: "formPathLayer", xlsform: "formPathUpload" }[how]);
     if (radio && !radio.checked) radio.click();
     return;
   }

@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the operations and their parameters (read from ArcGIS's public pages) · `MEDIUM` on the choices of §5.10, which are ours |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.10 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.10 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -124,7 +124,7 @@ What a load could not place is said by cause, with the rows, and counted on the 
 definition behind (`lrs.removed_at`), and setting one up on the same service starts from it: the layers are found by their names, and the
 unit and the route ids of a network that has routes cannot be changed then either.
 
-### 5.10 Choices that are ours (`INFERRED`)
+### 5.10 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) A date that is left out is today at midnight UTC; a created route without one has always been there. (b) Line order goes in steps of 100. (c) A new
 route needs no lock, and a route's lock covers its events. (d) An event that is added off its route is refused by `applyEdits`; an appended one is

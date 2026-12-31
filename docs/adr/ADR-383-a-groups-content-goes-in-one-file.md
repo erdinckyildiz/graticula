@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the addresses and the round trip (measured) · `MEDIUM` on §5.7 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.7 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -81,7 +81,7 @@ layer is made. D-104 had closed one of them. The rule is now in the statement th
 *Export content* and *Import content* on the group's Content tab. Export lists the items with a box each, and why the rest is left out. Import reads a package from Content or from
 this device and says what is already here before anything is changed. Closing the window does not stop the work; its end is said wherever the person then is.
 
-### 5.7 Choices that are ours (`INFERRED`)
+### 5.7 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) A group's managers may not, as in ArcGIS, which names its owner and administrators. (b) The file is our own form. (c) Studio leaves what is already here as it is unless told otherwise. (d) A
 package whose import failed for an item is kept even when it was to be deleted. (e) An export goes into a folder named *Exports*, as in ArcGIS; an import from Studio goes into no folder. (f) An
@@ -120,3 +120,9 @@ ADR-372 (the item package), ADR-274 (large files kept on disk), ADR-011 (jobs).
    opening, and is asked after again when the page is loaded again. An import that would change nothing says so before it
    is started; a lost connection is told apart from a failure.
 2. A package of more than 1 GB is made on one machine and imported on another.
+   **DISCHARGED 2026-12-31.** A group of 28 items — a feature service, its tile service, a map and 25 files — was exported
+   on one machine (Windows, x64) in 44 seconds into a package of 1,244,178,939 bytes, downloaded whole, sent to another
+   (Linux, arm64, over the internet) with `addItem` in one request, previewed there and imported in 86 seconds: 28 items of
+   28, and six of the files read back have the hash of the originals. Everything made for it was deleted on both. **Two
+   faults stood in the way and are repaired:** an item's `data` answered a large package with nothing, and `addItem`
+   refused one that Studio's own upload took. `AGroupsContentGoesInOneFileTests` holds both.

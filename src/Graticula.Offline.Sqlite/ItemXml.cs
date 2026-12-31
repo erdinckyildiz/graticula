@@ -247,6 +247,23 @@ internal static class ItemXml
         + ChangeTracked(changeTracked, fieldGroups)
         + "</DEFeatureClassInfo>";
 
+    /// <summary>The oldest client a dataset of ours asks for.</summary>
+    public const string PlainClient = "10.2";
+
+    /// <summary>
+    /// The oldest client a dataset with field groups asks for, as the server's own files say it. It is not decoration:
+    /// ArcGIS Field Maps 26.3.2 reads a dataset's contingent values only when it asks for this version, and offered every
+    /// value of a list offline while the same file said 10.2 (measured on a device, 2026-12-31).
+    /// </summary>
+    public const string FieldGroupsClient = "12.3";
+
+    /// <summary>
+    /// The extent of a feature class with no rows: the element is written and says it is nothing, as the server's own files
+    /// do. Without the element ArcGIS Field Maps 26.3.2 refuses the whole file — <i>Geodatabase invalid XML</i> — so an area
+    /// downloaded where a layer has no feature yet could not be opened (2026-12-31).
+    /// </summary>
+    public const string NoExtent = "<Extent xsi:nil='true'/>";
+
     /// <summary>A layer extent, with its Z range when it has one.</summary>
     public static string Extent(double xmin, double ymin, double xmax, double ymax, double? zmin, double? zmax, string spatialReference) =>
         $"<Extent xsi:type='typens:EnvelopeN'><XMin>{FileValues.Number(xmin)}</XMin><YMin>{FileValues.Number(ymin)}</YMin><XMax>{FileValues.Number(xmax)}</XMax><YMax>{FileValues.Number(ymax)}</YMax>"

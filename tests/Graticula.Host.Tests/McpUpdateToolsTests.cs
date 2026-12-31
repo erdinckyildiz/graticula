@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Graticula.Host.Forms;
 using Graticula.Host.Mcp;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Identity;
@@ -221,7 +222,7 @@ public sealed class McpUpdateToolsTests
              "spatialReference":{"wkid":102100},"version":"2.31"}}
             """);
 
-        IReadOnlyList<McpCatalog.FormQuestionSpec> questions =
+        IReadOnlyList<FormQuestionSpec> questions =
         [
             new("text", "species", "Species", true, null, []),
             new("select_one", "health", "Health", false, "How is it", [("good", "Good"), ("poor", "Poor")]),
@@ -231,7 +232,7 @@ public sealed class McpUpdateToolsTests
         {
             ["id"] = FormId,
             ["title"] = "Tree survey",
-            ["model"] = McpCatalog.FormModel("Tree survey", questions, null),
+            ["model"] = FormFromLayer.Model("Tree survey", questions, null),
         };
         portal.Items[FormId] = Parse($$"""{"id":"{{FormId}}","type":"Form","title":"Tree survey","owner":"ayse","tags":[]}""");
 

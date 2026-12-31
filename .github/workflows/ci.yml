@@ -27,6 +27,10 @@ on:
         description: "Run everything, as before a release (ADR-365)"
         type: boolean
         default: false
+      console:
+        description: "Also run the console suite in a real browser, once, in this run (D-398)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -604,10 +608,12 @@ jobs:
     # run took 33 minutes and 28.5 of them were `console-3` (its console step alone 25); unit was 3.9. The
     # owner chose taking the console out of CI over rebalancing it. The steps below are kept, gated on the
     # part, so putting `console-1, console-2, console-3` back in this list is the whole of undoing it.
+    # Asked again on 2026-12-31, the owner kept them off and allowed a single run: the `console` input of a
+    # run started by hand adds the three parts to that run and to no other.
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.changes.outputs.web == 'true' && '["web"]' || '["suites"]') }}
+        part: ${{ fromJSON(inputs.console && '["suites", "console-1", "console-2", "console-3"]' || needs.changes.outputs.web == 'true' && '["web"]' || '["suites"]') }}
 
     services:
       postgis:
@@ -765,7 +771,7 @@ jobs:
       # ADR-223: users' toolboxes run on this interpreter, with the wheels grapy needs, fenced by the runner's kernel —
       # the same fence the image's runs put up, measured here by AToolboxIsPublishedAndRunTests.
       - name: the interpreter users' tools run on
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         # ADR-248: PyTorch and torchvision, CPU builds from PyTorch's own index (PyPI's x86-64 wheel carries CUDA).
         run: |
           python -m pip install --quiet numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d h3 matplotlib
@@ -773,21 +779,21 @@ jobs:
 
       # ADR-282: a 3D object layer converts OBJ, COLLADA and FBX with Assimp's command-line tool, which the image carries.
       - name: the 3D model converter
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends assimp-utils && assimp version | head -3
 
       # ADR-283 §5.2: IFC by IfcOpenShell's IfcConvert (the pinned release, without its CGAL kernels) and USD by our own
       # usd2glb against tinyusdz, as the image carries them. usd2glb is compiled once per change to tools/usd2glb and
       # kept in the cache, so the four parts do not each spend minutes on it.
       - name: the IFC and USD converters, as last built
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         uses: actions/cache@v4
         with:
           path: ~/usd2glb
           key: usd2glb-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/usd2glb/**') }}
 
       - name: the IFC and USD converters
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         run: |
           sh tools/ifcconvert-fetch.sh amd64 "$HOME/ifcconvert"
           sudo ln -sf "$HOME/ifcconvert/IfcConvert" /usr/local/bin/IfcConvert
@@ -937,8 +943,12 @@ jobs:
       # <b>A third of its classes in each `console-n` part</b> — the matrix above. The parts are
       # checked to add up to the whole before any of them runs, so a class no part runs fails
       # the build rather than going quietly unrun (D-63).
+      #
+      # <b>Named by what it is, not by what it is not.</b> The gate read `matrix.part != 'suites'`, which was
+      # the same thing until ADR-365 added the part `web`: the first `web` run (52861531801, 2026-12-30) then
+      # ran the whole console suite, 1,223 tests and 39 minutes, that D-398 had taken out.
       - name: console
-        if: "!cancelled() && matrix.part != 'suites'"
+        if: "!cancelled() && startsWith(matrix.part, 'console-')"
         run: |
           set -eu
           python tools/console-shard.py --check 3
@@ -1214,9 +1224,10 @@ jobs:
             echo
             echo "**Still not reached, and worth knowing:**"
             echo
-            echo "- **The console suite does not run here (D-398).** Studio's and Server's"
+            echo "- **The console suite runs here only when a run is started by hand with"
+            echo "  its \`console\` input (D-398).** Studio's and Server's"
             echo "  screens in a real browser were taken out of CI on 2026-11-09 to shorten"
-            echo "  the run; run \`tests/Graticula.Console.Tests\` locally before a change"
+            echo "  the run; use it, or run \`tests/Graticula.Console.Tests\` locally before a change"
             echo "  to the console ships."
             echo "- **The geometry corpus is generated, not real.** \`tools/ci-corpus.sql\`"
             echo "  makes sixty irregular polygons; real cadastral data has collinear runs"

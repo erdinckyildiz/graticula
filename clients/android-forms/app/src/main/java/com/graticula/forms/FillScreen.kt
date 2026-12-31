@@ -6,24 +6,16 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AttachFile
-import android.provider.OpenableColumns
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
-import android.location.LocationManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -47,9 +40,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -73,30 +65,19 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -112,9 +93,15 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.location.LocationManagerCompat
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.delay
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -124,6 +111,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
+
 
 /** Labels may carry XLSForm's Markdown and a little HTML; the first slice shows their text. */
 fun plain(s: String) = s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), "").trim()
@@ -140,7 +128,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
     // The draft's name: a new submission gets one at once, so every change from the first is kept (ux review 54, #4).
     val draftName = remember(form) { draft ?: UUID.randomUUID().toString() }
     val state = remember(form) {
-        FormState(form, Locale.getDefault().language, app.account.username ?: "").also { st ->
+        FormState(form, FormLanguage.pick(form, Locale.getDefault().language), app.account.username ?: "").also { st ->
             draft?.let { d -> app.store.drafts(form.id).firstOrNull { it.file.nameWithoutExtension == d }?.let { st.load(it.json) } }
         }
     }
@@ -158,7 +146,11 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
     fun dropDraft() { app.store.drafts(form.id).filter { it.file.nameWithoutExtension == draftName }.forEach { app.store.discard(it) } }
     fun changed() { version++; keepDraft() }
 
+    // A recording still running is part of the answers: it is stopped and kept before they are sent or left.
+    fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.pop() else leave = true }
+
     fun submit() {
+        Recorder.current?.stop(Ended.DONE)
         showProblems = true
         version++
         val first = state.problems().firstOrNull()
@@ -186,7 +178,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
         }
     }
 
-    androidx.activity.compose.BackHandler { if (!dirty()) app.pop() else leave = true }
+    androidx.activity.compose.BackHandler { leaving() }
 
     val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions)
 
@@ -195,7 +187,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
         topBar = {
             TopAppBar(
                 title = { Text(form.title, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                navigationIcon = { IconButton(onClick = { if (!dirty()) app.pop() else leave = true }) { Icon(Icons.Filled.Close, t("Close")) } },
+                navigationIcon = { IconButton(onClick = { leaving() }) { Icon(Icons.Filled.Close, t("Close")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
             )
         },
@@ -219,7 +211,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (app.account.signedIn) {
@@ -249,7 +241,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
             onDismissRequest = { refused = null },
             title = { Text(t("Not sent")) },
             text = { Text(t("{0}\n\nIt is kept in the Outbox.", msg)) },
-            confirmButton = { TextButton(onClick = { refused = null; app.pop() }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { refused = null; app.pop() }) { Text(t("OK")) } },
         )
     }
 }
@@ -262,7 +254,7 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
             is Group -> if (n.repeat) RepeatBlock(c, inst, n) else {
                 val label = plain(c.state.text(inst, n.labels))
                 if (label.isNotEmpty()) Text(
-                    label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Ink,
+                    label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp, color = Ink,
                     modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
                 Nodes(c, inst, n.body)
@@ -345,7 +337,8 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
             val group = Modifier.semantics { contentDescription = spoken; if (problem != null) error(problem) }
             when (q.type) {
                 "text", "integer", "decimal" -> OutlinedTextField(
-                    value = value, onValueChange = { set(it) }, readOnly = readOnly,
+                    value = value, onValueChange = { set(when (q.type) { "text" -> it; "decimal" -> decimalText(it); else -> latinDigits(it) }) }, readOnly = readOnly,
+                    textStyle = if (q.type == "text") LocalTextStyle.current else ltrStyle(),
                     singleLine = "multiline" !in q.appearance, minLines = if ("multiline" in q.appearance) 3 else 1,
                     isError = problem != null,
                     keyboardOptions = KeyboardOptions(keyboardType = when (q.type) {
@@ -382,7 +375,16 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                 "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
                 "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
                 "geopoint" -> Box(group) { GeopointField(value, readOnly) { set(it) } }
-                "image" -> Box(group) { if ("signature" in q.appearance) SignatureField(c, inst, q) else ImageField(c, inst, q) }
+                "geotrace", "geoshape" -> Box(group) { PointsField(q, value, Ground.of(state.form.basemap), readOnly) { set(it) } }
+                "barcode" -> Box(group) { BarcodeField(q, value, spoken, problem, readOnly) { set(it) } }
+                "image" -> Box(group) {
+                    when {
+                        "draw" in q.appearance -> DrawField(c, inst, q, spoken, readOnly, freehand = true)
+                        "signature" in q.appearance -> DrawField(c, inst, q, spoken, readOnly, freehand = false)
+                        "annotate" in q.appearance -> AnnotateField(c, inst, q, readOnly)
+                        else -> ImageField(c, inst, q, readOnly)
+                    }
+                }
             }
             problem?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Bad, fontSize = 14.sp) }
         }
@@ -496,51 +498,29 @@ private fun DateField(q: Question, value: String, readOnly: Boolean, set: (Strin
 /** A point from the device's own location, `lat lon alt accuracy` as XLSForm stores a geopoint. */
 @Composable
 private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Unit) {
-    val context = LocalContext.current
-    var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
-
-    fun locate() {
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER)
-            .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-        if (provider == null) { note = t("Location is off on this device."); return }
-        busy = true; note = null
-        try {
-            LocationManagerCompat.getCurrentLocation(lm, provider, null as android.os.CancellationSignal?, ContextCompat.getMainExecutor(context)) { loc: android.location.Location? ->
-                busy = false
-                if (loc == null) note = t("The device did not find its position. Try again in the open.")
-                else set("%.7f %.7f %.1f %.1f".format(Locale.ROOT, loc.latitude, loc.longitude, loc.altitude, loc.accuracy))
-            }
-        } catch (e: SecurityException) { busy = false; note = t("Location permission was not given.") }
-    }
-
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.any { it }) locate() else note = t("Location permission was not given.")
+    val locator = rememberLocator(failed = { note = it }) { loc ->
+        note = null
+        set("%.7f %.7f %.1f %.1f".format(Locale.ROOT, loc.latitude, loc.longitude, loc.altitude, loc.accuracy))
     }
 
     val p = value.trim().split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
     Column {
         if (p.size >= 2) {
-            Text("%.6f, %.6f".format(Locale.ROOT, p[0], p[1]), fontSize = 16.sp, color = Ink, fontWeight = FontWeight.Medium)
+            Text(coordinates(p[0], p[1], 6), fontSize = 16.sp, color = Ink, fontWeight = FontWeight.Medium)
             if (p.size >= 4) Text(t("Accuracy ±{0} m", p[3].roundToInt()), color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
         }
-        if (!readOnly) Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = {
-                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (fine || coarse) locate()
-                else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }, enabled = !busy, shape = RoundedCornerShape(10.dp)) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        if (!readOnly) Buttons {
+            OutlinedButton(onClick = { note = null; locator.start() }, enabled = !locator.busy, shape = RoundedCornerShape(10.dp)) {
+                if (locator.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Outlined.MyLocation, null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (p.size >= 2) t("Update my position") else t("Use my position"))
             }
             if (p.size >= 2) TextButton(onClick = { set("") }) { Text(t("Clear")) }
         }
-        note?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Bad, fontSize = 14.sp) }
+        Said(note ?: "", bad = true)
     }
 }
 
@@ -583,7 +563,7 @@ private fun RankField(c: Ctx, inst: Instance, q: Question, value: String, readOn
             }
         }
         if (value.isEmpty() && !readOnly) Text(t("Not answered yet. Move a choice, or press Keep this order."), color = Muted, fontSize = 14.sp)
-        if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!readOnly) Buttons {
             TextButton(onClick = { set(order.joinToString(",")); said = t("The order is kept as your answer.") }) { Text(t("Keep this order")) }
             if (value.isNotEmpty()) TextButton(onClick = { set(""); said = t("The order is cleared. This question is not answered.") }) { Text(t("Clear the order")) }
         }
@@ -603,19 +583,14 @@ private fun FileField(c: Ctx, inst: Instance, q: Question, readOnly: Boolean) {
 
     fun keep(f: File, type: String) { c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", type)); c.changed() }
 
+    var said by remember { mutableStateOf("") }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            val resolver = context.contentResolver
-            var name = uri.lastPathSegment ?: "file"
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
-                if (cur.moveToFirst()) cur.getString(0)?.let { name = it }
-            }
-            val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80)
-            val f = File(c.media, UUID.randomUUID().toString().take(8) + "-" + safe)
-            resolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
-            keep(f, resolver.getType(uri) ?: "application/octet-stream")
+            val chosen = copyIn(context, uri, c.media)
+            if (chosen == null) said = t("The file could not be read.") else { said = ""; keep(chosen.file, chosen.type) }
         }
     }
+    val camera = rememberGate(Manifest.permission.CAMERA) { said = t("Camera permission was not given. Choose a file instead.") }
     val record = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok ->
         val f = pending
         if (ok && f != null && f.length() > 0) keep(f, "video/mp4") else f?.delete()
@@ -630,126 +605,85 @@ private fun FileField(c: Ctx, inst: Instance, q: Question, readOnly: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(file.name.removePrefix(q.name + "-").substringAfter('-'), color = Ink, fontSize = 15.sp)
-                    Text(android.text.format.Formatter.formatShortFileSize(context, File(file.path).length()), color = Muted, fontSize = 13.sp)
+                    Text(latinDigits(android.text.format.Formatter.formatShortFileSize(context, File(file.path).length())), color = Muted, fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
-        if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (q.type == "audio") AudioControls(c, inst, q, file, readOnly) { said = it }
+        if (!readOnly) Buttons {
             if (q.type == "video") OutlinedButton(onClick = {
-                val f = File(c.media, UUID.randomUUID().toString() + ".mp4").also { pending = it }
-                record.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+                camera {
+                    val f = File(c.media, UUID.randomUUID().toString() + ".mp4").also { pending = it }
+                    runCatching { record.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f)) }
+                        .onFailure { said = t("No camera was found. Choose a file instead.") }
+                }
             }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.Videocam, null); Spacer(Modifier.width(6.dp)); Text(t("Record video")) }
             OutlinedButton(onClick = {
                 pick.launch(when (q.type) { "audio" -> "audio/*"; "video" -> "video/*"; else -> "*/*" })
             }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.AttachFile, null); Spacer(Modifier.width(6.dp)); Text(t("Choose a file")) }
-            if (file != null) TextButton(onClick = { File(file.path).delete(); c.state.attach(inst, q, null); c.changed() }) { Text(t("Remove")) }
+            if (file != null) TextButton(onClick = { File(file.path).delete(); c.state.attach(inst, q, null); c.changed(); said = "" }) { Text(t("Remove")) }
         }
+        Said(said)
     }
 }
 
-/** A photo from the camera or the gallery, copied into the app's storage until its submission is sent. */
+/**
+ * Recording an audio answer in the app, and hearing it back: `fill.js` `audioRecorderNode`. It stops at the form's
+ * `max-duration`, or after ten minutes, and when the app is left, and what was recorded until then is kept.
+ */
 @Composable
-private fun ImageField(c: Ctx, inst: Instance, q: Question) {
+private fun AudioControls(c: Ctx, inst: Instance, q: Question, file: Attached?, readOnly: Boolean, said: (String) -> Unit) {
     val context = LocalContext.current
-    val file = c.state.fileOf(inst, q)
-    var pending by remember { mutableStateOf<File?>(null) }
+    val limit = q.maxDuration ?: Recording.DEFAULT_LIMIT
+    var session by remember { mutableStateOf<Recorder?>(null) }
+    var seconds by remember { mutableStateOf(0L) }
+    var playing by remember { mutableStateOf(false) }
+    val player = remember { Player { playing = it } }
+    val changed by rememberUpdatedState(c.changed)
 
-    fun keep(f: File) { c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", "image/jpeg")); c.changed() }
-
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val f = pending
-        if (ok && f != null && f.length() > 0) keep(f) else f?.delete()
-        pending = null
-    }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) {
-            val f = File(c.media, UUID.randomUUID().toString() + ".jpg")
-            context.contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
-            keep(f)
-        }
-    }
-
-    Column {
-        if (file != null) {
-            val bmp = remember(file.path) { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 }) }
-            if (bmp != null) Image(
-                bmp.asImageBitmap(), "Photo for ${q.name}", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(10.dp)),
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val f = File(c.media, UUID.randomUUID().toString() + ".jpg").also { pending = it }
-                camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
-            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text(t("Camera")) }
-            OutlinedButton(onClick = {
-                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.Image, null); Spacer(Modifier.width(6.dp)); Text(t("Gallery")) }
-            if (file != null) TextButton(onClick = { File(file.path).delete(); c.state.attach(inst, q, null); c.changed() }) { Text(t("Remove")) }
-        }
-    }
-}
-
-/** `signature`: a pad drawn with a finger, saved as a PNG when the person is done. */
-@Composable
-private fun SignatureField(c: Ctx, inst: Instance, q: Question) {
-    val file = c.state.fileOf(inst, q)
-    val strokes = remember { mutableStateListOf<List<Offset>>() }
-    val current = remember { mutableStateListOf<Offset>() }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-
-    fun save() {
-        if (strokes.isEmpty() || size.width == 0) return
-        val bmp = android.graphics.Bitmap.createBitmap(size.width, size.height, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bmp)
-        canvas.drawColor(android.graphics.Color.WHITE)
-        val paint = android.graphics.Paint().apply {
-            color = android.graphics.Color.BLACK; strokeWidth = 6f; style = android.graphics.Paint.Style.STROKE
-            strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND; isAntiAlias = true
-        }
-        strokes.forEach { s ->
-            val path = android.graphics.Path()
-            s.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-            canvas.drawPath(path, paint)
-        }
-        val f = File(c.media, UUID.randomUUID().toString() + ".png")
-        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", "image/png"))
-        c.changed()
-    }
-
-    Column {
-        if (file != null && strokes.isEmpty()) {
-            val bmp = remember(file.path) { BitmapFactory.decodeFile(file.path) }
-            if (bmp != null) Image(bmp.asImageBitmap(), t("Signature"), modifier = Modifier.fillMaxWidth().height(160.dp)
-                .clip(RoundedCornerShape(10.dp)).border(1.dp, Line, RoundedCornerShape(10.dp)))
-        } else {
-            Canvas(
-                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
-                    .border(1.dp, Line, RoundedCornerShape(10.dp)).onSizeChanged { size = it }
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { current.clear(); current.add(it) },
-                            onDrag = { change, _ -> current.add(change.position) },
-                            onDragEnd = { strokes.add(current.toList()); current.clear(); save() },
-                        )
-                    },
-            ) {
-                (strokes + listOf(current.toList())).forEach { s ->
-                    if (s.size > 1) {
-                        val path = Path().apply { moveTo(s[0].x, s[0].y); s.drop(1).forEach { lineTo(it.x, it.y) } }
-                        drawPath(path, Ink, style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                }
+    fun start() {
+        player.stop()
+        session = Recorder.start(context, c.media, limit) { f, how ->
+            session = null
+            if (f == null) said(t("Nothing was recorded.")) else {
+                val old = c.state.fileOf(inst, q)
+                c.state.attach(inst, q, Attached(f.absolutePath, Recording.name(q.name, java.time.Instant.now()), Recording.TYPE))
+                old?.let { File(it.path).delete() }
+                changed()
+                said(when (how) {
+                    Ended.LIMIT -> t("Recording stopped at the time limit and saved.")
+                    Ended.LEFT -> t("Recording stopped because you left the app, and saved.")
+                    Ended.DONE -> t("Recording saved.")
+                })
             }
-            if (strokes.isEmpty()) Text(t("Sign above with your finger."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
-        if (file != null || strokes.isNotEmpty()) {
-            TextButton(onClick = {
-                strokes.clear(); file?.let { File(it.path).delete() }; c.state.attach(inst, q, null); c.changed()
-            }) { Text(t("Clear signature")) }
+        seconds = 0
+        said(if (session == null) t("The microphone could not be started. Choose a recording instead.") else t("Recording. Press Stop recording to finish."))
+    }
+    val gate = rememberGate(Manifest.permission.RECORD_AUDIO) { said(t("Microphone permission was refused. Choose a recording instead.")) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session?.stop(Ended.LEFT); player.stop() }
+    DisposableEffect(Unit) { onDispose { session?.stop(Ended.LEFT); player.stop() } }
+    LaunchedEffect(session) { while (session != null) { seconds = session?.seconds ?: 0; delay(500) } }
+
+    val microphone = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }
+    if (!microphone && !readOnly) Text(t("No microphone was found. Choose a recording instead."), color = Muted, fontSize = 13.sp)
+    Buttons {
+        if (microphone && !readOnly) {
+            if (session == null) OutlinedButton(onClick = { gate { start() } }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Outlined.Mic, null); Spacer(Modifier.width(6.dp)); Text(t("Record"))
+            } else Button(onClick = { session?.stop(Ended.DONE) }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Outlined.Stop, null); Spacer(Modifier.width(6.dp)); Text(t("Stop recording"))
+            }
+        }
+        if (file != null && session == null) OutlinedButton(onClick = {
+            if (playing) player.stop() else if (!player.start(file.path)) said(t("This file could not be played."))
+        }, shape = RoundedCornerShape(10.dp)) {
+            Icon(if (playing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(if (playing) t("Stop") else t("Play"))
         }
     }
+    if (microphone && !readOnly) Text(
+        if (session != null) Recording.clock(seconds) + " / " + Recording.clock(limit.toLong()) else t("Longest recording: {0}", Recording.clock(limit.toLong())),
+        color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp),
+    )
 }

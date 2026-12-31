@@ -224,10 +224,12 @@ public sealed class GroupJoinTests : ConsoleTest
         }
         finally
         {
-            await Browser.CallAsync("Emulation.clearDeviceMetricsOverride");
+            // The server first: a browser that stopped answering would throw here, and the groups left behind failed
+            // the next class that counts them.
             await AdminAsync(HttpMethod.Delete, $"/admin/groups/{open}");
             await AdminAsync(HttpMethod.Delete, $"/admin/groups/{closed}");
             await AdminAsync(HttpMethod.Delete, $"/admin/members/{member}");
+            await Browser.CallAsync("Emulation.clearDeviceMetricsOverride");
         }
     }
 }

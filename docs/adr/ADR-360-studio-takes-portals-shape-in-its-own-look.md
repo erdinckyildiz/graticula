@@ -117,7 +117,7 @@ its iconography are its own. Studio keeps its blue ([GRATICULA-HYBRID.md](../des
 9. **A map or layer with nothing to draw is the map paper with nothing on it** on Home and the cards, not a hatched box
    with a dash. A service that refuses to draw keeps its word (*no query*, *stopped*).
 
-`INFERRED`, listed for confirmation:
+`INFERRED`, and **CONFIRMED 2026-12-31 by the owner, asked for all of them together**:
 
 - a. Studio opens on Home rather than on Content.
 - b. Content's scopes (Everything, Mine, From my groups, Organization, Public, Favorites, Recycle bin) move from the left
@@ -162,7 +162,7 @@ None recorded.
 
 ## 11. Conditions
 
-1. **The owner confirms or rejects the seven `INFERRED` points of §5.**
+1. **The owner confirms or rejects the seven `INFERRED` points of §5.** **DISCHARGED 2026-12-31**: confirmed as built, all seven.
 2. **A design review of Home, the cards and the band, in light and dark, at desktop, tablet and phone widths**, with
    every finding fixed or answered. **DISCHARGED 2026-12-16** — three ux-designer reviews on the local fixture (Home;
    Content's band and cards; Groups and the top bar), each with the verdict *rework*, then fixed and measured again.
@@ -177,4 +177,7 @@ None recorded.
    list below 1,100 pixels and a 12-pixel sideways scroll from the two-step notice below 760 pixels came before this
    decision and are not its.
 3. **The Organization pages take the band too**, or the owner decides they should not. They have a strip of their own
-   (Members, Settings) that is drawn by `drawSubpages`, and were left as they were.
+   (Members, Settings) that is drawn by `drawSubpages`, and were left as they were. **DISCHARGED 2026-12-31** — they take
+   it. The strip is the band, with the organization's name at its start, and was measured at 1,440 pixels in English and
+   1,000 in Turkish, light and dark, with a themed organization, and on a phone in Arabic: no text is cut, no row
+   overflows and every word meets its contrast.

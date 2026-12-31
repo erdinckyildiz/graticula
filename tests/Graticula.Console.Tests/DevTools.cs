@@ -235,7 +235,7 @@ public sealed class DevTools : IAsyncDisposable
             ClientWebSocket socket = new();
             await socket.ConnectAsync(new Uri(page), CancellationToken.None);
 
-            DevTools tools = new(process, socket, profile, age);
+            DevTools tools = new(process, socket, profile, age) { _page = page };
             await tools.CallAsync("Page.enable");
             await tools.CallAsync("Runtime.enable");
             return tools;
@@ -443,7 +443,8 @@ public sealed class DevTools : IAsyncDisposable
                     + "this client cannot tell them apart: the machine was too loaded for the "
                     + "browser to answer, or the page stopped answering. Check whether the suite "
                     + "was sharing the machine before reading it as a defect — D-201 is the row, "
-                    + "and every previous occurrence was the first of the two.",
+                    + "and every previous occurrence was the first of the two. "
+                    + await WhereItStoppedAsync(),
                     failure);
             }
 
@@ -452,6 +453,13 @@ public sealed class DevTools : IAsyncDisposable
             if (!frame.TryGetProperty("id", out JsonElement answered)
                 || answered.GetInt32() != id)
             {
+                // A dialog the page opened holds every navigation until somebody answers it, and nobody here does.
+                if (frame.TryGetProperty("method", out JsonElement said)
+                    && said.GetString()?.StartsWith("Page.javascriptDialog", StringComparison.Ordinal) == true)
+                {
+                    _dialog = message;
+                }
+
                 continue;
             }
 
@@ -463,6 +471,82 @@ public sealed class DevTools : IAsyncDisposable
             return frame.TryGetProperty("result", out JsonElement result)
                 ? result.Clone()
                 : default;
+        }
+    }
+
+    /// <summary>The page's debugging address, for a second connection when the first goes unanswered.</summary>
+    private string _page = string.Empty;
+
+    /// <summary>The last word Chrome said about a dialog the page opened, or null.</summary>
+    private string? _dialog;
+
+    /// <summary>
+    /// Tells <i>the machine was slow</i> from <i>the page stopped</i>, which the message above could not: a second
+    /// connection asks the page to stop where it is and says which line that was. A page that is only waiting has no
+    /// line to give, and says so.
+    /// </summary>
+    private async Task<string> WhereItStoppedAsync()
+    {
+        string dialog = _dialog is null ? "It opened no dialog. " : $"Its last dialog: {Shorten(_dialog)}. ";
+
+        try
+        {
+            using CancellationTokenSource patience = new(TimeSpan.FromSeconds(8));
+            using ClientWebSocket second = new();
+            await second.ConnectAsync(new Uri(_page), patience.Token);
+
+            foreach (string ask in new[] { "Debugger.enable", "Debugger.pause" })
+            {
+                await second.SendAsync(
+                    Encoding.UTF8.GetBytes($$"""{"id":{{(ask == "Debugger.enable" ? 1 : 2)}},"method":"{{ask}}"}"""),
+                    WebSocketMessageType.Text, true, patience.Token);
+            }
+
+            byte[] buffer = new byte[1 << 16];
+            StringBuilder text = new();
+
+            try
+            {
+                while (true)
+                {
+                    ValueWebSocketReceiveResult got = await second.ReceiveAsync(buffer.AsMemory(), patience.Token);
+                    text.Append(Encoding.UTF8.GetString(buffer, 0, got.Count));
+
+                    if (!got.EndOfMessage)
+                    {
+                        continue;
+                    }
+
+                    string whole = text.ToString();
+                    text.Clear();
+
+                    if (!whole.Contains("\"Debugger.paused\"", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    StringBuilder where = new();
+
+                    foreach (JsonElement call in JsonDocument.Parse(whole).RootElement
+                        .GetProperty("params").GetProperty("callFrames").EnumerateArray())
+                    {
+                        JsonElement at = call.GetProperty("location");
+                        where.Append(' ').Append(call.GetProperty("functionName").GetString()).Append(" (")
+                            .Append(call.GetProperty("url").GetString()).Append(':')
+                            .Append(at.GetProperty("lineNumber").GetInt32() + 1).Append(')');
+                    }
+
+                    return dialog + "The page was running script at:" + where;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return dialog + "Asked to stop, the page named no line in eight seconds: it was running no script.";
+            }
+        }
+        catch (Exception failure) when (failure is WebSocketException or OperationCanceledException or IOException)
+        {
+            return dialog + "A second debugging connection was not answered either.";
         }
     }
 

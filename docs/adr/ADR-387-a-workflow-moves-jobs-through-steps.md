@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on the engine and the rights it runs with (tested, and walked) · `MEDIUM` on whether the kinds of step are the right ones · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -109,7 +109,7 @@ Under `/rest/content/workflows/{id}`: the workflow, its jobs with their filters,
 
 No mail: the server sends none, and a step that calls an address may tell a system that does. No timers or schedules, no loops over the records of a layer, no reports over jobs beyond their list. No step for desktop programs.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) **The item type is `Workflow`**, not ArcGIS's `Workflow Manager Service`: a program that finds that type would expect that product's interface.
 
@@ -155,5 +155,5 @@ ADR-266 (where webhooks may go), ADR-264 (a document whose content is JSON), ADR
 
 1. The screens pass the interface review (ADR-034). **DISCHARGED 2026-12-29:** two rounds. The first gave 27 findings. The second confirmed 25 of the repairs and gave two larger and six small findings, with the word that they need no third round; all eight were repaired and measured in three languages from 1440 to 320 pixels.
 2. A workflow with a tool, a notebook and an address runs from its creation to its end in the published server image.
-   **PARTLY DISCHARGED 2026-12-30**: from its creation to its end on the development server, whose image is the last release's with
-   this branch's assemblies (ADR-385 condition 2).
+   **DISCHARGED 2026-12-30** on the showcase, which runs the published v2.0.24 image: a toolbox's tool (21 made 42), a notebook and
+   an address each wrote what the job keeps, and the job ended done.

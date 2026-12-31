@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED` |
 | **Confidence** | `HIGH` on the stored format (a published schema) · `MEDIUM` on the choices of §5.6, which are ours |
-| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are `INFERRED`. |
+| **Decided** | 2026-12-27, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.6 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -74,7 +74,7 @@ fails §6 of the project rules.
    says when it was reached.
 5. A chart follows the layer's filter and the time window. *Only features in view* narrows it to the map's extent.
    A mark picked by mouse or keyboard marks its features on the map.
-6. **`INFERRED`** — our own choices, for confirmation:
+6. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) a split-by field is written as one series for each value, each with its own `where`, at most twelve;
    (b) dates are grouped in UTC, as the layer stores them;
    (c) the chart and the attribute table share one place under the map, so one is open at a time;

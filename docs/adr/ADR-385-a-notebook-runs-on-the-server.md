@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
 | **Confidence** | `HIGH` on running cells (measured on a local server) · `MEDIUM` on the ArcGIS side of it, which no ArcGIS client has used · `MEDIUM` on §5.9 |
-| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are `INFERRED`. |
+| **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
 | **Superseded by** | — |
 
@@ -103,7 +103,7 @@ A notebook that is not the reader's asks once, before it first runs. The questio
 
 Reading a notebook is the item's sharing. **Running** one takes the privilege to publish Python toolboxes (`content:publishTools`): it is the privilege to run Python on this server, and there is no weaker form of that.
 
-### 5.9 Choices that are ours (`INFERRED`)
+### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 
 (a) `content:publishTools` is used again, not a new privilege.
 
@@ -146,6 +146,5 @@ ADR-223 (the sandbox and its fence), ADR-264 (a document whose content is JSON),
 ## 10. Conditions
 
 1. The page passes the interface review (ADR-034). **DISCHARGED 2026-12-29**: a second round found every repair of the first holding.
-2. A notebook runs in the published server image, behind the fence, with matplotlib in it. **PARTLY DISCHARGED 2026-12-30**: it ran
-   and drew a chart on the development server, and the fence refused `/etc/hostname`, `/tmp` and the network. That image was the
-   last release's with this branch's assemblies and matplotlib added; the published one has both from the next release on.
+2. A notebook runs in the published server image, behind the fence, with matplotlib in it. **DISCHARGED 2026-12-30** on the showcase, which runs the published v2.0.24 image: a run with a parameter drew a chart with
+   matplotlib 3.11.2 and was kept in the notebook, and the fence refused `/etc/hostname`, `/tmp` and the network.

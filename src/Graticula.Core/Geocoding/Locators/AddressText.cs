@@ -442,7 +442,27 @@ public static class AddressText
             }
         }
 
+        NameTheStreet(words);
         return words;
+    }
+
+    /// <summary>
+    /// <i>Lane Street</i>, <i>Avenue Road</i>: a street whose name is itself a kind of street. Of two street types side by
+    /// side with no name before them, the first is the name. Without this such a street has no word to be found by; found
+    /// 2026-12-31 on San Francisco's Lane Street (ADR-380 condition 4). One rule for both sides, as everything here is.
+    /// </summary>
+    private static void NameTheStreet(List<AddressWord> words)
+    {
+        for (int i = 0; i + 1 < words.Count; i++)
+        {
+            if (words[i].Kind == AddressWordKind.Type && !IsLocalityType(words[i].Text)
+                && words[i + 1].Kind == AddressWordKind.Type && !IsLocalityType(words[i + 1].Text)
+                && !words.GetRange(0, i).Exists(w => w.Kind == AddressWordKind.Word))
+            {
+                words[i] = words[i] with { Kind = AddressWordKind.Word };
+                return;
+            }
+        }
     }
 
     /// <summary>English ordinals written as words, as their numbers — <i>Fifth Avenue</i> is <i>5th Ave</i>.</summary>
@@ -523,6 +543,8 @@ public static class AddressText
                 words.Add(new AddressWord(Ordinal(token), AddressWordKind.Word));
             }
         }
+
+        NameTheStreet(words);
 
         // The words just before a street-type word are the street's: "Malazgirt Cad. Çarşı" names Malazgirt the street.
         for (int i = words.Count - 1; i >= 0; i--)

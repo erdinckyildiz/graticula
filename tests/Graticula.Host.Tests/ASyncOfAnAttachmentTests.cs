@@ -198,7 +198,7 @@ public sealed class ASyncOfAnAttachmentTests(OneStartedNode started)
             // ---- the delta, read back ----
             JsonElement layerDocument = await SendAsync(HttpMethod.Get, $"{feature}?f=json", token);
             OfflineLayer shape = OfflineReplicaShapes.Layer(
-                parts[3], 0, layerDocument.GetRawText(), "PROJCS[\"WGS 84 / Pseudo-Mercator\"]",
+                parts[3], 0, layerDocument.GetRawText(), 3857, "PROJCS[\"WGS 84 / Pseudo-Mercator\"]",
                 _ => Nothing<OfflineRow>(), _ => Nothing<OfflineAttachment>());
             SqliteOfflineDeltaReader reader = new();
 

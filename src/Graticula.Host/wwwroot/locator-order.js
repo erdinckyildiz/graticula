@@ -32,11 +32,22 @@
   }
 
   /** An order as a sentence's list: "A, then B, then C", or "none". */
-  const loList = order => (order.length ? order.map(e => e.title).join(", then ") : "none");
+  const loList = order => (order.length ? order.map((e, i) => (i ? loThen(e.title) : e.title)).join("") : "none");
+
+  /** ", then B" in the reader's language: a list inside a sentence is a value there, and a value stays as written. */
+  function loThen(title) {
+    return loSay(", then {0}", title);
+  }
+
+  /** A sentence with its values in the reader's language, or in English where the page's words are not (a test). */
+  function loSay(key, ...values) {
+    return root.GraticulaI18n && root.GraticulaI18n.t ? root.GraticulaI18n.t(key, ...values)
+      : key.replace(/\{(\d+)\}/g, (m, i) => values[Number(i)]);
+  }
 
   /** G1: while the order is changed and not saved, both orders, said once each. */
   function loDirtySentence(saved, order) {
-    return `Saved order: ${loList(saved)}. Saving changes it to: ${loList(order)}.`;
+    return loSay("Saved order: {0}. Saving changes it to: {1}.", loList(saved), loList(order));
   }
 
   /** The sentence said after a move. */
@@ -48,8 +59,8 @@
   function loOrderSentence(order) {
     const offered = order.filter(e => e.available !== false);
     if (!offered.length) return "Clients are offered no locator: Map Viewer's search and the Search widget find no addresses.";
-    return `Clients try ${offered[0].title} first${offered.length > 1 ? `, then ${offered.slice(1).map(e => e.title).join(", then ")}` : ""}. `
-      + "Each is offered only to people who may use it.";
+    return loSay("Clients try {0} first{1}. Each is offered only to people who may use it.",
+      offered[0].title, offered.slice(1).map(e => loThen(e.title)).join(""));
   }
 
   const pure = { loMove, loSame, loLabel, loMovedSentence, loOrderSentence, loDirtySentence };
@@ -118,9 +129,9 @@
       return `<li data-lo-entry="${loEscape(e.id)}"${off ? ` class="lo-unavailable"` : ""}>
         <span class="lo-name${off ? " lo-off" : ""}">${loEscape(loLabel(e))}${off ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
         <span class="lo-acts">
-          <button type="button" class="tiny" data-lo-act="up" data-lo-id="${loEscape(e.id)}"${first ? ` aria-disabled="true"` : ""}>Move up<span class="sr-only"> ${loEscape(e.title)}</span></button>
-          <button type="button" class="tiny" data-lo-act="down" data-lo-id="${loEscape(e.id)}"${last ? ` aria-disabled="true"` : ""}>Move down<span class="sr-only"> ${loEscape(e.title)}</span></button>
-          <button type="button" class="tiny" data-lo-act="remove" data-lo-id="${loEscape(e.id)}">Remove<span class="sr-only"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="up" data-lo-id="${loEscape(e.id)}"${first ? ` aria-disabled="true"` : ""}>Move up<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="down" data-lo-id="${loEscape(e.id)}"${last ? ` aria-disabled="true"` : ""}>Move down<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
+          <button type="button" class="tiny" data-lo-act="remove" data-lo-id="${loEscape(e.id)}">Remove<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button>
         </span></li>`;
     }).join("");
   }
@@ -129,7 +140,7 @@
     if (!loOthers.length) return `<li><span class="lo-name">Every locator is in the list.</span></li>`;
     return loOthers.map(e => `<li data-lo-other="${loEscape(e.id)}">
         <span class="lo-name">${loEscape(loLabel(e))}${e.available === false ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
-        <span class="lo-acts"><button type="button" class="tiny" data-lo-act="add" data-lo-id="${loEscape(e.id)}">Add<span class="sr-only"> ${loEscape(e.title)}</span></button></span>
+        <span class="lo-acts"><button type="button" class="tiny" data-lo-act="add" data-lo-id="${loEscape(e.id)}">Add<span class="sr-only" translate="no"> ${loEscape(e.title)}</span></button></span>
       </li>`).join("");
   }
 

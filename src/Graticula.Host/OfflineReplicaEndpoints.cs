@@ -672,7 +672,7 @@ internal static partial class OfflineReplicaEndpoints
         }
 
         List<OfflineLayer> shapes = [.. planned.Select(p => OfflineReplicaShapes.Layer(
-            service.Name, p.Id, p.Document, wkts[p.Wkid], _ => Empty<OfflineRow>(), _ => Empty<OfflineAttachment>()))];
+            service.Name, p.Id, p.Document, p.Wkid, wkts[p.Wkid], _ => Empty<OfflineRow>(), _ => Empty<OfflineAttachment>()))];
 
         ReplicaJobs jobs = services.GetRequiredService<ReplicaJobs>();
         ILogger log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Graticula.Offline.Sync");

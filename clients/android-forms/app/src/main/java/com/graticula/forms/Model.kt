@@ -41,6 +41,8 @@ data class Question(
     val parameters: Map<String, String>,
     /** A select_*_from_file question's CSV, uploaded with the form; its type is read as the plain select's. */
     val file: String? = null,
+    /** The longest recording an audio question takes, in seconds. */
+    val maxDuration: Int? = null,
 ) : FormNode()
 
 data class Choice(val name: String, val labels: Map<String, String>, val filters: Map<String, String>)
@@ -64,13 +66,15 @@ data class FormDoc(
     val layers: List<Layer>,
     val thankYou: String?,
     val raw: String,
+    /** The ground the form names for its location questions — `osm`, `topo` or `none` — or null when it names none. */
+    val basemap: String? = null,
 ) {
     companion object {
         fun parse(text: String): FormDoc {
             val doc = JSONObject(text)
             val form = doc.getJSONObject("form")
             if (form.optString("format") != "graticula-form/1") {
-                throw IllegalArgumentException("This form is in a format this app does not read (${form.optString("format")}).")
+                throw IllegalArgumentException(t("This form is in a format this app does not read ({0}).", form.optString("format")))
             }
             val choices = HashMap<String, List<Choice>>()
             form.optJSONObject("choices")?.let { c ->
@@ -114,6 +118,7 @@ data class FormDoc(
                 layers,
                 form.optStringOrNull("thankYou"),
                 text,
+                form.optStringOrNull("basemap"),
             )
         }
 
@@ -141,6 +146,7 @@ data class FormDoc(
                     o.optJSONArray("appearance").toStrings(),
                     strings(o.optJSONObject("parameters")),
                     file,
+                    o.optInt("maxDuration").takeIf { it > 0 },
                 )
             } else {
                 val body = o.optJSONArray("body")
@@ -156,6 +162,27 @@ data class FormDoc(
             return m
         }
     }
+}
+
+/**
+ * The language a form's texts are shown in: the one of its languages that is the device's, or its default, or its first
+ * (ADR-363 §5.9). A form names a language as XLSForm does, "Deutsch (de)", or by its name alone, as `fill.js`
+ * `formLanguageCode` reads it.
+ */
+object FormLanguage {
+    fun code(name: String): String? = Regex("""\(([a-z]{2,3})(-[^)]*)?\)""", RegexOption.IGNORE_CASE).find(name)?.groupValues?.get(1)?.lowercase()
+        ?: when {
+            Regex("türkçe|turkish", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "tr"
+            Regex("deutsch|german", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "de"
+            Regex("español|espanol|spanish", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "es"
+            Regex("english|ingilizce", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "en"
+            Regex("العربية|arabic", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "ar"
+            Regex("हिन्दी|हिंदी|hindi", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "hi"
+            else -> name.lowercase().takeIf { it.length in 2..3 }
+        }
+
+    fun pick(form: FormDoc, device: String): String =
+        form.languages.firstOrNull { code(it) == device } ?: form.defaultLanguage?.takeIf { it in form.languages } ?: form.languages.firstOrNull() ?: ""
 }
 
 fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
@@ -214,11 +241,11 @@ object Csv {
     }
 }
 
-/** The question types ADR-363 §5.6's first slice renders. */
+/** The question types this app renders (ADR-363 §5.6): every type the web form has. */
 object Supported {
     val shown = setOf(
         "text", "integer", "decimal", "range", "select_one", "select_multiple", "date", "time", "dateTime", "note",
-        "acknowledge", "geopoint", "image", "rank", "audio", "video", "file",
+        "acknowledge", "geopoint", "geotrace", "geoshape", "barcode", "image", "rank", "audio", "video", "file",
     )
     val silent = setOf("calculate", "hidden", "start", "end", "today", "username", "email", "deviceid")
     val all = shown + silent
@@ -241,7 +268,6 @@ object Supported {
                     }
                     is Question -> {
                         if (n.type !in all) out.add(t("“{0}”, a {1} question", plain(n.labels[""] ?: n.labels.values.firstOrNull() ?: n.name), n.type))
-                        if (n.type == "image" && n.appearance.any { it == "draw" || it == "annotate" }) out.add(t("Drawing on a picture ({0})", n.name))
                         if (n.file != null && form.choices[n.file].isNullOrEmpty()) out.add(t("The list {0}, which was not uploaded with the form or could not be read", n.file))
                         listOf(n.required, n.constraint, n.calculation, n.readOnly, n.choiceFilter).forEach { expr(it, n.name) }
                         if (n.default?.contains("(") == true || n.default?.contains("\${") == true) expr(n.default, n.name)

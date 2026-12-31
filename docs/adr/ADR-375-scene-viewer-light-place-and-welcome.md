@@ -59,7 +59,7 @@ found, shown and laid over the scene by the same code as in Map Viewer; and a ne
 5. **Welcome.** Over a new empty scene: a global or a local scene, the scenes opened or saved last, scenes of the
    organization, and where to read more. It is not a dialog: adding a layer or choosing a tab also begins.
 6. **The scene's picture.** A scene saved without a picture gets one, taken of the view.
-7. **`INFERRED`** — our own choices, for confirmation:
+7. ~~**`INFERRED`**~~ — our own choices. Confirmed by the owner 2026-12-30:
    (a) a scene that names no `lighting.glow` shows no halo;
    (b) the first *Glow* set on a layer turns the scene's effect on, at half, and says so;
    (c) a symbol that does not name `occludedVisibility` is drawn as before: always visible on the ground, hidden behind

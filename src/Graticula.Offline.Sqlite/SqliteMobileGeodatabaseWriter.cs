@@ -104,6 +104,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
 
             string fields = string.Concat(layer.Fields.Select(f => ItemXml.Field(f, fieldDomains.GetValueOrDefault(f.Name))));
             (string groups, byte[]? contingentValues) = ContingentValuesOf(layer);
+            string client = groups.Length > 0 ? ItemXml.FieldGroupsClient : ItemXml.PlainClient;
             string subtypes = ItemXml.Subtypes(layer.Subtypes, layer.Fields, d => d.Name);
             int dsid = file.NextItemId;
             string itemName = $"main.{table}";
@@ -113,13 +114,13 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             {
                 fields += ItemXml.Field(new OfflineField(Shape, "esriFieldTypeGeometry", null, null, true, null), null);
                 (string uuid, int id) = WriteFeatureClassItem(
-                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2", groups, contingentValues, subtypes);
+                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, client, groups, contingentValues, subtypes, layer.Area);
                 itemUuid = uuid;
                 layerId = id;
             }
             else
             {
-                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2", groups, subtypes);
+                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, client, groups, subtypes);
                 itemUuid = file.Item("Table", itemName, "\\" + itemName, definition, contingentValues: contingentValues).Uuid;
             }
 
@@ -207,10 +208,15 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
     /// Writes a feature class's geometry registration and its item: the extent from the rows written (or the layer's
     /// when none were), and the item's shape, which is that extent as a WGS 84 polygon.
     /// </summary>
+    /// <remarks>
+    /// The <c>GDB_Layers</c> row says more than the rows do: it covers the area the copy was taken for. Field Maps lets a
+    /// form place a point only inside it, so a copy with one feature or none could not be added to while offline — "The
+    /// location is outside the map area" (Field Maps 26.3.2, 2026-12-31).
+    /// </remarks>
     internal static (string Uuid, int LayerId) WriteFeatureClassItem(
         GeodatabaseBuilder file, GeodatabaseTable rows, TableGeometry geometry, string itemName, int dsid, string fields,
         Envelope? layerExtent, bool changeTracked, string clientVersion, string fieldGroups = "", byte[]? contingentValues = null,
-        string subtypes = "")
+        string subtypes = "", Envelope? area = null)
     {
         foreach (string sql in TableStatements.SpatialIndexTriggers(rows.Name, Shape))
         {
@@ -221,11 +227,12 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             ?? (layerExtent is { IsEmpty: false } e ? (e.MinX, e.MinY, e.MaxX, e.MaxY) : (0d, 0d, 0d, 0d));
         (double Min, double Max)? z = rows.ZRange;
         int layerId = file.GeometryColumn(
-            rows.Name, Shape, geometry.GeometryType, geometry.HasZ, geometry.HasM, geometry.Srid, extent, z?.Min, z?.Max);
+            rows.Name, Shape, geometry.GeometryType, geometry.HasZ, geometry.HasM, geometry.Srid,
+            Covering(rows.Extent, area) ?? extent, z?.Min, z?.Max);
 
         string reference = ItemXml.SpatialReference(geometry.Wkid, geometry.Geographic, geometry.Wkt, geometry.Grid);
         string extentXml = rows.Extent is null
-            ? string.Empty
+            ? ItemXml.NoExtent
             : ItemXml.Extent(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY, z?.Min, z?.Max, reference);
         string definition = ItemXml.FeatureClass(
             itemName, dsid, rows.ObjectId, fields, rows.GlobalId, changeTracked, clientVersion,
@@ -238,6 +245,13 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             shape: shape, shapeBounds: bounds, contingentValues: contingentValues).Uuid;
         return (uuid, layerId);
     }
+
+    /// <summary>The box around the rows written and the area they were taken from; null when there is no area.</summary>
+    private static (double MinX, double MinY, double MaxX, double MaxY)? Covering(
+        (double MinX, double MinY, double MaxX, double MaxY)? rows, Envelope? area) =>
+        area is not { IsEmpty: false } a ? null
+        : rows is not { } r ? (a.MinX, a.MinY, a.MaxX, a.MaxY)
+        : (Math.Min(r.MinX, a.MinX), Math.Min(r.MinY, a.MinY), Math.Max(r.MaxX, a.MaxX), Math.Max(r.MaxY, a.MaxY));
 
     /// <summary>
     /// A layer's field groups as its dataset definition carries them, and its values as <c>GDB_Items.ContingentValues</c>
@@ -363,7 +377,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
 
         int dsid = file.NextItemId;
         string attachItemName = $"main.{attachTable}";
-        string definition = ItemXml.Table(attachItemName, dsid, "attachmentid", AttachmentItemFields(), "globalid", registered, "10.2");
+        string definition = ItemXml.Table(attachItemName, dsid, "attachmentid", AttachmentItemFields(), "globalid", registered, ItemXml.PlainClient);
         string attachUuid = file.Item("Table", attachItemName, "\\" + attachItemName, definition).Uuid;
         file.Relate("DatasetInFolder", file.Root, attachUuid);
         sync.Add(new ItemXml.SyncDataset(dsid, attachItemName, false, layer.Id, null, false, true, attachTable));
