@@ -122,7 +122,7 @@ a new way to get focus wrong. §5.4 says how they are built, and condition 2 is 
    and stays in the accessible name. The tooltip is hidden by opacity, never by `visibility`, so screen readers still
    get the name. On a phone the labels are shown. The dashboard's title and description are drawn as a band in the
    element colour.
-6. **What is `INFERRED`**, and listed for the owner's confirmation (condition 1). Neither the driven builder nor the
+6. **What is `INFERRED`**, **CONFIRMED 2026-12-31 by the owner, asked for all of them together** (condition 1). Neither the driven builder nor the
    corpus decided these:
    - a. A *range* guide's fill is written as `esriSFS` at alpha 128 of the line's colour. Only line guides were saved
      in the driven builder. *(Settled 2026-12-31 by condition 3: the fill is `esriSFS`, and its opacity is the author's.)*
@@ -177,7 +177,7 @@ None recorded.
 
 ## 11. Conditions
 
-1. **The owner confirms the `INFERRED` details of §5.6.**
+1. **The owner confirms the `INFERRED` details of §5.6.** **DISCHARGED 2026-12-31**: confirmed as built, (a) to (g).
 2. **A ux-designer review of the new sections, the control forms, the data table and the shell**, as every screen gets.
    **PARTLY DISCHARGED 2026-12-16.** Round 1, read-only against the fixture at 1600, 1280 and 390, light and dark:
    verdict *rework*, five major and seven minor findings and one enhancement, each checked against the code before

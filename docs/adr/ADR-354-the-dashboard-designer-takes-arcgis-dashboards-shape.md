@@ -125,7 +125,7 @@ saved JSON.
    right, so the designer gives the layout code the mirrored side. The label and the message keep the side the author
    saw.
 
-`INFERRED`, listed for confirmation:
+`INFERRED`, and **CONFIRMED 2026-12-31 by the owner, asked for all of them together**:
 
 - (a) **The rail's fourth button is "Dashboard"** (title, header links and notes), not ArcGIS's "Time and Region".
   The time zone and region are not settings the runtime reads.
@@ -263,4 +263,4 @@ None recorded.
      first field, because the form is drawn after the dialog opens and Chrome 158 does not honour `autofocus` on the
      dialog itself; avoiding it would mean drawing before opening, which moves focus back onto the opener during the
      redraw, and that costs more than it saves.
-2. **The owner confirms or rejects the ten `INFERRED` points of §5.**
+2. **The owner confirms or rejects the ten `INFERRED` points of §5.** **DISCHARGED 2026-12-31**: confirmed as built, all ten.

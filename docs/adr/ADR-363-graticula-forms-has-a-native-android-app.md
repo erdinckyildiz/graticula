@@ -116,21 +116,20 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
    English and Turkish first; a form's own text is in the form's languages, picked by the device's language and the
    form's default. *(INFERRED (g), **CONFIRMED 2026-12-19 by the owner, asked directly**: Turkish first, the owner's language; Studio's other four follow — condition 5.)*
 10. **Barcodes are read on the device with CameraX and ZXing**, not with Google's code scanner, so a device without
-   Google Play services reads them too; the answer can always be typed. ZXing stays in `Barcodes.kt`. *(INFERRED (h),
-   2026-12-31, for confirmation.)*
+   Google Play services reads them too; the answer can always be typed. ZXing stays in `Barcodes.kt`. *(INFERRED (h), 2026-12-31, **CONFIRMED the same day by the owner**.)*
 11. **Lines and areas are drawn on a small map of the app's own** (a Compose canvas in Web Mercator), with no map
    library: a tap adds a point, two fingers move the map, and buttons zoom, undo and clear, so drawing needs no
    dragging. **It loads tiles only when the form's `basemap` names OpenStreetMap or OpenTopoMap**; otherwise it draws
    a grid of longitude and latitude with a scale, which also works offline. This differs from the web form, which
    falls back to OpenStreetMap when a form names nothing. Tiles seen are kept seven days; there is no download of an
-   area for offline use. *(INFERRED (i), 2026-12-31, for confirmation.)*
+   area for offline use. *(INFERRED (i), 2026-12-31, **CONFIRMED the same day by the owner**.)*
 12. **A drawing is sent as PNG and an annotated picture as one flattened JPEG**, its longest side 1280 pixels unless
-   the form's `max-pixels` says otherwise, as `fill.js` does. *(INFERRED (j), 2026-12-31, for confirmation.)*
+   the form's `max-pixels` says otherwise, as `fill.js` does. *(INFERRED (j), 2026-12-31, **CONFIRMED the same day by the owner**.)*
 13. **The app records sound itself**, as AAC in an MP4 file (`.m4a`), asking for the microphone when *Record* is
    pressed; a refusal says so and leaves *Choose a file*. A form without `max-duration` stops a recording at ten
-   minutes. *(INFERRED (k), 2026-12-31, for confirmation.)*
+   minutes. *(INFERRED (k), 2026-12-31, **CONFIRMED the same day by the owner**.)*
 14. **The list of forms is kept on the device** for the next time there is no connection, and is removed at sign-out.
-   *(INFERRED (l), 2026-12-31, for confirmation. The app said that forms opened before still open, and showed none.)*
+   *(INFERRED (l), 2026-12-31, **CONFIRMED the same day by the owner**. The app said that forms opened before still open, and showed none.)*
 
 ## 6. Consequences
 

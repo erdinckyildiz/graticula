@@ -27,6 +27,10 @@ on:
         description: "Run everything, as before a release (ADR-365)"
         type: boolean
         default: false
+      console:
+        description: "Also run the console suite in a real browser, once, in this run (D-398)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -604,10 +608,12 @@ jobs:
     # run took 33 minutes and 28.5 of them were `console-3` (its console step alone 25); unit was 3.9. The
     # owner chose taking the console out of CI over rebalancing it. The steps below are kept, gated on the
     # part, so putting `console-1, console-2, console-3` back in this list is the whole of undoing it.
+    # Asked again on 2026-12-31, the owner kept them off and allowed a single run: the `console` input of a
+    # run started by hand adds the three parts to that run and to no other.
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.changes.outputs.web == 'true' && '["web"]' || '["suites"]') }}
+        part: ${{ fromJSON(inputs.console && '["suites", "console-1", "console-2", "console-3"]' || needs.changes.outputs.web == 'true' && '["web"]' || '["suites"]') }}
 
     services:
       postgis:
@@ -1218,9 +1224,10 @@ jobs:
             echo
             echo "**Still not reached, and worth knowing:**"
             echo
-            echo "- **The console suite does not run here (D-398).** Studio's and Server's"
+            echo "- **The console suite runs here only when a run is started by hand with"
+            echo "  its \`console\` input (D-398).** Studio's and Server's"
             echo "  screens in a real browser were taken out of CI on 2026-11-09 to shorten"
-            echo "  the run; run \`tests/Graticula.Console.Tests\` locally before a change"
+            echo "  the run; use it, or run \`tests/Graticula.Console.Tests\` locally before a change"
             echo "  to the console ships."
             echo "- **The geometry corpus is generated, not real.** \`tools/ci-corpus.sql\`"
             echo "  makes sixty irregular polygons; real cadastral data has collinear runs"

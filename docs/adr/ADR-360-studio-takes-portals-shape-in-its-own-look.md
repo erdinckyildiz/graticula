@@ -117,7 +117,7 @@ its iconography are its own. Studio keeps its blue ([GRATICULA-HYBRID.md](../des
 9. **A map or layer with nothing to draw is the map paper with nothing on it** on Home and the cards, not a hatched box
    with a dash. A service that refuses to draw keeps its word (*no query*, *stopped*).
 
-`INFERRED`, listed for confirmation:
+`INFERRED`, and **CONFIRMED 2026-12-31 by the owner, asked for all of them together**:
 
 - a. Studio opens on Home rather than on Content.
 - b. Content's scopes (Everything, Mine, From my groups, Organization, Public, Favorites, Recycle bin) move from the left
@@ -162,7 +162,7 @@ None recorded.
 
 ## 11. Conditions
 
-1. **The owner confirms or rejects the seven `INFERRED` points of §5.**
+1. **The owner confirms or rejects the seven `INFERRED` points of §5.** **DISCHARGED 2026-12-31**: confirmed as built, all seven.
 2. **A design review of Home, the cards and the band, in light and dark, at desktop, tablet and phone widths**, with
    every finding fixed or answered. **DISCHARGED 2026-12-16** — three ux-designer reviews on the local fixture (Home;
    Content's band and cards; Groups and the top bar), each with the verdict *rework*, then fixed and measured again.
