@@ -83,7 +83,7 @@ public sealed class OfflineReplicaTests
     }
 
     internal static OfflineLayer Shape() => OfflineReplicaShapes.Layer(
-        "Hydrants", 0, LayerDocument, "PROJCS[\"WGS 84 / Pseudo-Mercator\"]", token => Nothing<OfflineRow>(token), token => Nothing<OfflineAttachment>(token));
+        "Hydrants", 0, LayerDocument, 3857, "PROJCS[\"WGS 84 / Pseudo-Mercator\"]", token => Nothing<OfflineRow>(token), token => Nothing<OfflineAttachment>(token));
 
     private static async IAsyncEnumerable<T> Nothing<T>([EnumeratorCancellation] CancellationToken cancellation = default)
     {
@@ -96,6 +96,24 @@ public sealed class OfflineReplicaTests
         new([oid, gid, (short)1, label, "someone"], Point.Create(10, 20, 5, null));
 
     // ------------------------------------------------------------------------------------------------ createReplica
+
+    /// <summary>
+    /// A layer nobody has put a row in states no extent, and so no reference: the file said 4326 beside Web Mercator's WKT,
+    /// and ArcGIS Field Maps 26.3.2 refused to open it — <i>Geodatabase invalid XML</i>.
+    /// </summary>
+    [Fact]
+    public void A_layer_with_no_rows_yet_keeps_its_reference_in_the_file()
+    {
+        string empty = System.Text.RegularExpressions.Regex.Replace(LayerDocument, "\"extent\": .* } },", "\"extent\": null,");
+        Assert.Contains("\"extent\": null", empty, StringComparison.Ordinal);
+
+        OfflineLayer shape = OfflineReplicaShapes.Layer(
+            "Hydrants", 0, empty, 3857, "PROJCS[\"x\"]", token => Nothing<OfflineRow>(token), token => Nothing<OfflineAttachment>(token));
+
+        Assert.Null(shape.Extent);
+        Assert.Equal(3857, shape.Wkid);
+        Assert.False(shape.Geographic);
+    }
 
     [Fact]
     public void A_per_replica_sync_is_refused_with_ArcGISs_own_sentence()

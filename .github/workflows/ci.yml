@@ -937,8 +937,12 @@ jobs:
       # <b>A third of its classes in each `console-n` part</b> — the matrix above. The parts are
       # checked to add up to the whole before any of them runs, so a class no part runs fails
       # the build rather than going quietly unrun (D-63).
+      #
+      # <b>Named by what it is, not by what it is not.</b> The gate read `matrix.part != 'suites'`, which was
+      # the same thing until ADR-365 added the part `web`: the first `web` run (52861531801, 2026-12-30) then
+      # ran the whole console suite, 1,223 tests and 39 minutes, that D-398 had taken out.
       - name: console
-        if: "!cancelled() && matrix.part != 'suites'"
+        if: "!cancelled() && startsWith(matrix.part, 'console-')"
         run: |
           set -eu
           python tools/console-shard.py --check 3

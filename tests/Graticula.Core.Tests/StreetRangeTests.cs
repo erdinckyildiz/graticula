@@ -61,6 +61,24 @@ public sealed class StreetRangeTests
         Assert.Equal(GeocodePlaceKind.Street, Find("Çınar Sokak 90")[0].Kind);
     }
 
+    /// <summary>Lane Street, Avenue Road: found 2026-12-31 on a city's own data, where such a street had no word to be found by.</summary>
+    [Theory]
+    [InlineData("2020 LANE ST")]
+    [InlineData("2020 Lane Street, San Francisco")]
+    [InlineData("Lane St 2020")]
+    public void AStreetWhoseNameIsAKindOfStreetIsFound(string text)
+    {
+        AddressIndex city = AddressIndex.Build([],
+        [
+            new(1, "LANE ST", [(29.99, 40), (30, 40)], new("2001", "2099") { City = "San Francisco" }, new("2000", "2098") { City = "San Francisco" }),
+            new(2, "SAN BRUNO AVE", [(29.99, 41), (30, 41)], new("2001", "2099") { City = "San Francisco" }, new("2000", "2098") { City = "San Francisco" }),
+        ]);
+
+        GeocodePlace first = Find(text, city)[0];
+        Assert.Equal((GeocodePlaceKind.StreetAddress, "2020", "LANE ST"), (first.Kind, first.HouseNumber, first.Street));
+        Assert.Equal(100, first.Score);
+    }
+
     [Fact]
     public void ALetterIsNotInARangeAndCostsAPart()
     {

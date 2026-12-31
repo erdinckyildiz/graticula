@@ -212,7 +212,7 @@ public sealed class GeodatabaseReadsCorrectlyTests : ArcGisClient
             Assert.Equal("esriFieldTypeDouble", fields["area"]);
 
             // <b>And the date a date</b> — 2026-11-20: the archive declares `seen` a date, every value read as text and
-            // the column was inferred from the values, so it was served as a string until DeclaredDates.
+            // the column was inferred from the values, so it was served as a string until DeclaredFields.
             Assert.Equal("esriFieldTypeDate", fields["seen"]);
 
             // <b>The archive's own label reaches the served layer — ADR-063.</b> The fixture gives

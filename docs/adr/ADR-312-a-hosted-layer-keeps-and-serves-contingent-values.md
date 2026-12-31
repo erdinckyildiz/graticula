@@ -489,3 +489,9 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    reads the writer's file encoding back value for value and refuses malformed bytes. Open: a service definition ArcGIS Pro
    staged was not opened to see that its geodatabase keeps the column (Pro's desktop is not driven; the import path is
    the one a staged geodatabase takes, ADR-191), and a Pro-written file with subtypes and contingent values was not read.
+   **DISCHARGED 2026-12-31.** ArcGIS Pro 3.7 staged a service definition from a file geodatabase it made — a layer with two
+   subtypes, two field groups and four contingent values: a code, Any, a range of 3 to 12, and a retired one — and published
+   it to the development deployment. The service answered the subtypes, both groups and all four values, each under its
+   subtype and the retired one marked, from `contingentValues`: the staged geodatabase keeps the column, and a Pro-written
+   file with subtypes was read. The same publish showed a whole-valued Double field arriving as an Integer, which a hosted
+   layer now declares from the geodatabase's own field types (ADR-390).

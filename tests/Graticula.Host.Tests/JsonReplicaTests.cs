@@ -348,7 +348,7 @@ public sealed class JsonReplicaTests
         try
         {
             OfflineLayer shape = OfflineReplicaShapes.Layer(
-                "Hydrants", 0, LayerDocument, "PROJCS[\"x\"]", _ => OfflineReplicaEndpoints.Empty<OfflineRow>(), _ => OfflineReplicaEndpoints.Empty<OfflineAttachment>());
+                "Hydrants", 0, LayerDocument, 3857, "PROJCS[\"x\"]", _ => OfflineReplicaEndpoints.Empty<OfflineRow>(), _ => OfflineReplicaEndpoints.Empty<OfflineAttachment>());
             ReplicaRecord replica = new(
                 Guid.Parse("D75D8B19-382F-4388-A388-AE8F0BDACAE8"), "graticula_test", Guid.NewGuid(), Guid.NewGuid(), "ada", "perLayer",
                 [], true, "bidirectional", null, 3857, Moment, Moment);

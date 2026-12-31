@@ -339,7 +339,7 @@ internal static class OfflineJsonReplica
     /// <returns>The shape.</returns>
     internal static OfflineLayer Shape(PackagePlan plan, OfflineReplicaEndpoints.Planned p) =>
         OfflineReplicaShapes.Layer(
-            plan.Service.Name, p.Id, p.Document, plan.Wkts[p.Wkid],
+            plan.Service.Name, p.Id, p.Document, p.Wkid, plan.Wkts[p.Wkid],
             _ => OfflineReplicaEndpoints.Empty<OfflineRow>(), _ => OfflineReplicaEndpoints.Empty<OfflineAttachment>());
 
     private static void WriteGenerations(Utf8JsonWriter json, IReadOnlyList<ReplicaLayer> generations)

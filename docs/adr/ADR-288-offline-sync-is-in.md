@@ -408,6 +408,10 @@ serves the same shape. None was stated by the owner.
    was edited on the phone with the network off and deleted on the server meanwhile. After *Sync now*, p2 stayed
    deleted on the server and was gone from the phone. Before commit 3cf9ab74, the phone kept such a row, because the
    download left out the client's own edit even though that edit was dropped.
+   *(2026-12-31, Field Maps 26.3.2: **a layer nobody has put a row in could be downloaded and not opened** — "Geodatabase
+   invalid XML". Such a layer states no extent, the file's reference was read from the extent, and a Web Mercator layer's
+   file said 4326 beside Web Mercator's WKT. The file, the JSON replica and the reading of an upload now take the
+   reference the rows are read in. `OfflineReplicaTests.A_layer_with_no_rows_yet_keeps_its_reference_in_the_file`.)*
 6. **The writer's test vectors are this project's geometries**, and no file Esri wrote is committed. **DISCHARGED
    2026-11-15**, by reading the tree. `git ls-files` lists no `.geodatabase`, `.vtpk`, `.tpk`, `.mmpk` or `.mspk`, and the
    only binary test inputs are three `.sd` files of an earlier ADR, which are made by hand for the import reader's escapes.

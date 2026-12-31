@@ -196,7 +196,7 @@ None recorded.
    1. **The date was text.** A file geodatabase date field Pro published landed as a `text` column (every reader-path
       import inferred its columns from OGR's text values), so Map Viewer offered string operators and sent
       `seen = '2026/10/22 08:48:03+00'`. Fixed: a field the reader's header declares `Date` or `DateTime` is a
-      `timestamptz` (`DeclaredDates`, bb9a7808) — for a shapefile too.
+      `timestamptz` (`DeclaredFields`, then `DeclaredDates`, bb9a7808) — for a shapefile too.
    2. **No date field was offered at all** once it was a date: the layer document did not say `useStandardizedQueries`,
       which the Maps SDK reads as `supportsStandardizedQueriesOnly` and Esri's sample server says on every layer. It says
       it now (6b177a24) — true, since this grammar passes nothing but the standardized list to a database.

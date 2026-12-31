@@ -244,7 +244,7 @@ internal static class OfflinePackager
             foreach (OfflineReplicaEndpoints.Planned p in plan.Layers)
             {
                 OfflineLayer shape = OfflineReplicaShapes.Layer(
-                    service.Name, p.Id, p.Document, plan.Wkts[p.Wkid],
+                    service.Name, p.Id, p.Document, p.Wkid, plan.Wkts[p.Wkid],
                     _ => OfflineReplicaEndpoints.Empty<OfflineRow>(), _ => OfflineReplicaEndpoints.Empty<OfflineAttachment>());
                 layers.Add(shape with
                 {

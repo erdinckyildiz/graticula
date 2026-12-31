@@ -1922,7 +1922,7 @@ public sealed partial class PostGisImporter
         FieldType.BigInteger => "bigint",
         FieldType.Double => "double precision",
 
-        // Only where the source declared a date and every value read as one (DeclaredDates, 2026-11-20).
+        // Only where the source declared a date and every value read as one (DeclaredFields, 2026-11-20).
         FieldType.Date => "timestamptz",
 
         // <b>text, not varchar(n).</b> Sizing from the longest value in this file
@@ -2109,7 +2109,7 @@ public sealed partial class PostGisImporter
                     .ConfigureAwait(false);
                 break;
 
-            // A date the source declared and every value read as (DeclaredDates, 2026-11-20): the instant, in UTC.
+            // A date the source declared and every value read as (DeclaredFields, 2026-11-20): the instant, in UTC.
             case FieldType.Date when value.ValueKind == JsonValueKind.String
                 && DateText.TryParse(value.GetString(), out DateTimeOffset instant):
                 await writer.WriteAsync(instant.UtcDateTime, NpgsqlDbType.TimestampTz, cancellationToken)
