@@ -120,3 +120,9 @@ ADR-372 (the item package), ADR-274 (large files kept on disk), ADR-011 (jobs).
    opening, and is asked after again when the page is loaded again. An import that would change nothing says so before it
    is started; a lost connection is told apart from a failure.
 2. A package of more than 1 GB is made on one machine and imported on another.
+   **DISCHARGED 2026-12-31.** A group of 28 items — a feature service, its tile service, a map and 25 files — was exported
+   on one machine (Windows, x64) in 44 seconds into a package of 1,244,178,939 bytes, downloaded whole, sent to another
+   (Linux, arm64, over the internet) with `addItem` in one request, previewed there and imported in 86 seconds: 28 items of
+   28, and six of the files read back have the hash of the originals. Everything made for it was deleted on both. **Two
+   faults stood in the way and are repaired:** an item's `data` answered a large package with nothing, and `addItem`
+   refused one that Studio's own upload took. `AGroupsContentGoesInOneFileTests` holds both.
