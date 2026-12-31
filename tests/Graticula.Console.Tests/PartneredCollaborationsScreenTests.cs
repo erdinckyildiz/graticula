@@ -258,7 +258,7 @@ public sealed class PartneredCollaborationsScreenTests : ConsoleTest
 
             await ClickAsync("#pcEnded [data-pc-delete]");
             await ConfirmAsync("both organizations");
-            await WaitForAsync("!!document.querySelector('.pcempty')", "Deleting the ended one did not leave the empty state.");
+            await WaitForAsync("!!document.querySelector('#pcLists .pcempty')", "Deleting the ended one did not leave the empty state.");
             NothingWentWrong(await PageErrorsAsync());
 
             (int s, string b) = await AdminAsync(HttpMethod.Get, "/admin/partnerships");

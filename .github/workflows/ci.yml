@@ -771,7 +771,7 @@ jobs:
       # ADR-223: users' toolboxes run on this interpreter, with the wheels grapy needs, fenced by the runner's kernel —
       # the same fence the image's runs put up, measured here by AToolboxIsPublishedAndRunTests.
       - name: the interpreter users' tools run on
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         # ADR-248: PyTorch and torchvision, CPU builds from PyTorch's own index (PyPI's x86-64 wheel carries CUDA).
         run: |
           python -m pip install --quiet numpy pandas shapely pyproj pyarrow pyogrio geopandas rasterio scipy laspy lazrs xarray manifold3d h3 matplotlib
@@ -779,21 +779,21 @@ jobs:
 
       # ADR-282: a 3D object layer converts OBJ, COLLADA and FBX with Assimp's command-line tool, which the image carries.
       - name: the 3D model converter
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends assimp-utils && assimp version | head -3
 
       # ADR-283 §5.2: IFC by IfcOpenShell's IfcConvert (the pinned release, without its CGAL kernels) and USD by our own
       # usd2glb against tinyusdz, as the image carries them. usd2glb is compiled once per change to tools/usd2glb and
       # kept in the cache, so the four parts do not each spend minutes on it.
       - name: the IFC and USD converters, as last built
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         uses: actions/cache@v4
         with:
           path: ~/usd2glb
           key: usd2glb-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/usd2glb/**') }}
 
       - name: the IFC and USD converters
-        if: matrix.part == 'suites'
+        if: matrix.part != 'web'
         run: |
           sh tools/ifcconvert-fetch.sh amd64 "$HOME/ifcconvert"
           sudo ln -sf "$HOME/ifcconvert/IfcConvert" /usr/local/bin/IfcConvert
