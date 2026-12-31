@@ -7797,6 +7797,12 @@ const SERVICE_TABS = [
  */
 let hashQuery = new URLSearchParams();
 
+/** Whether the address asked for the visible range's suggestion, until the style editor has drawn and gone to it (D-267). */
+let visFocusRange = false;
+
+/** The style editor's last drawing, settled once its symbology is in. */
+let visStyleDrawn = null;
+
 /** Which tab the service page is showing. */
 let serviceTab = "overview";
 
@@ -7874,6 +7880,9 @@ async function showService(qualified) {
   // standing one.
   const askedLayer = hashQuery.get("layer");
   const askedMode = hashQuery.get("mode");
+
+  // Consumed here as well: the page writes its own address before the editor has drawn, and `focus` is not in it.
+  if (hashQuery.get("focus") === "range") visFocusRange = true;
 
   // <b>One `?layer=` and two tabs read it.</b> It was Visualization's alone, so a Data link
   // carrying a layer arrived at a picker that had already chosen the first one. Both are
@@ -11115,20 +11124,24 @@ function drawVisStyle() {
     const drawn = section("the symbology", () => loadSymbology(name), "symState");
     lockForReader(name, { ...layerNamed(name), manages: may, owner: serviceItem?.owner }, host);
 
-    // D-267: Overview's "visible range may need measuring again" lands on the suggestion itself, once the style has
-    // drawn — not at the top of a rail whose range section is a thousand pixels down (design review 2026-10-29).
-    if (hashQuery.get("focus") === "range") {
-      Promise.resolve(drawn).then(() => {
-        const box = $("rangeAdvice");
-        if (!box) return;
-        box.scrollIntoView({ block: "center" });
-        box.querySelector("[data-range-suggest]")?.focus();
-      });
-    }
+    visStyleDrawn = drawn;
   }
 
   const strip = host.querySelector(".symstrip");
   if (strip && button.parentElement !== strip) strip.insertBefore(button, strip.firstChild);
+
+  // D-267: Overview's "visible range may need measuring again" lands on the suggestion itself, once the style has
+  // drawn — not at the top of a rail whose range section is a thousand pixels down (design review 2026-10-29). Out of the
+  // block above, because a service's address is opened a second time as its item's, over the editor drawn the first time.
+  if (visFocusRange) {
+    visFocusRange = false;
+    Promise.resolve(visStyleDrawn).then(() => {
+      const box = $("rangeAdvice");
+      if (!box) return;
+      box.scrollIntoView({ block: "center" });
+      box.querySelector("[data-range-suggest]")?.focus();
+    });
+  }
 }
 
 /**

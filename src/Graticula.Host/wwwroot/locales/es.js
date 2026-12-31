@@ -8140,6 +8140,7 @@
 "Nothing was imported into “{0}”.": "No se importó nada en «{0}».",
 "Nothing was imported.": "No se ha importado nada.",
 "Nothing was loaded.": "No se ha cargado nada.",
+"Nothing was placed.": "No se colocó nada.",
 "Nothing was published": "No se publicó nada",
 "Nothing was recorded.": "No se grabó nada.",
 "Nothing was removed and no id was renamed.": "No se quitó nada y no se cambió el nombre de ningún id.",

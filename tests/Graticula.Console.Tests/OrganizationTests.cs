@@ -39,21 +39,22 @@ public sealed class OrganizationTests : ConsoleTest
     }
 
     [Theory]
+    // ADR-372: Collaborations between servers, for an administrator of a server of one organization too.
     // Utility services went to System and General came first — ADR-221 §5.3 and §5.5.
     [InlineData("members", "view-members", "*Members Settings", "")]
-    [InlineData("general", "view-general", "Members *Settings", "*General|Theme|Map|Geocoding|AI assistants|Member roles|Security|Webhooks")]
+    [InlineData("general", "view-general", "Members *Settings", "*General|Theme|Map|Geocoding|AI assistants|Member roles|Security|Collaborations|Webhooks")]
     // ADR-350: the organization's colours and logo, after General.
-    [InlineData("orgtheme", "view-orgtheme", "Members *Settings", "General|*Theme|Map|Geocoding|AI assistants|Member roles|Security|Webhooks")]
-    [InlineData("orgsettings", "view-orgsettings", "Members *Settings", "General|Theme|*Map|Geocoding|AI assistants|Member roles|Security|Webhooks")]
+    [InlineData("orgtheme", "view-orgtheme", "Members *Settings", "General|*Theme|Map|Geocoding|AI assistants|Member roles|Security|Collaborations|Webhooks")]
+    [InlineData("orgsettings", "view-orgsettings", "Members *Settings", "General|Theme|*Map|Geocoding|AI assistants|Member roles|Security|Collaborations|Webhooks")]
     // D-529: the organization's locator order.
-    [InlineData("orggeocoding", "view-orggeocoding", "Members *Settings", "General|Theme|Map|*Geocoding|AI assistants|Member roles|Security|Webhooks")]
+    [InlineData("orggeocoding", "view-orggeocoding", "Members *Settings", "General|Theme|Map|*Geocoding|AI assistants|Member roles|Security|Collaborations|Webhooks")]
     // 2026-12-14: the assistant and AI clients (MCP), out of General onto a page of their own.
-    [InlineData("orgai", "view-orgai", "Members *Settings", "General|Theme|Map|Geocoding|*AI assistants|Member roles|Security|Webhooks")]
-    [InlineData("roles", "view-roles", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|*Member roles|Security|Webhooks")]
-    [InlineData("signin", "view-signin", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|*Security|Webhooks")]
-    [InlineData("apps", "view-signin", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|*Security|Webhooks")]
+    [InlineData("orgai", "view-orgai", "Members *Settings", "General|Theme|Map|Geocoding|*AI assistants|Member roles|Security|Collaborations|Webhooks")]
+    [InlineData("roles", "view-roles", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|*Member roles|Security|Collaborations|Webhooks")]
+    [InlineData("signin", "view-signin", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|*Security|Collaborations|Webhooks")]
+    [InlineData("apps", "view-signin", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|*Security|Collaborations|Webhooks")]
     // ADR-266 condition 2: Webhooks last, for the administrator the portal's webhooks API answers.
-    [InlineData("webhooks", "view-webhooks", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|Security|*Webhooks")]
+    [InlineData("webhooks", "view-webhooks", "Members *Settings", "General|Theme|Map|Geocoding|AI assistants|Member roles|Security|Collaborations|*Webhooks")]
     public async Task Each_page_marks_its_place_in_the_strip_and_the_column(string screen, string view, string top, string side)
     {
         (string token, _) = await SignInAsync();
@@ -93,8 +94,8 @@ public sealed class OrganizationTests : ConsoleTest
         await OpenAsync("/studio/#/orgsettings", token);
 
         await WaitForAsync(
-            "document.querySelectorAll('.view.on > nav.subpages a').length === 8",
-            "Settings drew no column of eight pages (Geocoding joined it, D-529; AI assistants, 2026-12-14; Theme, ADR-350).");
+            "document.querySelectorAll('.view.on > nav.subpages a').length === 9",
+            "Settings drew no column of nine pages (Geocoding joined it, D-529; AI assistants, 2026-12-14; Theme, ADR-350; Collaborations, ADR-372).");
 
         await ClickAsync(".view.on > nav.subpages a[href$='/roles']");
 

@@ -1174,6 +1174,7 @@
       super();
       this.view = o.view || null;
       this.name = name;
+      this.type = name;
       this.result = null;
       this.error = null;
       this.source = null;

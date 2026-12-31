@@ -8140,6 +8140,7 @@
 "Nothing was imported into “{0}”.": "“{0}” में कुछ भी आयात नहीं किया गया।",
 "Nothing was imported.": "कुछ भी आयात नहीं हुआ।",
 "Nothing was loaded.": "कुछ लोड नहीं हुआ।",
+"Nothing was placed.": "कुछ भी नहीं रखा गया।",
 "Nothing was published": "कुछ भी प्रकाशित नहीं हुआ",
 "Nothing was recorded.": "कुछ भी रिकॉर्ड नहीं हुआ।",
 "Nothing was removed and no id was renamed.": "कुछ नहीं हटाया गया और किसी id का नाम नहीं बदला गया।",

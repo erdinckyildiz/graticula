@@ -1204,6 +1204,12 @@ public abstract class ConsoleTest : IAsyncLifetime
             // <b>A write a test let through on purpose — ADR-218's pin.</b> Empty unless the test sets it after the page
             // opens, and matched against the address, so a test can let exactly its own route reach the server and still
             // have every other click trapped. The test that does so owes the server its undo.
+            // A layer's `query` sent as a form is a read: the scene library asks every one so, because a filter or a shape
+            // outgrows an address.
+            if (method === "POST" && /\/query(\?|$)/.test(url)) {
+              return real(input, init);
+            }
+
             if (method !== "GET" && method !== "HEAD"
                 && (window.__letWritesTo || []).some(part => url.includes(part))) {
               window.__writes.push(method + " " + url + " (sent)");

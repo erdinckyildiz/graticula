@@ -2741,7 +2741,9 @@ html[data-session="held"] #app { display: block !important; }
    other screen is a document in a 44-pixel margin; this one is an instrument panel, and a
    column of controls that stops 44 pixels short of the edge reads as a panel that failed to
    load. `#app` keeps its padding for every other view. */
-#app.symfull { padding: 0; max-width: none; }
+/* `width` is said, because `#main` is a flex column and an item centred by auto margins is as wide as its content (D-652);
+   the editor's container has no content width of its own, so the page stood at 0 pixels (found 2026-12-31). */
+#app.symfull { padding: 0; width: 100%; max-width: none; }
 #app.symfull .edithead { display: none; }
 #app.symfull #edit {
   display: block; min-height: 0; border: 0; border-radius: 0; box-shadow: none;
@@ -8462,8 +8464,7 @@ nav.orgstrip > .orgname { display: none; }
 .formissues td, .formplan td, .formresults td, .formchoices td { padding: 8px 12px; vertical-align: top; }
 .formresults td { vertical-align: middle; white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
 /* Each answer in its own direction, all of them on the page's side. */
-.formresults td[dir=auto] { text-align: left; }
-[dir="rtl"] .formresults td[dir=auto] { text-align: right; }
+.formresults td[dir=auto] { text-align: -webkit-match-parent; text-align: match-parent; }
 .formsums { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 20px; }
 .formsum { min-width: 0; }
 .formchoices td:last-child { width: 40%; }

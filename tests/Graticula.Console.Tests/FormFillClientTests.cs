@@ -756,6 +756,12 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
                     return;
                 }
 
+                if (method == "GET" && path == "/studio/org-locale.js")
+                {
+                    Send(context, 200, "text/javascript; charset=utf-8", Encoding.UTF8.GetBytes("// this site's organization chose no language (ADR-351)"));
+                    return;
+                }
+
                 if (method == "GET" && TryStatic(path, out string? file, out string? type))
                 {
                     // The script sandbox is kept by the browser's own cache, as the server sends it (ADR-287 §5.27).
@@ -1089,6 +1095,15 @@ public sealed class FormFillClientTests : IClassFixture<FormFillClientTests.Site
         {
             file = null;
             type = null;
+
+            // ADR-349 and D-651: the page's words and the typeface's sheet are Studio's, and the service worker is not
+            // installed without the first.
+            if (path is "/studio/i18n.js" or "/studio/fonts/plex.css")
+            {
+                file = Path.Combine(FormsFolder(), "..", path[8..]);
+                type = path.EndsWith(".css", StringComparison.Ordinal) ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8";
+                return File.Exists(file);
+            }
 
             if (!path.StartsWith("/forms/", StringComparison.Ordinal) || path.Length <= 7)
             {

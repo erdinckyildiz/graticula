@@ -768,7 +768,7 @@ public sealed class WebMapViewerTests : ConsoleTest
             Assert.Contains("<p>Seen by <b>Ayşe &lt;i&gt;</b></p>", elements, StringComparison.Ordinal);
             Assert.DoesNotContain("<script", elements, StringComparison.Ordinal);
             Assert.DoesNotContain("onclick", elements, StringComparison.Ordinal);
-            Assert.Contains("<th scope=\"row\">who</th>", elements, StringComparison.Ordinal);
+            Assert.Contains("<th scope=\"row\" translate=\"no\">who</th>", elements, StringComparison.Ordinal);
 
             // An unformatted date is still a date, not milliseconds.
             string plain = await Browser.EvaluateAsync<string>(

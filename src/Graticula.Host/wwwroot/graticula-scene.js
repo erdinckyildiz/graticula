@@ -493,12 +493,12 @@
           if (doc.layerType === "Point") this.geometryType = "point";
         }
         // A scene layer's item, and the feature layer it was made from, as the SDK finds them: the item from the service's
-        // serviceItemId, the feature layer from the item's Service2Service relationship, asked in reverse. Not awaited:
+        // serviceItemId, the feature layer from the item's Service2Service relationship, asked in reverse. The id stands on
+        // the service's document and not on its layer's, so a layer opened by `…/SceneServer/layers/0` asks for that. Not awaited:
         // a scene layer draws whether or not its origin is known, and an editor that needs it watches for it.
         if (this.type === "scene" && !this.associatedLayer) {
           const itemId = doc.serviceItemId || (this.portalItem && this.portalItem.id);
-          if (itemId && !this.portalItem) this.portalItem = { id: itemId };
-          if (itemId) this._findAssociated(itemId).catch(() => {});
+          this._findAssociated(itemId).catch(() => {});
         }
         // An elevation service's surface is its name; an image service says it is one.
         if (this.type === "elevation" && !doc.name && doc.serviceDescription) this.title = this.title || doc.serviceDescription;
@@ -513,6 +513,13 @@
 
     /** The address queries go to: the layer's own, with its id. */
     async _findAssociated(itemId) {
+      if (!itemId) {
+        const service = /^(.*\/SceneServer)\/layers\/\d+\/?$/i.exec(String(this.url || "").split("?")[0]);
+        if (!service) return;
+        itemId = (await (await fetchFor(`${service[1]}?f=json`)).json()).serviceItemId;
+        if (!itemId) return;
+      }
+      if (!this.portalItem) this.portalItem = { id: itemId };
       const origin = new URL(String(this.url), location.href).origin;
       const response = await fetchFor(`${origin}/sharing/rest/content/items/${encodeURIComponent(itemId)}/relatedItems?relationshipType=Service2Service&direction=reverse&f=json`);
       const answer = await response.json();
@@ -531,7 +538,7 @@
 
     /**
      * Edits the layer's features, as the SDK's FeatureLayer.applyEdits does: `addFeatures`, `updateFeatures` and
-     * `deleteFeatures` of `{ geometry, attributes }` in ArcGIS JSON (deletes may be object ids), answered with
+     * `deleteFeatures` of `{ geometry, attributes }` in ArcGIS JSON (deletes may be object ids, or `{ objectId }`), answered with
      * `addFeatureResults`, `updateFeatureResults` and `deleteFeatureResults`. A refused edit rejects with the layer's reason.
      */
     async applyEdits({ addFeatures = [], updateFeatures = [], deleteFeatures = [] } = {}) {
@@ -541,7 +548,7 @@
       const body = { f: "json" };
       if (addFeatures.length) body.adds = JSON.stringify(addFeatures.map(plain));
       if (updateFeatures.length) body.updates = JSON.stringify(updateFeatures.map(plain));
-      if (deleteFeatures.length) body.deletes = JSON.stringify(deleteFeatures.map(d => (typeof d === "object" ? d.attributes[this.objectIdField] : d)));
+      if (deleteFeatures.length) body.deletes = JSON.stringify(deleteFeatures.map(d => (typeof d !== "object" ? d : d.objectId ?? d.attributes[this.objectIdField])));
       const response = await fetchFor(`${this.queryUrl}/applyEdits`, { method: "POST", body: new URLSearchParams(body), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
       const answer = await response.json().catch(() => ({}));
       if (!response.ok || answer.error) throw new Error((answer.error && answer.error.message) || `the layer answered ${response.status}`);

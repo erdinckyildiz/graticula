@@ -132,14 +132,14 @@ public sealed class SettingsScreenTests : ConsoleTest
         Assert.Contains(configured.Length == 0 ? "None listed" : "/studio/scene-embed.html", says, StringComparison.Ordinal);
         Assert.Equal(configured.Length == 0, await Browser.EvaluateAsync<bool>("document.getElementById('embedOrigins').hidden"));
 
-        // The list belongs to the card's heading, beside the style sources, and offers nothing to type into.
+        // The list belongs to the card's heading, after the sites stories may show, and offers nothing to type into.
         Assert.Equal(
             "Sites that may embed a scene",
             await Browser.EvaluateAsync<string>("document.getElementById(document.getElementById('embedOrigins').getAttribute('aria-labelledby')).textContent"));
         Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#embedCard input, #embedCard textarea, #embedCard button').length"));
         Assert.True(await Browser.EvaluateAsync<bool>(
-            "document.getElementById('styleOrigins').closest('.settingcard').nextElementSibling === document.getElementById('embedCard')"),
-            "The embed sites are not shown beside the style sources.");
+            "[...document.querySelectorAll('div.settingcard')].indexOf(document.getElementById('embedCard')) - [...document.querySelectorAll('div.settingcard')].indexOf(document.getElementById('styleOrigins').closest('div.settingcard')) === 2"),
+            "The embed sites are not shown with the style sources and the sites in stories.");
 
         NothingWentWrong(await PageErrorsAsync());
     }

@@ -1290,8 +1290,11 @@ async function scAddUrl(url, title, itemId, kind) {
 /** Whether a service is already a layer of the scene, so the add list says so rather than adding it twice. */
 function scHasLayer(url) {
   const plain = String(url || "").replace(/\/+$/, "");
-  return !!scState.scene && scLeaves().some(l => (l.url || "").replace(/\/+$/, "") === plain
-    || (l.parsedUrl && `${l.url}/${l.layerId}` === plain));
+  // A service is in the scene when one of its layers is: the list offers the service, and the scene holds `…/FeatureServer/0`.
+  return !!plain && !!scState.scene && scLeaves().some(l => {
+    const has = (l.url || "").replace(/\/+$/, "");
+    return has === plain || (has.startsWith(`${plain}/`) && /^\d+$/.test(has.slice(plain.length + 1)));
+  });
 }
 
 /** The header's line about the scene as it now is: whether it is new, and how many layers it has. */
@@ -2632,6 +2635,7 @@ async function scAnalysisTool(tool, panel) {
     // A volume says its result; Escape says it was cancelled, as every other tool does (ux round 92, 7).
     if (failed) return;
     if (cancelled && !done && !analysis.count) says("Cancelled.");
+    else if (!analysis.count) says("Nothing was placed.");
     else if (tool.key === "volume" && analysis.result) says(`Cut ${scVolume(analysis.result.cutVolume)}, fill ${scVolume(analysis.result.fillVolume)}.`);
     else if (tool.key !== "volume") says(analysis.count === 1 ? "One placed." : `Placed: ${analysis.count}.`);
     if (!box.querySelector("#anStart").hidden && (document.activeElement === document.body || !document.activeElement)) box.querySelector("#anStart").focus();

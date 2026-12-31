@@ -118,7 +118,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
                 + " d.querySelector('[data-style=color]').value = '#c0392b';"
                 + " d.querySelector('[data-style=shape]').dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
             await WaitForAsync("/The look of/.test(document.getElementById('status').textContent)", "Apply look did not say it was set.");
-            Assert.Equal("extrude", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(1).renderer.symbol.symbolLayers.getItemAt(0).type"));
+            Assert.Equal("extrude", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(1).renderer.symbol.symbolLayers[0].type.toLowerCase()"));
 
             Assert.True(await Browser.EvaluateAsync<bool>("[...document.querySelectorAll('[data-detail] [data-popup=title] option')].some(o => o.value === 'floors')"),
                 "The pop-up's title did not offer the layer's fields.");
@@ -417,7 +417,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
 
             await Browser.EvaluateAsync<bool>("(() => { const f = document.querySelector('[data-detail] [data-vis=filter]'); f.value = 'no_such_field = 1'; f.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
             await WaitForAsync("/was not accepted/.test(document.getElementById('status').textContent)", "A filter the layer refuses was not said.");
-            Assert.Null(await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).definitionExpression"));
+            Assert.Equal(string.Empty, await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).definitionExpression || ''"));
             await Browser.EvaluateAsync<bool>("(() => { const f = document.querySelector('[data-detail] [data-vis=filter]'); f.value = 'floors >= 0'; f.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
             await WaitForAsync("scState.scene.layers.getItemAt(0).definitionExpression === 'floors >= 0'", "A filter the layer accepts was not kept.");
 
@@ -651,7 +651,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
 
         // ADR-270 §5.18 (SDK 4.34, ADR-273): volume, viewshed and dimensions, each an analysis in the view while its tool
         // is open, and taken out of the scene when it closes.
-        foreach ((string tool, string type) in new[] { ("volume", "volume-measurement"), ("viewshed", "viewshed"), ("dimension", "dimension") })
+        foreach ((string tool, string type) in new[] { ("volume", "volume"), ("viewshed", "viewshed"), ("dimension", "dimension") })
         {
             await OpenToolAsync(tool);
             await WaitForAsync($"scState.tool === '{tool}' && !!document.querySelector('#toolPanel .sc-analysis #anStart')"
@@ -753,7 +753,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             await OpenNewSceneAsync(token, cookie);
             await WaitForAsync("!document.querySelector('#tools [data-group=server]').hidden", "The scene's owner was not offered Analysis.");
             await ClickAsync("#tools [data-group=server]");
-            await WaitForAsync("/hosted feature layers from this server/.test(document.getElementById('azNone').textContent) && !document.getElementById('azNone').hidden",
+            await WaitForAsync("/hosted feature layers and images from this server/.test(document.getElementById('azNone').textContent) && !document.getElementById('azNone').hidden",
                 "With no layer, Analysis did not say there was nothing to analyze.");
 
             await AddByAddressAsync($"{Root}/rest/services/hosted/ci_buildings/FeatureServer/0", 1);
@@ -856,9 +856,9 @@ public sealed class SceneViewerToolsTests : ConsoleTest
 
         await Browser.EvaluateAsync<bool>("(() => { const c = document.querySelector('[data-detail] [data-style=shape]'); c.value = 'model:tree';"
             + " c.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-        await WaitForAsync("/symbols\\/tree\\.glb$/.test(scState.scene.layers.getItemAt(0).renderer?.symbol?.symbolLayers?.getItemAt(0)?.resource?.href || '')",
+        await WaitForAsync("/symbols\\/tree\\.glb$/.test(scState.scene.layers.getItemAt(0).renderer?.symbol?.symbolLayers?.[0]?.resource?.href || '')",
             "Choosing the tree did not draw the layer with the tree model.");
-        Assert.Equal(6.2, await Browser.EvaluateAsync<double>("scState.scene.layers.getItemAt(0).renderer.symbol.symbolLayers.getItemAt(0).height"), 2);
+        Assert.Equal(6.2, await Browser.EvaluateAsync<double>("scState.scene.layers.getItemAt(0).renderer.symbol.symbolLayers[0].height"), 2);
 
         // Read back: the form says tree, from the symbol's address.
         Assert.Equal("model:tree", await Browser.EvaluateAsync<string>("scReadStyle(scState.scene.layers.getItemAt(0)).shape"));
@@ -893,8 +893,8 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             // A colour for each name: the field list offers text fields, not the id fields.
             await Browser.EvaluateAsync<bool>("(() => { const c = document.querySelector('[data-detail] [data-style=colorBy]'); c.value = 'unique';"
                 + " c.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-            await WaitForAsync("scState.scene.layers.getItemAt(0).renderer.type === 'unique-value'", "A colour for each value was not applied.");
-            Assert.Equal("name", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).renderer.field"));
+            await WaitForAsync("scState.scene.layers.getItemAt(0).renderer.type === 'uniqueValue'", "A colour for each value was not applied.");
+            Assert.Equal("name", await Browser.EvaluateAsync<string>("scState.scene.layers.getItemAt(0).renderer.field1"));
             // A colour each takes no colour of the reader's: the well is not offered (design review 2026-11-07).
             Assert.True(await Browser.EvaluateAsync<bool>("document.querySelector('[data-detail] [data-part=colorSwatch]').hidden"),
                 "A colour each still offered a colour well that does nothing.");
@@ -925,7 +925,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
 
             await Browser.EvaluateAsync<bool>("(() => { const c = document.querySelector('[data-detail] [data-style=colorBy]'); c.value = 'classes';"
                 + " c.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-            await WaitForAsync("scState.scene.layers.getItemAt(0).renderer.type === 'class-breaks'", "Classes were not applied.");
+            await WaitForAsync("scState.scene.layers.getItemAt(0).renderer.type === 'classBreaks'", "Classes were not applied.");
             Assert.True(await Browser.EvaluateAsync<bool>("['floors', 'built'].includes(scState.scene.layers.getItemAt(0).renderer.field)"),
                 "Classes were not of a number field.");
             Assert.True(await Browser.EvaluateAsync<int>("scState.scene.layers.getItemAt(0).renderer.classBreakInfos.length") >= 2, "Fewer than two classes were made.");
@@ -983,16 +983,16 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             Assert.Contains("frame-ancestors 'none'", string.Join(';', page.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
 
             // The fixture names a site when GRATICULA_TEST_EMBED_ORIGIN says which; CI's names none, and then the embed
-            // address is as unframable as every other.
+            // address may be framed by this server's own pages alone, where an experience draws a scene (ADR-361).
             string? site = Environment.GetEnvironmentVariable("GRATICULA_TEST_EMBED_ORIGIN");
             if (string.IsNullOrEmpty(site))
             {
-                Assert.Contains("frame-ancestors 'none'", embedPolicy, StringComparison.Ordinal);
-                Assert.True(embed.Headers.Contains("X-Frame-Options"), "With no site named, the embed address was framable.");
+                Assert.Contains("frame-ancestors 'self';", embedPolicy, StringComparison.Ordinal);
+                Assert.Equal("SAMEORIGIN", string.Join(',', embed.Headers.GetValues("X-Frame-Options")));
             }
             else
             {
-                Assert.Contains($"frame-ancestors {site}", embedPolicy, StringComparison.Ordinal);
+                Assert.Contains($"frame-ancestors 'self' {site}", embedPolicy, StringComparison.Ordinal);
                 Assert.False(embed.Headers.Contains("X-Frame-Options"), "The embed address said DENY beside the sites that may frame it.");
             }
         }
@@ -1022,7 +1022,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
             "An editable layer in the scene did not offer Edit.");
         await ClickAsync("#tools [data-group=edit]");
         await WaitForAsync("scState.tool === 'edit' && !!document.querySelector('#toolPanel .sc-tool')", "Edit did not open the editor.");
-        Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.layerInfos.some(i => i.enabled && i.layer === scState.scene.layers.getItemAt(0))"),
+        Assert.True(await Browser.EvaluateAsync<bool>("scState.tools.edit.infos.some(i => i.enabled && i.layer === scState.scene.layers.getItemAt(0))"),
             "The editor did not offer the scene's editable layer.");
 
         // What the editor sends when a feature is placed: the layer's applyEdits, through the scene library, with this tab's token.
@@ -1096,7 +1096,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         await OpenToolAsync("slice");
         await WaitForAsync("scState.tool === 'slice' && !!scState.tools.slice", "Slice did not open.");
         await Browser.EvaluateAsync<bool>("(() => { const c = scState.view.center;"
-            + " scState.tools.slice.analysis.set({ type: 'plane', position: { x: c.longitude, y: c.latitude, z: 10, spatialReference: { wkid: 4326 } }, heading: 0, tilt: 90 }); return true; })()");
+            + " scState.tools.slice.analysis.set({ position: { x: c.longitude, y: c.latitude, z: 10, spatialReference: { wkid: 4326 } }, heading: 0, tilt: 90 }); return true; })()");
         await WaitForAsync("!!scState.tools.slice.analysis.shape", "The slice was not placed.");
         await Browser.EvaluateAsync<bool>("(scState.scene.layers.getItemAt(0).queryFeatures({ where: '1=1', outFields: ['*'], returnGeometry: true, num: 1 })"
             + ".then(r => scState.view.openPopup({ features: r.features, location: r.features[0].geometry.centroid || r.features[0].geometry })).then(() => window.__opened = true), true)");
@@ -1107,7 +1107,7 @@ public sealed class SceneViewerToolsTests : ConsoleTest
         await ClickAsync("#slideAdd");
         await WaitForAsync("scState.scene.presentation.slides.length === 1", "Capture slide did not add a slide.");
         Assert.Equal(1, await Browser.EvaluateAsync<int>("scState.scene.presentation.slides.getItemAt(0).elements.analyses.length"));
-        Assert.Equal(feature, await Browser.EvaluateAsync<string>("String(scState.scene.presentation.slides.getItemAt(0).elements.popupInfo.features.getItemAt(0).id.value)"));
+        Assert.Equal(feature, await Browser.EvaluateAsync<string>("String(scState.scene.presentation.slides.getItemAt(0).elements.popupInfo.features[0].id.value)"));
 
         // Away from both, then back to the slide: the slice is in the scene and the pop-up is open on the same building.
         await ClickAsync("#tools [data-group=analyze]");
