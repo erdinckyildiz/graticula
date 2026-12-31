@@ -7513,6 +7513,7 @@
         status.textContent = t('Saving the form on this device…');
         try {
             await storeFormCopy();
+            keepShared();
             var persisted = false;
             if (navigator.storage && navigator.storage.persist) { try { persisted = await navigator.storage.persist(); } catch (e) { persisted = false; } }
             status.textContent = t('Saved for offline use') + (persisted ? '.' : '. This browser may still clear it if the device runs short of space.');
@@ -7522,9 +7523,19 @@
         }
     }
 
+    /** Tells the worker which of Studio's files this page uses — its words, the organization's language, its fonts. */
+    function keepShared() {
+        if (!('serviceWorker' in navigator) || !window.performance || !performance.getEntriesByType) { return; }
+        var used = performance.getEntriesByType('resource').map(function (r) { return r.name; })
+            .filter(function (n) { return n.indexOf(location.origin + '/studio/') === 0; });
+        navigator.serviceWorker.ready.then(function (ready) { if (ready.active) { ready.active.postMessage({ keep: used }); } }).catch(function () { /* none */ });
+    }
+
     function registerWorker() {
         if (!('serviceWorker' in navigator)) { return; }
         navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { /* offline use is then unavailable */ });
+        keepShared();
+        if (document.fonts) { document.fonts.ready.then(keepShared); }
     }
 
     async function drawDeviceForms() {

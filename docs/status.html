@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>947bba7d</code> · 2026-12-31 02:24</p>
+<p class="stamp">Generated from commit <code>dd8929bb</code> · 2026-12-31 02:57</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">367</div><div class="kpi-l">ADRs</div><div class="kpi-n">109 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">930/995</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">53 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">933/995</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">50 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,13 +126,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">95 items</span></div><p><b>53 ADR conditions</b> outstanding across 44 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">92 items</span></div><p><b>50 ADR conditions</b> outstanding across 43 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
-<div class="bar"><div class="bar-l">ADR-362 · Graticula Forms takes Survey123&#x27;s </div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
@@ -526,7 +525,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">359</td><td>Studio is set in IBM Plex</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">360</td><td>Studio takes Portal&#x27;s shape, in its own look</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">2/3</td></tr>
 <tr><td class="id">361</td><td>Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2…</td><td class="num">4/5</td></tr>
-<tr><td class="id">362</td><td>Graticula Forms takes Survey123&#x27;s shape, one visible part at a time</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — Survey123&#x27;s behaviour is read from its public documentation and one public…</td><td class="num">0/3</td></tr>
+<tr><td class="id">362</td><td>Graticula Forms takes Survey123&#x27;s shape, one visible part at a time</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — Survey123&#x27;s behaviour is read from its public documentation and one public…</td><td class="num">3/3</td></tr>
 <tr><td class="id">363</td><td>Graticula Forms has a native Android app</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the server half is measured (§4); the app is a first slice, and how far a second…</td><td class="num">3/5</td></tr>
 <tr><td class="id">364</td><td>A distance on a Web Mercator layer is metres on the ellipsoid</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">365</td><td>CI tests a change once, and by what it touched</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a release commit whose tree a full run passed needs no second run · MEDIUM that…</td><td class="num">0/2</td></tr>
@@ -627,9 +626,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-648</td><td>What a dashboard&#x27;s look still leaves unread (ADR-355).</td><td class="muted-t">A user&#x27;s dashboard looks wrong because of one of them, or the owner asks.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-649</td><td>What the dashboard builder&#x27;s forms do not edit yet (ADR-356).</td><td class="muted-t">An author needs one of them, or the owner asks.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-650</td><td>extractChanges refuses a generation the server handed out a moment before.</td><td class="muted-t">The test fails again, or a client reports the refusal.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-651</td><td>A form opened from the device draws in the system font.</td><td class="muted-t">A form&#x27;s owner or a reviewer reports the offline page looks broken, or the shell cache is changed for another reason.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-655</td><td>The datastore job failed once on a branch that changed no server code, and passed when rerun.</td><td class="muted-t">Read it when it fails a second time: whether the outbox test&#x27;s deadlock is two of its own statements or another test&#x27;s.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-658</td><td>The site builder has its own copy of what the story builder does around a document.</td><td class="muted-t">A third builder of this kind, or a fault repaired in one of the two that the other also has.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-659</td><td>A map&#x27;s stream layer is kept and not drawn by Map Viewer.</td><td class="muted-t">A map with a stream layer is opened by someone who expects it to move, or the stream page&#x27;s reader is touched.</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
 <p class="sub">430 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
@@ -792,6 +791,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>dd8929bb</code><time>2026-12-31</time><span>Forms: the review of its steps on desktop, phone and dark, in three languages (ADR-362 condition 1)</span></li>
+<li><code>7a27945f</code><time>2026-12-31</time><span>The dashboard builder&#x27;s second review, a large package downloaded and added whole (ADR-355 c2, ADR-356 c2, ADR-383)</span></li>
 <li><code>947bba7d</code><time>2026-12-31</time><span>A chart&#x27;s range guide keeps its author&#x27;s opacity and side, as ArcGIS saves it (ADR-356 condition 3)</span></li>
 <li><code>58ff457c</code><time>2026-12-31</time><span>Status page: 56 conditions live</span></li>
 <li><code>235e1220</code><time>2026-12-31</time><span>The Android app is looked at in five languages and corrected right to left (ADR-363 conditions 4 and 5)</span></li>
@@ -804,8 +805,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>aebac230</code><time>2026-12-30</time><span>The owner confirmed the inferred choices of ADR-342 and ADR-367 to ADR-395 (2026-12-30)</span></li>
 <li><code>bce74e98</code><time>2026-12-30</time><span>v2.0.24 is out: a notebook and a workflow ran in its published image, and the announcements file is served (ADR-382, 385, 387)</span></li>
 <li><code>98a67584</code><time>2026-12-30</time><span>A public service is described while the platform store is away: its network, parcel fabric and linear referencing are answered from what was last read (ADR-026, ADR-370, ADR-371)</span></li>
-<li><code>38b10aac</code><time>2026-12-30</time><span>What the full run found before v2.0.24: two job kinds without a re-run rule, a manifest that could not be written, and four smaller faults</span></li>
-<li><code>82529308</code><time>2026-12-30</time><span>v2.0.24 notes: README says what the release adds, and corrects what it made untrue</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
