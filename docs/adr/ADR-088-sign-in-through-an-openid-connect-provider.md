@@ -158,6 +158,7 @@ None recorded.
    browser sends back and Python's cookie jar did not. **Still owed**: the showcase or a real deployment — not done
    here because the dev server shares the showcase's database, so a provider registered for a trial would appear on
    the showcase's sign-in page; and Entra ID, which is the owner's tenant.
+   **DISCHARGED 2026-12-31 — a real Keycloak signed somebody in to a real deployment.** Keycloak 26.4 ran as a throwaway container in the network namespace of the development deployment (https://dev.graticula.com), so its issuer was a loopback address to the server and nothing was opened to the internet. The reason this was not done on 2026-10-16 is gone: that deployment has its own database now, and nothing registered on it appears on the showcase. With issuer, client id and secret alone, `kc.alice` signed in **both ways** over https: from this server's own start through Keycloak's form to `/rest/whoami`, and from an ArcGIS app's OAuth page, which ended in a token in that name from `/sharing/rest/oauth2/token`. The provider, the member and the container were removed, and the lists read back without them. Entra ID was the other half of an *or* and stays untried; it needs the owner's tenant.
 2. **ArcGIS clients' own sign-in pages offer it.** This server's OAuth authorize page (ADR-076) — where Field Maps
    and a web app send a person — offers only a password today. **DISCHARGED 2026-09-25.** The page offers every
    enabled OpenID Connect and SAML provider first, and names the directories whose passwords its form takes. **The

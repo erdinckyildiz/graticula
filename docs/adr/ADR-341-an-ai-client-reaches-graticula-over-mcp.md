@@ -329,6 +329,8 @@ free win.
 5. **MCP authorization** (OAuth 2.0 protected-resource metadata, so a remote connector can sign in) —
    [D-635](../architecture-debt.md). **PARTLY DISCHARGED 2026-12-11**: the code is built: [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)
    builds the flow and its conformance test passes; that a real client completes it is that ADR's condition 2.
+   **DISCHARGED 2026-12-31** by ADR-342 condition 2: ChatGPT's desktop app and Claude Code have each signed a member in and
+   called tools.
 6. **Studio's setting reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: a first review
    found eight items and seven were fixed on the branch; a re-check the same day, rendered in Chrome at 1366, 390 and 320
    in light and dark, said *ship* — keyboard order and focus, the save announced and persisted across a reload, a

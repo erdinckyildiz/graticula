@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>83760747</code> · 2026-12-31 03:01</p>
+<p class="stamp">Generated from commit <code>ce45a402</code> · 2026-12-31 03:05</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">367</div><div class="kpi-l">ADRs</div><div class="kpi-n">109 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">934/995</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">49 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">937/995</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">46 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">91 items</span></div><p><b>49 ADR conditions</b> outstanding across 42 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">88 items</span></div><p><b>46 ADR conditions</b> outstanding across 39 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -141,7 +141,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-080 · Hosted tables keep the Z and M the</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-088 · Sign-in through an OpenID Connect </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-089 · Sign-in through an LDAP directory,</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-090 · Sign-in through a SAML 2.0 identit</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-201 · A member with a password here may </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -154,8 +153,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-316 · A member signs in with Windows (IW</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-329 · A signed-in ArcGIS client&#x27;s refusa</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-341 · An AI client reaches Graticula ove</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-342 · A remote MCP connector signs a mem</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-346 · An assistant inside Studio</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-352 · A server tells graticula.com that </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -278,7 +275,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">085</td><td>A tile leaves out what it cannot draw</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">3/3</td></tr>
 <tr><td class="id">086</td><td>The operator chooses the map ground, and it is the portal&#x27;s default basemap</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">3/3</td></tr>
 <tr><td class="id">087</td><td>A domain is a named object that fields on many layers point at</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">2/2</td></tr>
-<tr><td class="id">088</td><td>Sign-in through an OpenID Connect provider</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
+<tr><td class="id">088</td><td>Sign-in through an OpenID Connect provider</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
 <tr><td class="id">089</td><td>Sign-in through an LDAP directory, and groups mapped to roles and groups here</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
 <tr><td class="id">090</td><td>Sign-in through a SAML 2.0 identity provider</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
 <tr><td class="id">091</td><td>Server&#x27;s sidebar is five rows; the rest are pages under them</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
@@ -503,8 +500,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">325</td><td>A raster function chain is saved as a new image service</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the REST door is Esri&#x27;s documented GenerateRaster and the arithmetic is the…</td><td class="num">7/7</td></tr>
 <tr><td class="id">326</td><td>A point-address locator built from the customer&#x27;s own layer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the wire format is ADR-258&#x27;s, already read by the Maps SDK and the ArcGIS API…</td><td class="num">5/5</td></tr>
 <tr><td class="id">329</td><td>A signed-in ArcGIS client&#x27;s refusal is an HTTP 200 with the code in the body</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that ArcGIS answers its refusals with HTTP 200 · MEDIUM for drawing the line at the…</td><td class="num">2/3</td></tr>
-<tr><td class="id">341</td><td>An AI client reaches Graticula over the Model Context Protocol, as the caller and through the REST surface</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a tool which is a REST call cannot exceed the REST call&#x27;s authority · MEDIUM…</td><td class="num">5/6</td></tr>
-<tr><td class="id">342</td><td>A remote MCP connector signs a member in through OAuth, on the server&#x27;s one authorization server</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the flow follows the specification it cites · MEDIUM for the defaults and…</td><td class="num">4/6</td></tr>
+<tr><td class="id">341</td><td>An AI client reaches Graticula over the Model Context Protocol, as the caller and through the REST surface</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a tool which is a REST call cannot exceed the REST call&#x27;s authority · MEDIUM…</td><td class="num">6/6</td></tr>
+<tr><td class="id">342</td><td>A remote MCP connector signs a member in through OAuth, on the server&#x27;s one authorization server</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the flow follows the specification it cites · MEDIUM for the defaults and…</td><td class="num">5/6</td></tr>
 <tr><td class="id">343</td><td>CI runs what a change needs, measured from the diff</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a documentation-only change needs no build · MEDIUM that a provider&#x27;s project…</td><td class="num">2/2</td></tr>
 <tr><td class="id">344</td><td>MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each new tool is an existing REST call made as the caller · MEDIUM for the…</td><td class="num">5/5</td></tr>
 <tr><td class="id">345</td><td>MCP makes forms, web maps and dashboards</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each tool is the REST call Studio&#x27;s own screen makes, as the caller · MEDIUM…</td><td class="num">2/2</td></tr>
@@ -790,6 +787,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>ce45a402</code><time>2026-12-31</time><span>ADR-383 condition 2 discharged: a package of 1.24 GB made on one machine and imported on another</span></li>
 <li><code>83760747</code><time>2026-12-31</time><span>Forms: a form opened with no signal keeps its reader&#x27;s language and typeface (ADR-362 conditions 2 and 3, D-651)</span></li>
 <li><code>dd8929bb</code><time>2026-12-31</time><span>Forms: the review of its steps on desktop, phone and dark, in three languages (ADR-362 condition 1)</span></li>
 <li><code>7a27945f</code><time>2026-12-31</time><span>The dashboard builder&#x27;s second review, a large package downloaded and added whole (ADR-355 c2, ADR-356 c2, ADR-383)</span></li>
@@ -803,7 +801,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>5e6d5107</code><time>2026-12-31</time><span>A form can start from a layer, and an organization&#x27;s theme reaches the dark theme, the launcher and the Organization band</span></li>
 <li><code>72c4242d</code><time>2026-12-31</time><span>Records name the test portals by what they are, not by whose they are</span></li>
 <li><code>aebac230</code><time>2026-12-30</time><span>The owner confirmed the inferred choices of ADR-342 and ADR-367 to ADR-395 (2026-12-30)</span></li>
-<li><code>bce74e98</code><time>2026-12-30</time><span>v2.0.24 is out: a notebook and a workflow ran in its published image, and the announcements file is served (ADR-382, 385, 387)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
