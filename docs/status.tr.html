@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>803d0c45</code> · 2026-12-31 04:30</p>
+<p class="stamp">Şu commit’ten üretildi: <code>8442b244</code> · 2026-12-31 04:54</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">367</div><div class="kpi-l">ADR</div><div class="kpi-n">109 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">943/995</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">40 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">944/995</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">39 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">açık borç</div><div class="kpi-n">430 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8959</div><div class="kpi-l">test</div><div class="kpi-n">1041 kaynak dosya, 464,921 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8960</div><div class="kpi-l">test</div><div class="kpi-n">1041 kaynak dosya, 464,941 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">82 madde</span></div><p><b>40 ADR conditions</b> outstanding across 36 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">81 madde</span></div><p><b>39 ADR conditions</b> outstanding across 35 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -147,7 +147,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-251 · grapy holds topographic production</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-259 · The Map Viewer takes ArcGIS Map Vi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-287 · A form is an XLSForm, filled in Gr</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-316 · A member signs in with Windows (IW</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-329 · A signed-in ArcGIS client&#x27;s refusa</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -481,7 +480,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">309</td><td>The 12.2 query gaps are closed where the public reference says how, and refused by name where it does not</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">310</td><td>Append on the service, into registered layers, and from addresses</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM — the routes are tested end to end against a running server, the geocoder against…</td><td class="num"></td></tr>
 <tr><td class="id">311</td><td>Extract Changes on hosted layers that keep their history, and a webhook&#x27;s `changesUrl`</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the operation&#x27;s parameters and its answer&#x27;s keys are ArcGIS&#x27;s public reference;…</td><td class="num">4/4</td></tr>
-<tr><td class="id">312</td><td>A hosted layer keeps and serves its contingent values, Studio writes them, and nothing refuses an edit for them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the resource&#x27;s keys are the public reference&#x27;s, but how a value is encoded in it…</td><td class="num">7/8</td></tr>
+<tr><td class="id">312</td><td>A hosted layer keeps and serves its contingent values, Studio writes them, and nothing refuses an edit for them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the resource&#x27;s keys are the public reference&#x27;s, but how a value is encoded in it…</td><td class="num">8/8</td></tr>
 <tr><td class="id">313</td><td>A map&#x27;s layer has a form: Studio designs its `formInfo` and runs it with its own Arcade</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the language core and the form logic are tested headless against the…</td><td class="num">6/6</td></tr>
 <tr><td class="id">314</td><td>Contingent values are served as protobuf in the encoding an ArcGIS server was observed to write, and their JSON takes the shape it was observed to have</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — every key and field number below was read off answers ArcGIS Online wrote for…</td><td class="num">3/3</td></tr>
 <tr><td class="id">315</td><td>A member signs in with a client certificate (PKI)</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the mechanism is measured end to end against real server processes with…</td><td class="num">4/5</td></tr>
@@ -723,7 +722,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3636</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.3%"></div></div><div class="bar-n">1355</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:30.8%"></div></div><div class="bar-n">1120</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:30.8%"></div></div><div class="bar-n">1121</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:18.2%"></div></div><div class="bar-n">663</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:17.6%"></div></div><div class="bar-n">641</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:14.2%"></div></div><div class="bar-n">518</div></div>
@@ -784,6 +783,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>8442b244</code><time>2026-12-31</time><span>A point can be added anywhere in an offline area, not only among its rows (ADR-288)</span></li>
 <li><code>803d0c45</code><time>2026-12-31</time><span>Field Maps opens an area with nothing in it, and narrows its lists offline (ADR-288, ADR-312 c7)</span></li>
 <li><code>31d5c407</code><time>2026-12-31</time><span>The symbology editor draws again, a scene layer finds its source, and Scene Viewer says Added (D-398)</span></li>
 <li><code>8f2c9511</code><time>2026-12-31</time><span>An empty layer opens offline in Field Maps, a publish keeps its fields&#x27; types, and every Lane Street is found (ADR-288, 380 c4, 312 c8)</span></li>
@@ -797,7 +797,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>235e1220</code><time>2026-12-31</time><span>The Android app is looked at in five languages and corrected right to left (ADR-363 conditions 4 and 5)</span></li>
 <li><code>abe5b378</code><time>2026-12-31</time><span>The Android app scans barcodes, draws lines and areas, draws on pictures and records sound (ADR-363 condition 4)</span></li>
 <li><code>e654ec4c</code><time>2026-12-31</time><span>The released image runs one task of every module, a registered function is timed under twenty people, and a million-row geodatabase class is timed (ADR-376 condition 3, ADR-395 condition 1, ADR-389 condition 2)</span></li>
-<li><code>23044752</code><time>2026-12-31</time><span>Every sentence on the pages is in the reader&#x27;s language, and the telemetry store keeps its own daily copies (ADR-349 condition 4, ADR-352 condition 2)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

@@ -30,15 +30,18 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
     private const string Redirect = "https://app.example/callback";
 
     /// <summary>
-    /// ArcGIS Pro's own sign-in, as Pro sends it: <c>arcgisprodesktop</c>, out of band, no PKCE, <c>expiration=-1</c>.
+    /// ArcGIS Pro's own sign-in, as Pro sends it: out of band, no PKCE, as <c>arcgisprodesktop</c> to ArcGIS Online and as
+    /// <c>arcgispro</c> to an Enterprise portal, which this server is to it (Pro 3.7's window against dev, 2026-12-31).
     /// </summary>
     /// <remarks>
     /// <b>2026-10-16, ADR-076 condition 3.</b> The request is the one Pro's embedded browser recorded opening against
     /// ArcGIS Online. The page signs the person in, the out-of-band page's title carries the code — which is where Pro
     /// reads it — and the code is exchanged for a token without a secret, as Pro has none.
     /// </remarks>
-    [Fact]
-    public async Task ArcGIS_Pros_own_sign_in_ends_in_a_token()
+    [Theory]
+    [InlineData("arcgisprodesktop", "-1")]
+    [InlineData("arcgispro", "129600")]
+    public async Task ArcGIS_Pros_own_sign_in_ends_in_a_token(string clientId, string expiration)
     {
         string root = await RequireServerAsync();
         string? user = Environment.GetEnvironmentVariable(UserVariable);
@@ -53,7 +56,7 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
         });
 
         const string Oob = "urn:ietf:wg:oauth:2.0:oob";
-        string authorize = $"{root}/sharing/rest/oauth2/authorize?client_id=arcgisprodesktop&expiration=-1"
+        string authorize = $"{root}/sharing/rest/oauth2/authorize?client_id={clientId}&expiration={expiration}"
             + "&redirect_uri=urn:ietf:wg:oauth:2.0:oob&response_type=code&sessionName=ArcGISPro_60&locale=en-US";
 
         using HttpResponseMessage page = await browser.GetAsync(authorize);
@@ -66,7 +69,7 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
         string code;
 
         using (HttpResponseMessage signedIn = await PostFormAsync(browser, $"{root}/sharing/rest/oauth2/signin", cookie,
-            [("form_token", formToken), ("client_id", "arcgisprodesktop"), ("response_type", "code"), ("redirect_uri", Oob),
+            [("form_token", formToken), ("client_id", clientId), ("response_type", "code"), ("redirect_uri", Oob),
              ("username", user!), ("password", password!)]))
         {
             Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
@@ -77,7 +80,7 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
             Assert.False(string.IsNullOrEmpty(code), $"The out-of-band page carries no code in its title: {approved}");
         }
 
-        JsonElement issued = await TokenAsync(browser, root, ("client_id", "arcgisprodesktop"), ("grant_type", "authorization_code"),
+        JsonElement issued = await TokenAsync(browser, root, ("client_id", clientId), ("grant_type", "authorization_code"),
             ("code", code), ("redirect_uri", Oob), ("f", "json"));
 
         Assert.True(issued.TryGetProperty("access_token", out JsonElement access), $"Pro's code was not exchanged: {issued}");
