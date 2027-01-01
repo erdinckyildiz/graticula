@@ -132,6 +132,25 @@ public sealed class SetupStoreTests : PostgresFixture
     }
 
     [Fact]
+    public async Task The_first_redemption_spends_a_token_another_machine_issued()
+    {
+        // Two machines of one site started in the same second may each have issued one (ADR-396).
+        await MigrateAsync();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        string first = await Setup().IssueAsync(now.AddHours(1), CancellationToken.None);
+        string second = await Setup().IssueAsync(now.AddHours(1), CancellationToken.None);
+
+        Principal?[] results = await Task.WhenAll(
+            Setup().RedeemAsync(first, "one", null, SomeHash(), Roles.Administrator, now, CancellationToken.None),
+            Setup().RedeemAsync(second, "two", null, SomeHash(), Roles.Administrator, now, CancellationToken.None));
+
+        Assert.Single(results, r => r is not null);
+        Assert.Equal(1, await CountUsersAsync());
+        Assert.False(await Setup().HasUsableTokenAsync(now, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task A_failed_administrator_creation_leaves_the_token_unused()
     {
         // The recoverable direction. Spending the token without creating anybody

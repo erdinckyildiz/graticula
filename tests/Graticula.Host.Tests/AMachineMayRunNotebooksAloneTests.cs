@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Host;
 using Graticula.Host.Notebooks;
@@ -96,6 +97,27 @@ public sealed class AMachineMayRunNotebooksAloneTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task A_machine_learns_that_the_site_was_set_up_at_another()
+    {
+        ServerState state = new();
+        state.RequireSetup();
+        int asked = 0;
+
+        await state.LearnAsync(
+            _ => ++asked switch
+            {
+                1 => Task.FromResult(false),
+                2 => throw new InvalidOperationException("the store is away"),
+                _ => Task.FromResult(true),
+            },
+            CancellationToken.None,
+            TimeSpan.FromMilliseconds(1)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(state.IsSetupPending);
+        Assert.Equal(3, asked);
     }
 
     [Fact]

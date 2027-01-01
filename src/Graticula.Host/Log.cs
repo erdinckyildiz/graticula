@@ -308,6 +308,13 @@ internal static partial class Log
                 + "from setup_token and restart.")]
     public static partial void SetupStillPending(ILogger logger);
 
+    [LoggerMessage(
+        EventId = 2595,
+        Level = LogLevel.Warning,
+        Message = "This site has no administrator yet. The setup token is in the log of a machine that answers clients; "
+                + "this one runs notebooks, and starts by itself when the administrator has been made.")]
+    public static partial void SetupIsElsewhere(ILogger logger);
+
     /// <summary>Startup could not tell whether anything is shared, and carried on.</summary>
     /// <remarks>
     /// <b>[D-152](../../docs/architecture-debt.md).</b> This aside used to be able to stop the

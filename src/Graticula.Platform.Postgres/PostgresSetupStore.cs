@@ -77,6 +77,14 @@ public sealed class PostgresSetupStore : ISetupStore
         // zero rows and gets null back, with no window between checking and
         // acting. Read-then-write here would let two requests each see an unused
         // token and each create an administrator.
+        //
+        // <b>One at a time, and the first spends every other token.</b> Two machines started in the same second may each have
+        // issued one (ADR-396): the second would go on making administrators for an hour after the site was set up.
+        await using (NpgsqlCommand alone = new("lock table setup_token in share row exclusive mode", connection, transaction))
+        {
+            await alone.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         int claimed;
         await using (NpgsqlCommand claim = new(
             """
@@ -96,6 +104,13 @@ public sealed class PostgresSetupStore : ISetupStore
         {
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             return null;
+        }
+
+        await using (NpgsqlCommand others = new("update setup_token set used_at = @now where used_at is null", connection, transaction))
+        {
+            others.Parameters.AddWithValue("now", NpgsqlDbType.TimestampTz, now);
+
+            await others.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         Guid id = Guid.NewGuid();

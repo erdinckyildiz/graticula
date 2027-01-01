@@ -1677,7 +1677,7 @@ public static class Program
             }
         }
 
-        await BootstrapAsync(app.Services, logger).ConfigureAwait(false);
+        await BootstrapAsync(app.Services, role, logger).ConfigureAwait(false);
 
         // After the handshake, so the schema is known to be at least version 7,
         // and after bootstrap, so a first start has already refused everything
@@ -7694,7 +7694,7 @@ public static class Program
         };
     }
 
-    private static async Task BootstrapAsync(IServiceProvider services, ILogger logger)
+    private static async Task BootstrapAsync(IServiceProvider services, MachineRole role, ILogger logger)
     {
         IIdentityStore identity = services.GetRequiredService<IIdentityStore>();
         ServerState state = services.GetRequiredService<ServerState>();
@@ -7724,6 +7724,14 @@ public static class Program
         }
 
         state.RequireSetup();
+        _ = state.LearnAsync(identity.AnyUserExistsAsync, services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
+
+        // ADR-396 §5.2: a machine for notebooks has no setup to answer, so a token in its log would be one nobody looks for there.
+        if (role == MachineRole.Notebooks)
+        {
+            Log.SetupIsElsewhere(logger);
+            return;
+        }
 
         ISetupStore setup = services.GetRequiredService<ISetupStore>();
         DateTimeOffset now = services.GetRequiredService<TimeProvider>().GetUtcNow();
