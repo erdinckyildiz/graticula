@@ -87,7 +87,7 @@ The server takes what is not older than the record is kept and not more than fiv
 
 *Graticula Field* in the app launcher is a map with the people a reader may see, asked for again every ten seconds, each said to be sharing, stopped, or not heard from. Choosing a person and a day draws their track. Reading somebody else's track is written to the audit log. Administrators make the views and the setting there. When the server stops answering, the page says since when it has not been updated, and those last heard from more than five minutes ago are drawn so.
 
-### 5.6 Choices that are ours, `INFERRED`, for the owner to confirm
+### 5.6 Choices that were ours, confirmed by the owner 2027-01-01
 
 (a) Off until an administrator turns it on; kept for 30 days.
 
@@ -136,4 +136,4 @@ ADR-204 (organisations), ADR-012 (the hourly deletion runs once a site), ADR-363
 2. A member who is in no view, one of another organisation and an administrator who is no viewer each see nobody. **DISCHARGED 2027-01-01:** over HTTP for the first and the last, and for two organisations by `WhereSomebodyIsIsSeenOnlyThroughAViewTests`.
 3. Positions older than the setting are gone after the hourly deletion, and a deleted member's with them. **DISCHARGED 2027-01-01** by the same tests and over HTTP.
 4. A real phone in a pocket for a working day: what it costs the battery, and whether its maker's own saver ends the app. Needs the owner's phone.
-5. The owner confirms §5.6.
+5. The owner confirms §5.6. **DISCHARGED 2027-01-01:** the owner confirmed all five.
