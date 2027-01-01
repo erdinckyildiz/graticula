@@ -6,6 +6,9 @@ import com.graticula.mobile.Words
 object Strings {
     internal val languages: Map<String, Map<String, String>> = mapOf(
         "tr" to mapOf(
+            "“{0}” stays as it was before." to "“{0}” önceki hâliyle kalır.",
+            "To be changed" to "Değiştirilecek",
+            "To be added" to "Eklenecek",
             "It is being sent just now." to "Şu anda gönderiliyor.",
             "You have unfinished changes to this feature." to "Bu detayda tamamlanmamış değişiklikleriniz var.",
             "To be deleted" to "Silinecek",
@@ -163,6 +166,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Oturumunuz sona erdi. Yeniden oturum açana kadar konumlar bu telefonda bekler.",
         ),
         "de" to mapOf(
+            "“{0}” stays as it was before." to "„{0}“ bleibt, wie es vorher war.",
+            "To be changed" to "Wird geändert",
+            "To be added" to "Wird hinzugefügt",
             "It is being sent just now." to "Es wird gerade gesendet.",
             "You have unfinished changes to this feature." to "Sie haben nicht abgeschlossene Änderungen an diesem Feature.",
             "To be deleted" to "Wird gelöscht",
@@ -320,6 +326,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Ihre Anmeldung ist abgelaufen. Die Positionen warten auf diesem Telefon, bis Sie sich wieder anmelden.",
         ),
         "es" to mapOf(
+            "“{0}” stays as it was before." to "«{0}» se queda como estaba antes.",
+            "To be changed" to "Se modificará",
+            "To be added" to "Se añadirá",
             "It is being sent just now." to "Se está enviando ahora.",
             "You have unfinished changes to this feature." to "Tiene cambios sin terminar en esta entidad.",
             "To be deleted" to "Se eliminará",
@@ -477,6 +486,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Su sesión ha terminado. Las posiciones esperan en este teléfono hasta que vuelva a iniciar sesión.",
         ),
         "ar" to mapOf(
+            "“{0}” stays as it was before." to "يبقى «{0}» كما كان من قبل.",
+            "To be changed" to "سيُعدَّل",
+            "To be added" to "سيُضاف",
             "It is being sent just now." to "يجري إرساله الآن.",
             "You have unfinished changes to this feature." to "لديك تغييرات غير مكتملة على هذا المعلم.",
             "To be deleted" to "سيُحذف",
@@ -634,6 +646,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "انتهى تسجيل دخولك. تنتظر المواقع على هذا الهاتف إلى أن تسجل الدخول مجددًا.",
         ),
         "hi" to mapOf(
+            "“{0}” stays as it was before." to "“{0}” पहले जैसा ही रहेगा।",
+            "To be changed" to "बदला जाएगा",
+            "To be added" to "जोड़ा जाएगा",
             "It is being sent just now." to "यह अभी भेजा जा रहा है।",
             "You have unfinished changes to this feature." to "इस फ़ीचर में आपके अधूरे बदलाव हैं।",
             "To be deleted" to "हटाया जाएगा",

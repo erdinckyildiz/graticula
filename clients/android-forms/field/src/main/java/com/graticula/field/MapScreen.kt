@@ -181,6 +181,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         val names = now.associate { it.file.name to it.json.optString("layer") }
         (waited - names.keys).values.toSet().also { waited = names }.forEach { l -> runCatching { host.call("refresh", JSONObject().put("layer", l)) } }
     }
+    LaunchedEffect(host.state) { if ((host.state as? MapHost.State.Failed)?.away == true) while (true) { kotlinx.coroutines.delay(5_000); if (runCatching { app.api.maps() }.isSuccess) { host.again(at); break } } }
     // The connection is back before anybody moves the map.
     LaunchedEffect(host.away) { while (host.away) { kotlinx.coroutines.delay(5_000); runCatching { host.call("retry") } } }
     LaunchedEffect(seen.place, seen.fresh, host.state) {
@@ -343,7 +344,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                         if (placing != null) Cross(Modifier.align(Alignment.Center))
                         Column(Modifier.align(Alignment.TopCenter).padding(12.dp).padding(end = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (placing == null) {
-                                if (host.failed.isNotEmpty()) Banner(if (host.away) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")))
+                                if (host.failed.isNotEmpty() && host.found.isEmpty() && host.record == null) Banner(if (host.away) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")))
                                 if (host.partly.isNotEmpty()) Banner(t("Zoom in to see all of: {0}", host.partly.joinToString(", ")))
                             }
                         }

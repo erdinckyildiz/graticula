@@ -53,6 +53,8 @@ Measured 2027-01-01 on the Android emulator (Android 15) against the dev server,
 | A place is given again on the map without losing the answers | a pole code was written, the place changed on the map, and the code was still there; *Back* on the map returned to the form unchanged |
 | One press too many can be taken back | a moved pole went back to its place with *Undo* |
 | What waits is seen, and is one record | a pole's condition changed without a connection was read changed in its sheet; changed again, it went on with the same record. An answer put back as it was left nothing to be sent |
+| Opening what waits does not stop it | held for 20 s with a connection while its form was open, and sent within 5 s of closing it; the app ended with a newer version half written: the older one was held and the newer was among the drafts |
+| The map recovers by itself | the connection back, the layers were read again and the notice was gone within 14 s, with nobody touching the map |
 | A photo from the camera, and one from the gallery | both stored with the pole and shown in its sheet |
 | A viewer cannot add | with that role the map offers no *Add* |
 | Graticula Forms still fills in as it did | the same filler: a form filled in, left as a draft and sent |
@@ -90,6 +92,8 @@ The Arcade of a web map's form is calculated by the page, with the engine Studio
 Everything made on the phone — a new feature, a change, a move, a deletion — is written to the phone first and sent from there. Without a connection it waits under **Collected**, and is sent when there is one, by a job Android runs, or by hand. It belongs to the person who made it: signed in as somebody else, the phone neither shows nor sends it.
 
 A change sends only what the person changed, so two people who change different answers of one feature do not undo each other. Two who change the same answer do: the last one stands, as in ArcGIS without branch versioning.
+
+What waits may be opened and changed. Until the newer version is saved the older one stays in the queue, and it is held back while the form is open or a draft of the newer version exists. Looking at a record therefore never takes it out of the queue, and giving up the changes sends it as it was. A change put back to what the server holds leaves nothing to send. What giving something up undoes is said for each kind: a new record is deleted, a move, a change or a deletion is cancelled.
 
 What the server refuses whole stays open with its answers, or goes back to the drafts with *Correct*. What arrived in part goes on from where it stopped. A change to a feature that is gone says so; the deletion of one that is gone has nothing left to do and counts as done.
 

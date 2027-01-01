@@ -10,6 +10,7 @@ import com.graticula.mobile.Words
  */
 object Strings {
     private val tr = mapOf(
+        "If you discard them, the record stays as it was." to "Atarsanız kayıt önceki hâliyle kalır.",
         "Discard answers" to "Yanıtları sil",
         "Discard changes" to "Değişiklikleri at",
         "Save" to "Kaydet",
@@ -85,7 +86,7 @@ object Strings {
         "Add {0}" to "{0} ekle",
         "Remove {0} {1}" to "{0} {1} kaldırılsın",
         "required" to "zorunlu",
-        "Keep it as a draft to finish later, or discard your answers." to "Sonra bitirmek için taslak olarak saklayın ya da yanıtlarınızı atın.",
+        "Keep it as a draft to finish later, or discard your answers." to "Sonra bitirmek için taslak olarak saklayın ya da yanıtlarınızı silin.",
         "Keep as draft" to "Taslak olarak sakla",
         "Drafts" to "Taslaklar",
         "Open" to "Aç",
@@ -204,6 +205,7 @@ object Strings {
     )
 
     private val de = mapOf(
+        "If you discard them, the record stays as it was." to "Wenn Sie sie verwerfen, bleibt der Datensatz, wie er war.",
         "Discard answers" to "Antworten verwerfen",
         "Discard changes" to "Änderungen verwerfen",
         "Save" to "Speichern",
@@ -398,6 +400,7 @@ object Strings {
     )
 
     private val es = mapOf(
+        "If you discard them, the record stays as it was." to "Si los descarta, el registro queda como estaba.",
         "Discard answers" to "Descartar respuestas",
         "Discard changes" to "Descartar cambios",
         "Save" to "Guardar",
@@ -592,6 +595,7 @@ object Strings {
     )
 
     private val ar = mapOf(
+        "If you discard them, the record stays as it was." to "إذا تجاهلتها يبقى السجل كما كان.",
         "Discard answers" to "حذف الإجابات",
         "Discard changes" to "تجاهل التغييرات",
         "Save" to "حفظ",
@@ -786,6 +790,7 @@ object Strings {
     )
 
     private val hi = mapOf(
+        "If you discard them, the record stays as it was." to "इन्हें हटाने पर रिकॉर्ड पहले जैसा रहेगा।",
         "Discard answers" to "उत्तर हटाएँ",
         "Discard changes" to "बदलाव हटाएँ",
         "Save" to "सहेजें",

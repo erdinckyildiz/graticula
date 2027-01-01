@@ -286,14 +286,15 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         AlertDialog(
             onDismissRequest = { leave = false },
             title = { Text(if (original != null) t("Save your changes?") else t("Leave this form?")) },
-            text = { Text(if (original != null) t("If you discard them, the record stays as it was and is sent.") else t("Keep it as a draft to finish later, or discard your answers.")) },
+            text = { Text(if (original != null) (if (original.message.isEmpty()) t("If you discard them, the record stays as it was and is sent.") else t("If you discard them, the record stays as it was.")) else t("Keep it as a draft to finish later, or discard your answers.")) },
             // One under the other: three answers do not fit beside each other in large letters.
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                    if (original != null) TextButton(onClick = { leave = false; submit() }) { Text(t("Save")) }
-                    else TextButton(onClick = { leave = false; keepDraft(); app.leave() }) { Text(t("Keep as draft")) }
-                    TextButton(onClick = { leave = false }) { Text(if (original != null) t("Keep editing") else t("Keep filling in")) }
-                    TextButton(onClick = { leave = false; dropDraft(); app.leave() }) { Text(if (original != null || state.editing != null) t("Discard changes") else t("Discard answers"), color = Bad) }
+                    // With an answer still missing it cannot take the place of what waits: it is set aside, and that waits for it.
+                    if (original != null && state.problems().isEmpty()) TextButton(onClick = { leave = false; submit() }) { Text(t("Save"), textAlign = androidx.compose.ui.text.style.TextAlign.End) }
+                    else TextButton(onClick = { leave = false; keepDraft(); app.leave() }) { Text(t("Keep as draft"), textAlign = androidx.compose.ui.text.style.TextAlign.End) }
+                    TextButton(onClick = { leave = false }) { Text(if (original != null) t("Keep editing") else t("Keep filling in"), textAlign = androidx.compose.ui.text.style.TextAlign.End) }
+                    TextButton(onClick = { leave = false; dropDraft(); app.leave() }) { Text(if (original != null || state.editing != null) t("Discard changes") else t("Discard answers"), color = Bad, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
                 }
             },
         )

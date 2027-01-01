@@ -137,6 +137,8 @@ private fun MapsTab(at: MainActivity) {
         catch (e: Refused) { ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
         busy = false
     }
+    // Looked for quietly while there is no connection, so that the list does not say so longer than it is true.
+    LaunchedEffect(away) { while (away) { kotlinx.coroutines.delay(5_000); runCatching { app.api.maps() }.onSuccess { list = it.also(app::keepMaps); problem = null; away = false } } }
     val shown = list.filter { m -> find.isBlank() || listOf(m.title, m.owner, m.snippet ?: "").any { it.contains(find.trim(), ignoreCase = true) } }
 
     // What is said above the list comes into view, and not above its first map.
@@ -264,7 +266,7 @@ fun DiscardDialog(app: FieldApp, k: Store.Kept, close: () -> Unit) {
         title = { Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?") }) },
         text = { Text(when (kind) {
             Collecting.Kind.DELETION -> t("“{0}” is not deleted and stays on the map.", title); Collecting.Kind.MOVE -> t("“{0}” stays at its old place.", title)
-            Collecting.Kind.CHANGE -> t("“{0}” stays as it is on the server.", title); Collecting.Kind.REVISION -> t("“{0}” is sent as it was before.", title)
+            Collecting.Kind.CHANGE -> t("“{0}” stays as it is on the server.", title); Collecting.Kind.REVISION -> if (app.store.original(k.file.nameWithoutExtension)?.message.isNullOrEmpty()) t("“{0}” is sent as it was before.", title) else t("“{0}” stays as it was before.", title)
             Collecting.Kind.NEW -> t("“{0}” is deleted from this phone and is not sent.", title)
         }) },
         confirmButton = { TextButton(onClick = { if (kind == Collecting.Kind.REVISION) app.store.discard(k) else app.store.giveUp(k); app.release(); close() }) { GiveUp(app, k) } },
@@ -278,7 +280,7 @@ private fun Heading(words: String) = Text(words, fontWeight = FontWeight.SemiBol
 @Composable
 private fun Record(k: Store.Kept, at: Long, more: @Composable ColumnScope.() -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val what = if (k.json.optBoolean("deletes")) (if (k.json.has("sentAt")) t("Deleted") else t("To be deleted")) else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else if (k.json.has("layers")) t("Added") else null
+        val what = if (k.json.optBoolean("deletes")) (if (k.json.has("sentAt")) t("Deleted") else t("To be deleted")) else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) (if (k.json.has("sentAt")) t("Changed") else t("To be changed")) else if (k.json.has("layers")) (if (k.json.has("sentAt")) t("Added") else t("To be added")) else null
         Text(k.json.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
         Text(joined(what, mapOf(k)?.title, moment(at)), color = Muted, fontSize = 14.sp)
         more()

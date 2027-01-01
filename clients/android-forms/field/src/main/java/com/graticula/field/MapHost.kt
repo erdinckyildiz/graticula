@@ -51,7 +51,7 @@ private fun <T> JSONArray?.each(read: (JSONObject) -> T): List<T> = if (this == 
  */
 @SuppressLint("SetJavaScriptEnabled")
 class MapHost(context: Context, private val app: FieldApp, private val item: MapItem) {
-    sealed class State { object Loading : State(); object Ready : State(); data class Failed(val message: String, val signIn: Boolean = false) : State() }
+    sealed class State { object Loading : State(); object Ready : State(); data class Failed(val message: String, val signIn: Boolean = false, /** For want of a connection: tried again by itself. */ val away: Boolean = false) : State() }
 
     var state by mutableStateOf<State>(State.Loading)
     var layers by mutableStateOf<List<LayerInfo>>(emptyList())
@@ -89,7 +89,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
         addJavascriptInterface(Bridge(), "GraticulaFieldApp")
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.toString() != page
-            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. Maps open when you are connected.")) }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. Maps open when you are connected."), away = true) }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, a: WebResourceResponse) {
                 if (r.isForMainFrame) fail(if (a.statusCode == 404) t("This server is too old for the maps of this app.") else t("The server answered {0}.", a.statusCode))
             }
@@ -98,9 +98,9 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
         loadUrl(page)
     }
 
-    private fun fail(words: String, signIn: Boolean = false) {
+    private fun fail(words: String, signIn: Boolean = false, away: Boolean = false) {
         if (ended) return
-        state = State.Failed(words, signIn)
+        state = State.Failed(words, signIn, away)
         asked.values.forEach { it.completeExceptionally(Offline(words)) }; asked.clear()
         ready.completeExceptionally(Offline(words))
     }
@@ -132,7 +132,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 own && l.optBoolean("create"), own && l.optBoolean("update"), own && l.optBoolean("delete"), l.optJSONArray("templates").each { Template(it.getString("key"), it.optString("name")) }, l.optString("oidField", "objectid")) }
             state = State.Ready
             ready.complete(Unit)
-        } catch (e: Offline) { fail(t("No connection. Maps open when you are connected.")) }
+        } catch (e: Offline) { fail(t("No connection. Maps open when you are connected."), away = true) }
         catch (e: Refused) { if (e.code == 498 || e.code == 401 || e.code == 499 || !app.account.signedIn) fail(t("Your sign-in has ended. Sign in again."), true) else fail(e.message ?: "") }
     }
 

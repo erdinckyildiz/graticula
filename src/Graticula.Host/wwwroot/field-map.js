@@ -89,7 +89,7 @@
     const drawing = { ...(read.drawingInfo || {}), ...(def.drawingInfo || {}) }, doc = { ...read, drawingInfo: drawing, minScale: def.minScale ?? read.minScale, maxScale: def.maxScale ?? read.maxScale };
     const look = G.rendererStyle(ol, doc, COLOURS[i % 6]), label = op.showLabels === false ? null : G.labelOf(drawing.labelingInfo), limit = Math.min(Number(read.maxRecordCount) || 2000, 2000);
     l.source = G.featureSource(ol, { url: l.url, readJson: u => readNow(l, u), where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
-      onAnswer: a => { l.cut = a.truncated; l.failed = ""; settle(l); cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
+      onAnswer: a => { l.cut = a.truncated; if (l.failed && l.away) back(); l.failed = ""; l.away = false; settle(l); cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
     on(new ol.layer.Vector({ source: l.source, style: look.style }));
     if (label) on(new ol.layer.Vector({ source: l.source, style: G.labelStyle(ol, label), declutter: true, ...G.scaleRange(label) }));
     const range = G.scaleRange(doc, 1.001);
@@ -130,6 +130,13 @@
       l.was.set(f, Object.fromEntries(Object.keys(attributes).map(name => [name, f.get(name)])));
       f.setProperties(attributes);
     }
+  }
+
+  let returned;
+  /** The connection is back: the tiles and pictures that could not be read meanwhile are asked for again, once for all layers. */
+  function back() {
+    clearTimeout(returned);
+    returned = setTimeout(() => { for (const layer of map.getAllLayers()) { const s = layer.getSource && layer.getSource(); if (s && !(s instanceof ol.source.Vector)) s.refresh(); } }, 500);
   }
 
   let said = "";
