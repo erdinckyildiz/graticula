@@ -171,7 +171,18 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     host.tapped = { lon, lat -> (placing != null).also { if (it) { following = false; quietly("go", JSONObject().put("lon", lon).put("lat", lat)) } } }
 
     LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready) runCatching { Collecting.forms(app, host.layers) }.onSuccess { forms = it } }
-    LaunchedEffect(tick, host.state) { if (host.state == MapHost.State.Ready) runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(app.waiting().map { it.json }, open.item.id)).put("gone", Collecting.gone(app.waiting().map { it.json }, open.item.id)).put("changed", Collecting.changed(app.waiting().map { it.json }, open.item.id))) } }
+    // What waited and waits no longer was sent by the phone's own turn: the map reads that layer again, or it would show the row as it was.
+    var waited by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(tick, host.state) {
+        if (host.state != MapHost.State.Ready) return@LaunchedEffect
+        val now = app.waiting().filter { it.json.optJSONObject("map")?.optString("id") == open.item.id }
+        val records = now.map { it.json }
+        runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(records, open.item.id)).put("gone", Collecting.gone(records, open.item.id)).put("changed", Collecting.changed(records, open.item.id))) }
+        val names = now.associate { it.file.name to it.json.optString("layer") }
+        (waited - names.keys).values.toSet().also { waited = names }.forEach { l -> runCatching { host.call("refresh", JSONObject().put("layer", l)) } }
+    }
+    // The connection is back before anybody moves the map.
+    LaunchedEffect(host.away) { while (host.away) { kotlinx.coroutines.delay(5_000); runCatching { host.call("retry") } } }
     LaunchedEffect(seen.place, seen.fresh, host.state) {
         if (host.state != MapHost.State.Ready) return@LaunchedEffect
         val p = seen.place ?: run { runCatching { host.call("me") }; return@LaunchedEffect }
@@ -199,14 +210,14 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
 
     /** A draft opened over this map. Its form is on the phone, so it does not wait for the map. */
     fun resume(name: String) {
-        val json = app.store.drafts().firstOrNull { it.file.nameWithoutExtension == name }?.json ?: return
+        if (app.store.original(name) != null && !app.hold(name)) { say(t("It is being sent just now.")); return }
+        val json = app.store.drafts().firstOrNull { it.file.nameWithoutExtension == name }?.json ?: app.store.original(name)?.json?.optJSONObject("answers") ?: return app.release()
         val doc = app.store.form(json.optString("formId"))?.let { runCatching { FormDoc.parse(it) }.getOrNull() }
-        if (doc == null) say(t("The form of this draft is no longer on this phone.")) else filled = Filled(doc, json.optString("layer"), json.optBoolean("arcade"), json.optJSONObject("original"), name) {}
+        if (doc == null) { app.release(); say(t("The form of this draft is no longer on this phone.")) } else filled = Filled(doc, json.optString("layer"), json.optBoolean("arcade"), json.optJSONObject("original"), name) {}
     }
-    /** What waits is taken back to be changed, so that one feature has one record. */
-    fun again(k: com.graticula.forms.Store.Kept) { app.store.reopen(k)?.let { resume(it); app.collectedChanged() } }
     fun edit(f: Found) {
-        app.waiting().firstOrNull { it.json.has("answers") && !app.store.arrived(it) && Collecting.concerns(it.json, open.item.id, f.layer, f.oid) }?.let { host.found = emptyList(); again(it); return }
+        app.waiting().firstOrNull { it.json.has("answers") && !app.store.arrived(it) && Collecting.concerns(it.json, open.item.id, f.layer, f.oid) }?.let { host.found = emptyList(); resume(it.file.nameWithoutExtension); return }
+        app.drafts().firstOrNull { Collecting.drafts(it.json, open.item.id, f.layer, f.oid) }?.let { host.found = emptyList(); resume(it.file.nameWithoutExtension); return }
         work {
         val layer = host.layers.first { it.id == f.layer }
         val row = host.call("feature", JSONObject().put("layer", f.layer).put("oid", f.oid))
@@ -350,6 +361,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         filled?.let { f ->
             key(f) {
                 Box(if (front) Modifier.zIndex(-1f).clearAndSetSemantics {} else Modifier) {
+                DisposableEffect(Unit) { onDispose { app.release() } }
                 var before = remember { JSONObject() }
                 val mark: (JSONObject) -> Unit = { o -> o.put("who", app.person).put("map", open.item.json()).put("layer", f.layer).put("arcade", f.arcade).put("original", f.original) }
                 FillScreen(
@@ -415,13 +427,13 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                 Text(k.json.optString("title"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
                 if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message)) else Text(t("Waits to be sent."), color = Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (k.json.has("answers") && !app.store.arrived(k)) Button(onClick = { host.record = null; again(k) }) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Edit")) }
-                    OutlinedButton(onClick = { host.record = null; discarding = k }) { Text(t("Delete record"), color = Bad) }
+                    if (k.json.has("answers") && !app.store.arrived(k)) Button(onClick = { host.record = null; resume(k.file.nameWithoutExtension) }) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Edit")) }
+                    OutlinedButton(onClick = { host.record = null; discarding = k }) { GiveUp(app, k) }
                 }
             }
         }
     }
-    discarding?.let { k -> DiscardDialog(k, { discarding = null }) { app.store.discard(k); discarding = null; app.collectedChanged() } }
+    discarding?.let { k -> DiscardDialog(app, k) { discarding = null } }
     if (dropping) AlertDialog(
         onDismissRequest = { dropping = false }, title = { Text(t("Discard this drawing?")) },
         text = { Text(t("What you have placed so far is not kept.")) },
@@ -528,6 +540,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
             if (layer?.delete == true) OutlinedButton(onClick = { delete(f) }, enabled = !busy) { Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp), tint = Bad); Spacer(Modifier.width(8.dp)); Text(t("Delete"), color = Bad) }
         }
         if (app.waiting().any { Collecting.concerns(it.json, map, f.layer, f.oid) }) Text(t("Your change waits to be sent."), color = Ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFFEF3E2)).padding(horizontal = 12.dp, vertical = 10.dp))
+        else if (app.drafts().any { Collecting.drafts(it.json, map, f.layer, f.oid) }) Text(t("You have unfinished changes to this feature."), color = Ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFFEF3E2)).padding(horizontal = 12.dp, vertical = 10.dp))
         problem?.let { Note(it) }
         f.parts.forEach { p ->
             p.title?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() }) }

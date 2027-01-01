@@ -56,6 +56,14 @@ class CollectingTest {
         assertTrue(Collecting.concerns(edited, "m", "a", 9)); assertTrue(Collecting.concerns(moved, "m", "a", 8)); assertFalse(Collecting.concerns(edited, "m", "a", 8)); assertFalse(Collecting.concerns(edited, "m", "b", 9))
     }
 
+    /** Giving up a move leaves the pole where it was: it is not asked as if the pole were deleted. */
+    @Test fun whatGivingUpUndoes() {
+        val moved = Collecting.move("Pole", "/a", "fid", 8, com.graticula.forms.Vertex(39.9, 32.8))
+        assertEquals(Collecting.Kind.MOVE, Collecting.kind(moved, false)); assertEquals(Collecting.Kind.DELETION, Collecting.kind(Collecting.deletion("Pole", "/a", 7), false))
+        assertEquals(Collecting.Kind.CHANGE, Collecting.kind(JSONObject("""{"answers":{"editing":{"oid":1}},"layers":[{"updates":[]}]}"""), false)); assertEquals(Collecting.Kind.CHANGE, Collecting.kind(JSONObject("""{"editing":{"oid":1}}"""), false))
+        assertEquals(Collecting.Kind.NEW, Collecting.kind(JSONObject("""{"answers":{},"layers":[{"adds":[]}]}"""), false)); assertEquals(Collecting.Kind.REVISION, Collecting.kind(JSONObject("""{"editing":{"oid":1}}"""), true))
+    }
+
     @Test fun whatThePageCalculated() {
         val c = Collecting.calculated(JSONObject("""{"rules":{"a":{"visible":false},"b":{"visible":true,"required":true,"editable":false,"choices":[{"name":"1","label":"One"}]}},"values":{"a":null},"problems":["other-layers"]}"""))
         assertFalse(c.rules["a"]!!.visible); assertEquals(null, c.rules["a"]!!.required); assertEquals(true, c.rules["b"]!!.required); assertEquals("One", c.rules["b"]!!.choices!![0].labels[""]); assertTrue(c.problem!!.isNotEmpty())

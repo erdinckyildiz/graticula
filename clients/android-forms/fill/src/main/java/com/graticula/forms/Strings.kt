@@ -10,6 +10,12 @@ import com.graticula.mobile.Words
  */
 object Strings {
     private val tr = mapOf(
+        "Discard answers" to "Yanıtları sil",
+        "Discard changes" to "Değişiklikleri at",
+        "Save" to "Kaydet",
+        "Keep editing" to "Düzenlemeye devam et",
+        "If you discard them, the record stays as it was and is sent." to "Atarsanız kayıt önceki hâliyle kalır ve gönderilir.",
+        "Save your changes?" to "Değişiklikler kaydedilsin mi?",
         "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nBu telefonda duruyor ve gönderilmeyi bekliyor.",
         "Use my position instead" to "Yerine konumumu kullan",
         "Change on the map" to "Haritada değiştir",
@@ -81,7 +87,6 @@ object Strings {
         "required" to "zorunlu",
         "Keep it as a draft to finish later, or discard your answers." to "Sonra bitirmek için taslak olarak saklayın ya da yanıtlarınızı atın.",
         "Keep as draft" to "Taslak olarak sakla",
-        "Discard" to "At",
         "Drafts" to "Taslaklar",
         "Open" to "Aç",
         "Saved {0}" to "Kaydedildi: {0}",
@@ -199,6 +204,12 @@ object Strings {
     )
 
     private val de = mapOf(
+        "Discard answers" to "Antworten verwerfen",
+        "Discard changes" to "Änderungen verwerfen",
+        "Save" to "Speichern",
+        "Keep editing" to "Weiter bearbeiten",
+        "If you discard them, the record stays as it was and is sent." to "Wenn Sie sie verwerfen, bleibt der Datensatz, wie er war, und wird gesendet.",
+        "Save your changes?" to "Änderungen speichern?",
         "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nEs bleibt auf diesem Telefon und wartet auf das Senden.",
         "Use my position instead" to "Stattdessen meinen Standort verwenden",
         "Change on the map" to "Auf der Karte ändern",
@@ -270,7 +281,6 @@ object Strings {
         "required" to "erforderlich",
         "Keep it as a draft to finish later, or discard your answers." to "Als Entwurf behalten, um später fertigzustellen, oder Antworten verwerfen.",
         "Keep as draft" to "Als Entwurf behalten",
-        "Discard" to "Verwerfen",
         "Drafts" to "Entwürfe",
         "Open" to "Öffnen",
         "Saved {0}" to "Gespeichert {0}",
@@ -388,6 +398,12 @@ object Strings {
     )
 
     private val es = mapOf(
+        "Discard answers" to "Descartar respuestas",
+        "Discard changes" to "Descartar cambios",
+        "Save" to "Guardar",
+        "Keep editing" to "Seguir editando",
+        "If you discard them, the record stays as it was and is sent." to "Si los descarta, el registro queda como estaba y se envía.",
+        "Save your changes?" to "¿Guardar los cambios?",
         "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nSe guarda en este teléfono y está pendiente de envío.",
         "Use my position instead" to "Usar mi posición en su lugar",
         "Change on the map" to "Cambiar en el mapa",
@@ -459,7 +475,6 @@ object Strings {
         "required" to "obligatoria",
         "Keep it as a draft to finish later, or discard your answers." to "Guárdelo como borrador para terminarlo más tarde o descarte sus respuestas.",
         "Keep as draft" to "Guardar como borrador",
-        "Discard" to "Descartar",
         "Drafts" to "Borradores",
         "Open" to "Abrir",
         "Saved {0}" to "Guardado {0}",
@@ -577,6 +592,12 @@ object Strings {
     )
 
     private val ar = mapOf(
+        "Discard answers" to "حذف الإجابات",
+        "Discard changes" to "تجاهل التغييرات",
+        "Save" to "حفظ",
+        "Keep editing" to "متابعة التحرير",
+        "If you discard them, the record stays as it was and is sent." to "إذا تجاهلتها يبقى السجل كما كان ويُرسل.",
+        "Save your changes?" to "هل تريد حفظ التغييرات؟",
         "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nيبقى على هذا الهاتف في انتظار الإرسال.",
         "Use my position instead" to "استخدام موقعي بدلًا منه",
         "Change on the map" to "تغيير على الخريطة",
@@ -648,7 +669,6 @@ object Strings {
         "required" to "مطلوب",
         "Keep it as a draft to finish later, or discard your answers." to "احتفظ به كمسودة لإكماله لاحقًا، أو تجاهل إجاباتك.",
         "Keep as draft" to "الاحتفاظ كمسودة",
-        "Discard" to "تجاهل",
         "Drafts" to "المسودات",
         "Open" to "فتح",
         "Saved {0}" to "حُفظ {0}",
@@ -766,6 +786,12 @@ object Strings {
     )
 
     private val hi = mapOf(
+        "Discard answers" to "उत्तर हटाएँ",
+        "Discard changes" to "बदलाव हटाएँ",
+        "Save" to "सहेजें",
+        "Keep editing" to "संपादन जारी रखें",
+        "If you discard them, the record stays as it was and is sent." to "इन्हें हटाने पर रिकॉर्ड पहले जैसा रहेगा और भेजा जाएगा।",
+        "Save your changes?" to "बदलाव सहेजें?",
         "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nयह इस फ़ोन पर है और भेजे जाने की प्रतीक्षा में है।",
         "Use my position instead" to "इसके बजाय मेरी स्थिति लें",
         "Change on the map" to "नक्शे पर बदलें",
@@ -837,7 +863,6 @@ object Strings {
         "required" to "आवश्यक",
         "Keep it as a draft to finish later, or discard your answers." to "बाद में पूरा करने के लिए इसे ड्राफ़्ट के रूप में रखें, या अपने उत्तर हटा दें।",
         "Keep as draft" to "ड्राफ़्ट के रूप में रखें",
-        "Discard" to "त्यागें",
         "Drafts" to "ड्राफ़्ट",
         "Open" to "खोलें",
         "Saved {0}" to "सहेजा गया {0}",

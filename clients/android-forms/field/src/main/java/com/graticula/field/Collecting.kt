@@ -115,6 +115,19 @@ object Collecting {
         return out
     }
 
+    /** What giving a record up would undo. */
+    enum class Kind { NEW, CHANGE, MOVE, DELETION, REVISION }
+    fun kind(r: JSONObject, revision: Boolean): Kind = when {
+        revision -> Kind.REVISION
+        r.optBoolean("deletes") -> Kind.DELETION
+        r.has("editing") || r.optJSONObject("answers")?.has("editing") == true -> Kind.CHANGE
+        !r.has("answers") && r.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true -> Kind.MOVE
+        else -> Kind.NEW
+    }
+
+    /** Whether this draft changes that feature. */
+    fun drafts(r: JSONObject, map: String, layer: String, oid: Long) = r.optJSONObject("map")?.optString("id") == map && r.optString("layer") == layer && r.optJSONObject("editing")?.optLong("oid") == oid
+
     /** Whether a record waits to change, move or delete this feature, or to add a file to it. */
     fun concerns(r: JSONObject, map: String, layer: String, oid: Long): Boolean {
         if (r.optJSONObject("map")?.optString("id") != map || r.optString("layer") != layer) return false

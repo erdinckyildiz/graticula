@@ -49,6 +49,10 @@ Measured 2027-01-01 on the Android emulator (Android 15) against the dev server,
 | A point is moved without a form | the pole's stored place is the one under the cross and its other columns are as they were |
 | A refusal is read and can be answered | a feature changed without a connection and deleted by somebody else meanwhile: the app says it is no longer there; its deletion, asked for twice, is counted as done |
 | A lost connection does not empty the map | deleting without a connection hides that feature only; given up before it was sent, the feature is drawn again |
+| An old position places nothing | with the fixes stopped, the dot turned grey within 20 s and the button asked for a position instead of using one |
+| A place is given again on the map without losing the answers | a pole code was written, the place changed on the map, and the code was still there; *Back* on the map returned to the form unchanged |
+| One press too many can be taken back | a moved pole went back to its place with *Undo* |
+| What waits is seen, and is one record | a pole's condition changed without a connection was read changed in its sheet; changed again, it went on with the same record. An answer put back as it was left nothing to be sent |
 | A photo from the camera, and one from the gallery | both stored with the pole and shown in its sheet |
 | A viewer cannot add | with that role the map offers no *Add* |
 | Graticula Forms still fills in as it did | the same filler: a form filled in, left as a draft and sent |

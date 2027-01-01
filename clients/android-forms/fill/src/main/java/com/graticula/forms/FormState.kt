@@ -397,6 +397,16 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             .put("attachments", attachments).put("done", JSONObject().put(root.id, e.oid)).put("attached", JSONObject())
     }
 
+    /** The answers alone, written the same way whenever they are the same: whether two versions of a record differ. */
+    fun answers(): String {
+        fun out(inst: Instance): String = inst.values.filterValues { it.isNotEmpty() }.toSortedMap().toString() +
+            files[inst.id].orEmpty().mapValues { it.value.path }.toSortedMap() + inst.repeats.toSortedMap().map { (name, items) -> name + items.map { it.id + out(it) } }
+        return out(root)
+    }
+
+    /** The first thing the person wrote, which tells one new record of a kind from the next. */
+    fun firstWords(): String? = ownQuestions().firstOrNull { it.type == "text" && !root.values[it.name].isNullOrBlank() }?.let { root.values[it.name]?.trim()?.take(60) }
+
     /** The answers as a draft keeps them: every item of every repeat with its GlobalID, and the files attached. */
     fun save(): JSONObject {
         fun out(inst: Instance): JSONObject {

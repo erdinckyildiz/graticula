@@ -175,6 +175,8 @@
       return { title: item.title || "", layers: listed.map(about) };
     },
     show({ layer, on }) { const l = layerOf(layer); l.visible = !!on; for (const p of l.parts) p.setVisible(l.visible); cut(); return {}; },
+    /** Asked again and again while there is no connection: what could not be read is read once there is one. */
+    retry() { for (const l of state.layers.values()) if (l.failed && l.away && l.visible) again(l); return {}; },
     refresh({ layer }) { again(layerOf(layer)); return {}; },
     zoom({ by }) { map.getView().animate({ zoom: map.getView().getZoom() + by, duration: 200 }); return {}; },
     home() { if (state.home) map.getView().fit(state.home, { duration: 300 }); return {}; },

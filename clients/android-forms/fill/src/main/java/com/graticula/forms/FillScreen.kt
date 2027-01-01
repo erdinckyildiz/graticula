@@ -151,13 +151,17 @@ class Calculated(val rules: Map<String, Rule>, val values: JSONObject, val probl
 fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormState) -> Unit = {}) {
     // The draft's name: a new submission gets one at once, so every change from the first is kept (ux review 54, #4).
     val draftName = remember(form) { draft ?: UUID.randomUUID().toString() }
-    val state = remember(form) {
-        FormState(form, FormLanguage.pick(form, Locale.getDefault().language), app.account.username ?: "").also { st ->
-            if (draft == null) begin(st)
-            st.ruled = app.rules != null
-            draft?.let { d -> app.store.drafts(form.id).firstOrNull { it.file.nameWithoutExtension == d }?.let { st.load(it.json) } }
-        }
+    // What waits to be sent and is opened again waits on until its newer version is saved: looking at it changes nothing.
+    val original = remember(form) { draft?.let(app.store::original) }
+    val begun = remember(form) { draft?.let { d -> app.store.drafts(form.id).firstOrNull { it.file.nameWithoutExtension == d } } }
+    fun filled(answers: JSONObject?) = FormState(form, FormLanguage.pick(form, Locale.getDefault().language), app.account.username ?: "").also { st ->
+        if (draft == null) begin(st)
+        st.ruled = app.rules != null
+        answers?.let(st::load)
     }
+    val state = remember(form) { filled((begun ?: original)?.let { if (it === original) it.json.optJSONObject("answers") else it.json }) }
+    var base by remember(form) { mutableStateOf(original?.let { if (begun == null) state.answers() else filled(it.json.optJSONObject("answers")).answers() }) }
+    var touched by remember(form) { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     var showProblems by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -170,10 +174,12 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var working by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    fun dirty() = state.changed()
+    fun dirty() = base?.let { it != state.answers() } ?: state.changed()
+    /** With whose it is, and named by what was written first where the form is a layer's: ten new poles are not all "Pole". */
+    fun marked(o: JSONObject) = o.also(app.mark).also { if (app.fromMap && state.editing == null) o.put("title", joined(form.title, state.firstWords())) }
     fun dropDraft() { app.store.drafts(form.id).filter { it.file.nameWithoutExtension == draftName }.forEach { app.store.discard(it) } }
     /** What was taken back leaves no draft behind: it would be sent later as the answer. */
-    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save().also(app.mark)) else dropDraft() }
+    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, marked(state.save())) else dropDraft() }
     /** The form's own rules, over the answers as they are now. */
     suspend fun calculate(): Boolean {
         val of = app.rules ?: return true
@@ -182,11 +188,11 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         return true
     }
     fun changed() {
-        version++; keepDraft()
+        touched = true; version++; keepDraft()
         if (app.rules != null) { working?.cancel(); working = scope.launch { delay(120); calculate(); keepDraft() } }
     }
     // A place given on the map before the form opened is already an answer: it is kept at once, not at the first word typed.
-    LaunchedEffect(form) { if (draft == null && dirty()) keepDraft(); calculate() }
+    LaunchedEffect(form) { if (draft == null && dirty()) keepDraft(); calculate(); if (original != null && begun == null && !touched) base = state.answers() }
 
     // A recording still running is part of the answers: it is stopped and kept before they are sent or left.
     fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.leave() else leave = true }
@@ -210,8 +216,10 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                     }
                     return@launch
                 }
-                if (state.editing != null && !dirty()) { app.leave(); return@launch }
-                val kept = app.store.queue(state.record().put("answers", state.save().also(app.mark)).also(app.mark))
+                // Back to what the row holds: there is nothing to send, and nothing that waited is sent either.
+                if (state.editing != null && !state.changed()) { dropDraft(); original?.let(app.store::discard); app.leave(); return@launch }
+                val record = marked(state.record().put("answers", marked(state.save())))
+                val kept = if (original == null) app.store.queue(record) else app.store.replace(original, record.put("created", original.created))
                 dropDraft()
                 try {
                     app.send(kept)
@@ -223,7 +231,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     // Nothing of it arrived: the form stays open with its answers, to be corrected. What arrived in part waits in the Outbox.
                     val whole = !app.store.arrived(kept)
-                    if (whole) { app.store.discard(kept); keepDraft() } else app.store.markFailed(kept, e.message ?: t("Refused."))
+                    if (whole) { if (original == null) app.store.discard(kept) else app.store.markFailed(app.store.replace(original, original.json), e.message ?: t("Refused.")); keepDraft() } else app.store.markFailed(kept, e.message ?: t("Refused."))
                     stays = whole; refused = e.message ?: t("Refused.")
                 }
             } finally { sending = false }
@@ -277,13 +285,15 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     if (leave) {
         AlertDialog(
             onDismissRequest = { leave = false },
-            title = { Text(t("Leave this form?")) },
-            text = { Text(t("Keep it as a draft to finish later, or discard your answers.")) },
-            confirmButton = { TextButton(onClick = { leave = false; keepDraft(); app.leave() }) { Text(t("Keep as draft")) } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { leave = false; dropDraft(); app.leave() }) { Text(t("Discard"), color = Bad) }
-                    TextButton(onClick = { leave = false }) { Text(t("Keep filling in")) }
+            title = { Text(if (original != null) t("Save your changes?") else t("Leave this form?")) },
+            text = { Text(if (original != null) t("If you discard them, the record stays as it was and is sent.") else t("Keep it as a draft to finish later, or discard your answers.")) },
+            // One under the other: three answers do not fit beside each other in large letters.
+            confirmButton = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    if (original != null) TextButton(onClick = { leave = false; submit() }) { Text(t("Save")) }
+                    else TextButton(onClick = { leave = false; keepDraft(); app.leave() }) { Text(t("Keep as draft")) }
+                    TextButton(onClick = { leave = false }) { Text(if (original != null) t("Keep editing") else t("Keep filling in")) }
+                    TextButton(onClick = { leave = false; dropDraft(); app.leave() }) { Text(if (original != null || state.editing != null) t("Discard changes") else t("Discard answers"), color = Bad) }
                 }
             },
         )

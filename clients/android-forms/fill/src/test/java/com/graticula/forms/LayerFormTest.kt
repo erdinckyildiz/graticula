@@ -31,6 +31,16 @@ class LayerFormTest {
         assertFalse("a layer without GlobalIDs is given none", add.getJSONObject("attributes").has("globalid"))
     }
 
+    /** What waits is opened from its own answers: until something is written it is the same record, and after writing it back it is again. */
+    @Test fun aRecordOpenedAgainIsTheSameUntilItIsChanged() {
+        val s = state(); s.edit(row, "39.9 32.8 0 0", 7, "objectid"); s.set(s.root, "height", "5")
+        val again = state().also { it.load(JSONObject(s.save().toString())) }
+        assertEquals(s.answers(), again.answers())
+        again.set(again.root, "height", "6"); assertFalse(s.answers() == again.answers())
+        again.set(again.root, "height", "5"); assertEquals(s.answers(), again.answers()); assertTrue("still different from the row", again.changed())
+        assertEquals("old", again.firstWords())
+    }
+
     @Test fun onlyWhatChangedIsSent() {
         val s = state(); s.edit(row, "39.9 32.8 0 0", 7, "objectid")
         assertEquals("08:30", s.root.values["seen"]); assertEquals("4.5", s.root.values["height"]); assertFalse(s.changed())

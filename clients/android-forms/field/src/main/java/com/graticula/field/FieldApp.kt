@@ -134,6 +134,16 @@ class FieldApp : Application() {
     /** What this person collected and has not been sent; another's stays for them. */
     fun waiting() = store.outbox().filter { it.json.optString("who") == person }
 
+    fun drafts() = store.drafts().filter { it.json.optString("who") == person }
+
+    /** What is open in a form is not sent under it. */
+    private val open = java.util.Collections.synchronizedSet(HashSet<String>())
+    private fun held(k: Store.Kept) = k.file.nameWithoutExtension in open || store.revised(k)
+    /** Holds back what waits under this name while it is changed; false while something is being sent, which could be it. */
+    fun hold(name: String): Boolean { if (!delivering.tryLock()) return false; try { open.add(name) } finally { delivering.unlock() }; return true }
+    /** The form is closed: what it held back goes on its way. */
+    fun release() { open.clear(); if (waiting().any { !held(it) && it.message.isEmpty() }) scope.launch { deliverAll() }; collectedChanged() }
+
     /** Never sent without the person's name: a layer open to everyone would take it from nobody. */
     private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); api.send(k.json) { store.save(k) } }
     private fun ended(e: Refused) = e.code == 498 || e.code == 499 || e.code == 401 || !account.signedIn
@@ -154,6 +164,7 @@ class FieldApp : Application() {
     suspend fun deliverAll(all: Boolean = false): Boolean = delivering.withLock {
         try {
             for (k in waiting().sortedBy { it.created }.filter { all || it.message.isEmpty() }) {
+                if (held(k)) continue
                 try { deliver(k); store.markSent(k) }
                 catch (e: Refused) { if (ended(e)) return@withLock true; store.markFailed(k, e.message ?: "") }
                 collectedChanged()

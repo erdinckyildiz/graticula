@@ -77,14 +77,14 @@ class Store(context: Context) {
 
     fun discard(k: Kept) { k.file.delete() }
 
-    /** A submission the server refused, back among the drafts to be corrected; null when a part of it has arrived and it can only go on as it is. */
-    fun reopen(k: Kept): String? {
-        val answers = k.json.optJSONObject("answers") ?: return null
-        if (arrived(k)) return null
-        saveDraft(k.file.nameWithoutExtension, answers)
-        discard(k)
-        return k.file.nameWithoutExtension
-    }
+    /** What waits to be sent under a draft's name: the draft is a newer version of it, and it stays until that is finished. */
+    fun original(name: String): Kept? = File(outbox, "$name.json").takeIf { it.exists() }?.let { f -> runCatching { Kept(f, JSONObject(f.readText())) }.getOrNull() }
+    /** Whether a newer version of it is a draft. */
+    fun revised(k: Kept) = File(drafts, k.file.name).exists()
+    /** The newer version takes the place of what waits. */
+    fun replace(k: Kept, record: JSONObject): Kept { k.file.writeText(record.toString()); return Kept(k.file, record) }
+    /** What waits is given up, and its newer version with it. */
+    fun giveUp(k: Kept) { File(drafts, k.file.name).delete(); k.file.delete() }
 
     /** Whether the server has taken a part of it. */
     fun arrived(k: Kept): Boolean {

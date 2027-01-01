@@ -192,8 +192,8 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
     var busy by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
     var discarding by remember { mutableStateOf<Store.Kept?>(null) }
-    val drafts = remember(tick, again, at.front) { app.store.drafts().filter { it.json.optString("who") == app.person } }
-    val waiting = remember(tick, again, at.front) { app.waiting().sortedBy { it.created } }
+    val drafts = remember(tick, again, at.front) { app.drafts() }
+    val waiting = remember(tick, again, at.front) { app.waiting().filter { !app.store.revised(it) }.sortedBy { it.created } }
     val sent = remember(tick, again, at.front) { app.store.sent().filter { it.json.optString("who") == app.person } }
     fun send() {
         busy = true; said = null
@@ -218,8 +218,8 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                 Record(k, k.created) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (k.message.isNotEmpty() && k.json.has("answers") && !app.store.arrived(k) && mapOf(k) != null) TextButton(onClick = { app.store.reopen(k)?.let { open(k, it); app.collectedChanged() } }) { Text(t("Correct")) }
-                        TextButton(onClick = { discarding = k }, enabled = !busy) { Text(if (k.json.optBoolean("deletes")) t("Cancel deletion") else t("Delete record"), color = if (k.json.optBoolean("deletes")) Accent else Bad) }
+                        if (k.message.isNotEmpty() && k.json.has("answers") && !app.store.arrived(k) && mapOf(k) != null) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Correct")) }
+                        TextButton(onClick = { discarding = k }, enabled = !busy) { GiveUp(app, k) }
                     }
                 }
             }
@@ -228,9 +228,10 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
             item { Heading(t("Drafts")) }
             items(drafts, key = { it.file.path }) { k ->
                 Record(k, k.json.optLong("saved")) {
+                    if (app.store.original(k.file.nameWithoutExtension) != null) Text(t("The earlier version waits until you finish this."), color = Ink, fontSize = 14.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (mapOf(k) != null) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Go on")) }
-                        TextButton(onClick = { discarding = k }) { Text(t("Delete record"), color = Bad) }
+                        TextButton(onClick = { discarding = k }) { GiveUp(app, k) }
                     }
                 }
             }
@@ -241,22 +242,34 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
         }
     }
 
-    discarding?.let { k -> DiscardDialog(k, { discarding = null }) { app.store.discard(k); discarding = null; app.collectedChanged() } }
+    discarding?.let { k -> DiscardDialog(app, k) { discarding = null } }
 }
 
-/** Asks before something that was not sent is given up: a record, or the wish to delete one, which are not the same. */
+private fun kindOf(app: FieldApp, k: Store.Kept) = Collecting.kind(k.json, k.file.parentFile?.name == "drafts" && app.store.original(k.file.nameWithoutExtension) != null)
+
+/** What the button says that gives this up. */
 @Composable
-fun DiscardDialog(k: Store.Kept, close: () -> Unit, discard: () -> Unit) {
-    val deletes = k.json.optBoolean("deletes")
-    run {
-        AlertDialog(
-            onDismissRequest = close,
-            title = { Text(if (deletes) t("Cancel this deletion?") else t("Delete this record?")) },
-            text = { Text(if (deletes) t("“{0}” is not deleted and stays on the map.", k.json.optString("title")) else t("“{0}” is deleted from this phone and is not sent.", k.json.optString("title"))) },
-            confirmButton = { TextButton(onClick = discard) { Text(if (deletes) t("Cancel deletion") else t("Delete record"), color = if (deletes) Accent else Bad) } },
-            dismissButton = { TextButton(onClick = close) { Text(if (deletes) t("Go back") else t("Cancel")) } },
-        )
-    }
+fun GiveUp(app: FieldApp, k: Store.Kept) {
+    val kind = kindOf(app, k)
+    Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel deletion"); Collecting.Kind.MOVE -> t("Cancel move"); Collecting.Kind.CHANGE -> t("Cancel change"); Collecting.Kind.REVISION -> t("Discard changes"); Collecting.Kind.NEW -> t("Delete record") },
+        color = if (kind == Collecting.Kind.DELETION || kind == Collecting.Kind.MOVE) Accent else Bad)
+}
+
+/** Asks before something that was not sent is given up, and says what becomes of it: a new record is gone, a feature stays as it was. */
+@Composable
+fun DiscardDialog(app: FieldApp, k: Store.Kept, close: () -> Unit) {
+    val kind = kindOf(app, k); val title = k.json.optString("title")
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?") }) },
+        text = { Text(when (kind) {
+            Collecting.Kind.DELETION -> t("“{0}” is not deleted and stays on the map.", title); Collecting.Kind.MOVE -> t("“{0}” stays at its old place.", title)
+            Collecting.Kind.CHANGE -> t("“{0}” stays as it is on the server.", title); Collecting.Kind.REVISION -> t("“{0}” is sent as it was before.", title)
+            Collecting.Kind.NEW -> t("“{0}” is deleted from this phone and is not sent.", title)
+        }) },
+        confirmButton = { TextButton(onClick = { if (kind == Collecting.Kind.REVISION) app.store.discard(k) else app.store.giveUp(k); app.release(); close() }) { GiveUp(app, k) } },
+        dismissButton = { TextButton(onClick = close) { Text(if (kind == Collecting.Kind.NEW) t("Cancel") else t("Go back")) } },
+    )
 }
 
 @Composable
@@ -265,7 +278,7 @@ private fun Heading(words: String) = Text(words, fontWeight = FontWeight.SemiBol
 @Composable
 private fun Record(k: Store.Kept, at: Long, more: @Composable ColumnScope.() -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val what = if (k.json.optBoolean("deletes")) t("Deleted") else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else if (k.json.has("layers")) t("Added") else null
+        val what = if (k.json.optBoolean("deletes")) (if (k.json.has("sentAt")) t("Deleted") else t("To be deleted")) else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else if (k.json.has("layers")) t("Added") else null
         Text(k.json.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
         Text(joined(what, mapOf(k)?.title, moment(at)), color = Muted, fontSize = 14.sp)
         more()
