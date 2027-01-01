@@ -175,3 +175,15 @@ ADR-324 (the stream, its door and its fan-out), ADR-266 (delivery and its addres
    before offers both ways on; a kept secret can be removed; a new layer is made by Save and not before it; a delivery
    that fails is said once for its alert.
 4. **Real feeds.** A public feed over HTTPS and one over WSS run for a day on a deployed server without a gap that is ours.
+   **DISCHARGED 2027-01-01.** On the showcase, v2.0.25, from 2026-12-31 05:37 to 2027-01-01 05:45 UTC (24.1 hours): the
+   Boston subway's vehicle positions, polled over HTTPS, and the European seismic centre's WebSocket. A separate process
+   read both sources itself and subscribed to both streams.
+   *WSS:* 733 distinct messages at the source, 731 on the stream. The other two are old messages that the source sent
+   again. The stream had delivered both the day before, and an observation from a feed that is no newer than its track's
+   last one is not sent again (`StreamEngine`).
+   *HTTPS:* 77,705 positions seen at the source. For each of them the stream delivered that position or a newer one of the
+   same vehicle, 95 % within 11.2 seconds of the observer and 99 % within 14.0. Two readers that poll at different moments
+   do not see all of the same short-lived positions: 125 that the observer saw were followed by nothing on the stream for
+   more than 25 seconds, and 263 that the stream had were followed by nothing at the observer for as long. No vehicle went
+   back in time. The longest silence, 25 minutes in the night, is the same at the source.
+   The observer itself connected again twice, when its token was renewed.
