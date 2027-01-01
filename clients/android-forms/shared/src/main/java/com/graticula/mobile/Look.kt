@@ -51,7 +51,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -107,6 +106,22 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+}
+
+/** A button that is not the main one: its edge is seen in sunlight and its words are not the grey of an explanation (ux review 92, #6). */
+@Composable
+fun OutlinedButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: androidx.compose.ui.graphics.Shape = androidx.compose.material3.ButtonDefaults.outlinedShape,
+    border: androidx.compose.foundation.BorderStroke? = androidx.compose.foundation.BorderStroke(1.dp, if (enabled) Outline else Line),
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) = androidx.compose.material3.OutlinedButton(onClick, modifier, enabled, shape, androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Ink), border = border, contentPadding = contentPadding, content = content)
+
+/** What a button says, with a turning circle beside it while it works: a screen reader still has words to read. */
+@Composable
+fun Label(words: String, busy: Boolean) {
+    if (busy) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)) }
+    Text(words, fontSize = 16.sp)
 }
 
 /** The mark: a graticule — two meridians and two parallels in a circle — drawn in the brand colour. */
@@ -189,8 +204,7 @@ fun WelcomeScreen(
                 onClick = { go(true) }, enabled = !busy && !signingIn,
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
             ) {
-                if (busy || signingIn) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text(t("Sign in"), fontSize = 16.sp)
+                Label(t("Sign in"), busy || signingIn)
             }
             if (without != null) {
                 Spacer(Modifier.height(10.dp))

@@ -19307,5 +19307,13 @@
 "They see the people above on the map, and where they were. Write a name or a user name.": "يرون الأشخاص أعلاه على الخريطة وأين كانوا. اكتب اسمًا أو اسم مستخدم.",
 "Where somebody is at work is personal data. Tell people before you turn this on, and check what the law requires of your organization.": "مكان وجود الشخص أثناء العمل بيانات شخصية. أخبر الناس قبل تشغيل هذا، وتحقق مما يطلبه القانون من مؤسستك.",
 "Write the member's name or user name.": "اكتب اسم العضو أو اسم المستخدم.",
-"{0} of {1} people sharing now": "يشارك الآن {0} من {1}"
+"{0} of {1} people sharing now": "يشارك الآن {0} من {1}",
+"Map · Graticula Field": "الخريطة · Graticula Field",
+"Open your maps in Studio": "افتح خرائطك في Studio",
+"Photo": "صورة",
+"The map has no such layer.": "لا توجد طبقة كهذه في الخريطة.",
+"This feature is no longer there.": "لم يعد هذا المعلم موجودًا.",
+"This page is the map of the Graticula Field app.": "هذه الصفحة هي خريطة تطبيق Graticula Field.",
+"it has no address": "ليس لها عنوان",
+"its style names no tiles": "نمطها لا يحدد أي مربعات"
 }

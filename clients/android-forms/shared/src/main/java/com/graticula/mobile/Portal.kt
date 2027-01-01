@@ -209,7 +209,7 @@ open class Portal(protected val account: Account, private val clientId: String, 
                     ?: answer?.optString("error_description")?.ifEmpty { null }
                     ?: answer?.optString("message")?.ifEmpty { null }
                     ?: t("The server answered {0}.", status)
-                throw Refused(msg, code)
+                throw Refused(t(msg), code)
             }
             text
         } catch (e: IOException) {

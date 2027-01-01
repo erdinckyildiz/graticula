@@ -45,6 +45,17 @@ class CollectingTest {
         assertEquals(listOf(7L, 8L, 9L), Collecting.gone(r, "m").let { a -> (0 until a.length()).map { a.getJSONObject(it).getLong("oid") } }); assertEquals(0, Collecting.gone(r, "other").length())
     }
 
+    /** What was changed is shown changed, and one feature has one record: the place of an edit alone is not a change of answers. */
+    @Test fun whatWaitsIsShownAndFoundAgain() {
+        fun on(r: JSONObject) = r.put("map", JSONObject().put("id", "m")).put("layer", "a")
+        val edited = on(JSONObject("""{"created":5,"answers":{"editing":{"oidField":"fid","oid":9}},"layers":[{"updates":[{"attributes":{"name":"x","fid":9},"geometry":{"x":1,"y":2}}]}]}"""))
+        val moved = on(Collecting.move("Pole", "/a", "fid", 8, com.graticula.forms.Vertex(39.9, 32.8)))
+        val c = Collecting.changed(listOf(edited, moved), "m")
+        assertEquals(1, c.length()); assertEquals(9L, c.getJSONObject(0).getLong("oid")); assertEquals("x", c.getJSONObject(0).getJSONObject("attributes").getString("name"))
+        assertEquals(5L, Collecting.shapes(listOf(edited), "m").getJSONObject(0).getLong("record"))
+        assertTrue(Collecting.concerns(edited, "m", "a", 9)); assertTrue(Collecting.concerns(moved, "m", "a", 8)); assertFalse(Collecting.concerns(edited, "m", "a", 8)); assertFalse(Collecting.concerns(edited, "m", "b", 9))
+    }
+
     @Test fun whatThePageCalculated() {
         val c = Collecting.calculated(JSONObject("""{"rules":{"a":{"visible":false},"b":{"visible":true,"required":true,"editable":false,"choices":[{"name":"1","label":"One"}]}},"values":{"a":null},"problems":["other-layers"]}"""))
         assertFalse(c.rules["a"]!!.visible); assertEquals(null, c.rules["a"]!!.required); assertEquals(true, c.rules["b"]!!.required); assertEquals("One", c.rules["b"]!!.choices!![0].labels[""]); assertTrue(c.problem!!.isNotEmpty())

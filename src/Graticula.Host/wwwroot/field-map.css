@@ -4,3 +4,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f1f4f8; fon
 #map[hidden] { display: none; }
 #alone { margin: 24px; }
 .ol-attribution { left: 4px !important; right: auto !important; bottom: 4px !important; max-width: calc(100% - 90px); font-size: 11px; direction: ltr; }
+html.right .ol-attribution { left: auto !important; right: 4px !important; }
+.ol-attribution button { min-width: 28px; min-height: 28px; }

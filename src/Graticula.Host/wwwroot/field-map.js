@@ -27,7 +27,7 @@
 
   const map = new ol.Map({
     target: "map", layers: [], controls: ol.control.defaults.defaults({ zoom: false, rotate: false, attribution: true }),
-    // The map stays north up: a cross in its middle and a list of corners are read more easily so.
+    // The map stays north up: a cross in its middle and the points put with it are read more easily so.
     interactions: ol.interaction.defaults.defaults({ altShiftDragRotate: false, pinchRotate: false }),
     view: new ol.View({ projection: WEB, center: ol.proj.fromLonLat([35, 39]), zoom: 5, maxZoom: 22, constrainResolution: false }),
   });
@@ -36,14 +36,14 @@
   const dot = (radius, color, edge, width) => new ol.style.Circle({ radius, fill: fill(color), stroke: line(edge, width) });
   const lit = over(1000, new ol.style.Style({ stroke: line("#00b7ff", 5), fill: fill("rgba(0,183,255,.15)"), image: new ol.style.Circle({ radius: 13, stroke: line("#00b7ff", 4) }) }));
   const waiting = over(990, new ol.style.Style({ stroke: line("#b45309", 4, [8, 6]), fill: fill("rgba(180,83,9,.15)"), image: dot(8, "#f59e0b", "#7c2d12", 2) }));
-  const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, "#1565d8", "#fff", 3) })));
+  const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, f.get("stale") ? "#7a8494" : "#1565d8", "#fff", 3) })));
   const sketch = over(1050, f => {
     const at = f.get("corner");
     if (at) return new ol.style.Style({ image: dot(at === "last" ? 8 : 6, at === "last" ? "#1565d8" : "#fff", at === "last" ? "#fff" : "#1565d8", 3) });
     return [new ol.style.Style({ stroke: line("#fff", 7), fill: fill("rgba(21,101,216,.2)") }), new ol.style.Style({ stroke: line("#1565d8", 4, f.get("open") ? [6, 8] : undefined) })];
   });
 
-  const state = { layers: new Map(), home: null, gone: new Set(), open: 0 };
+  const state = { layers: new Map(), home: null, gone: new Set(), changed: new Map(), open: 0 };
   const COLOURS = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
   const base = url => String(url || "").replace(/\/+$/, "");
 
@@ -89,7 +89,7 @@
     const drawing = { ...(read.drawingInfo || {}), ...(def.drawingInfo || {}) }, doc = { ...read, drawingInfo: drawing, minScale: def.minScale ?? read.minScale, maxScale: def.maxScale ?? read.maxScale };
     const look = G.rendererStyle(ol, doc, COLOURS[i % 6]), label = op.showLabels === false ? null : G.labelOf(drawing.labelingInfo), limit = Math.min(Number(read.maxRecordCount) || 2000, 2000);
     l.source = G.featureSource(ol, { url: l.url, readJson: u => readNow(l, u), where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
-      onAnswer: a => { l.cut = a.truncated; l.failed = ""; hide(l); cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
+      onAnswer: a => { l.cut = a.truncated; l.failed = ""; settle(l); cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
     on(new ol.layer.Vector({ source: l.source, style: look.style }));
     if (label) on(new ol.layer.Vector({ source: l.source, style: G.labelStyle(ol, label), declutter: true, ...G.scaleRange(label) }));
     const range = G.scaleRange(doc, 1.001);
@@ -112,16 +112,24 @@
   async function readNow(l, url) {
     const turn = l.turn, a = await readJson(url);
     if (turn !== l.turn) return { ...a, features: [] };
-    if (l.stale) { for (const f of l.stale) if (l.source.hasFeature(f)) l.source.removeFeature(f); l.stale = null; l.hidden = new Map(); }
+    if (l.stale) { for (const f of l.stale) if (l.source.hasFeature(f)) l.source.removeFeature(f); l.stale = null; l.hidden = new Map(); l.was = new Map(); }
     return a;
   }
 
-  /** What waits to be deleted or moved is not drawn where it was; what waits no longer is drawn again. */
-  function hide(l) {
+  /** The layer as it will be: what waits to be deleted or moved is not drawn where it was, and what waits to be changed has its new answers. What waits no longer is as it was. */
+  function settle(l) {
     if (!l.source) return;
+    for (const [f, was] of l.was || []) f.setProperties(was);
+    l.was = new Map();
     l.hidden = l.hidden || new Map();
     for (const [oid, f] of l.hidden) if (!state.gone.has(`${l.id}:${oid}`)) { l.hidden.delete(oid); if (!l.source.getFeatureById(oid)) l.source.addFeature(f); }
     for (const f of l.source.getFeatures()) if (state.gone.has(`${l.id}:${f.getId()}`)) { l.hidden.set(f.getId(), f); l.source.removeFeature(f); }
+    for (const [key, attributes] of state.changed) {
+      const f = key.startsWith(`${l.id}:`) && l.source.getFeatureById(Number(key.slice(l.id.length + 1)));
+      if (!f) continue;
+      l.was.set(f, Object.fromEntries(Object.keys(attributes).map(name => [name, f.get(name)])));
+      f.setProperties(attributes);
+    }
   }
 
   let said = "";
@@ -146,7 +154,9 @@
 
   const calls = {
     /** The web map, drawn. Answers its layers; one that could not be read says why. */
-    async open({ id }) {
+    async open({ id, rtl }) {
+      // The credit is where the app's own button is not.
+      document.documentElement.classList.toggle("right", !!rtl);
       const turn = ++state.open;
       const [item, data] = await Promise.all([json(`/sharing/rest/content/items/${encodeURIComponent(id)}`), json(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`)]);
       for (const layer of G.basemapLayers(ol, data.baseMap, { fetchJson: u => readJson(u), fetchTile })) { layer.setZIndex(0); map.addLayer(layer); }
@@ -171,11 +181,11 @@
     go({ lon, lat, zoom }) { const v = map.getView(); v.animate({ center: point(lon, lat), ...(zoom && v.getZoom() < zoom ? { zoom } : {}), duration: 300 }); return {}; },
     /** The place under the cross. */
     centre() { const [lon, lat] = ol.proj.toLonLat(map.getView().getCenter()); return { lon, lat, zoom: map.getView().getZoom() }; },
-    me({ lon, lat, accuracy }) {
+    me({ lon, lat, accuracy, stale }) {
       here.clear();
       if (lon === undefined) return {};
-      if (accuracy > 0) here.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.fromCircle ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180))) : new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180)), ring: true }));
-      here.addFeature(new ol.Feature(new ol.geom.Point(point(lon, lat))));
+      if (accuracy > 0 && !stale) here.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.fromCircle ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180))) : new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180)), ring: true }));
+      here.addFeature(new ol.Feature({ geometry: new ol.geom.Point(point(lon, lat)), stale: !!stale }));
       return {};
     },
     /** What is being drawn: its corners so far, and for an area the side that would close it. */
@@ -188,16 +198,23 @@
       return {};
     },
     /** What was collected and has not been sent yet. */
-    waiting({ shapes, gone }) {
+    waiting({ shapes, gone, changed }) {
       state.gone = new Set((gone || []).map(g => `${g.layer}:${g.oid}`));
-      for (const l of state.layers.values()) hide(l);
-      waiting.clear(); for (const g of shapes || []) { try { waiting.addFeature(shape(g)); } catch { /* without a place */ } }
+      state.changed = new Map();
+      for (const c of changed || []) state.changed.set(`${c.layer}:${c.oid}`, { ...state.changed.get(`${c.layer}:${c.oid}`), ...c.attributes });
+      for (const l of state.layers.values()) settle(l);
+      waiting.clear(); for (const g of shapes || []) { try { waiting.addFeature(shape(g, { record: g.record })); } catch { /* without a place */ } }
       return {};
     },
     light({ layer, oid }) {
       lit.clear();
       const f = layer && state.layers.get(layer) && state.layers.get(layer).source && state.layers.get(layer).source.getFeatureById(oid);
-      if (f) lit.addFeature(new ol.Feature(f.getGeometry().clone()));
+      if (!f) return {};
+      lit.addFeature(new ol.Feature(f.getGeometry().clone()));
+      // The sheet covers the lower half: what it is about is put where it can be seen.
+      const view = map.getView(), [w, h] = map.getSize(), seen = ol.extent.getIntersection(f.getGeometry().getExtent(), view.calculateExtent([w, h]));
+      const middle = ol.extent.getCenter(ol.extent.isEmpty(seen) ? f.getGeometry().getExtent() : seen), at = map.getPixelFromCoordinate(middle);
+      if (at && (at[1] > h * 0.4 || at[1] < h * 0.06)) view.animate({ center: [view.getCenter()[0], middle[1] - h * 0.25 * view.getResolution()], duration: 250 });
       return {};
     },
     /** What may be changed of one feature: its row as it is now, and whether its place is one the app can change. */
@@ -228,7 +245,9 @@
 
   map.on("singleclick", event => {
     const found = [], seen = new Set();
+    let record;
     map.forEachFeatureAtPixel(event.pixel, (f, drawn) => {
+      if (f.get("record") && waiting.hasFeature(f)) { record = record || f.get("record"); return; }
       const l = [...state.layers.values()].find(x => x.source && x.parts.includes(drawn));
       if (!l || f.getId() === undefined || seen.has(`${l.id}:${f.getId()}`) || found.length >= 30) return;
       seen.add(`${l.id}:${f.getId()}`);
@@ -242,7 +261,7 @@
       found.push({ layer: l.id, layerTitle: l.title, oid: f.getId(), ...card, attachments: !!l.info.hasAttachments, lon: middle[0], lat: middle[1] });
     }, { hitTolerance: 12 });
     const [lon, lat] = ol.proj.toLonLat(event.coordinate);
-    tell("tapped", { found, lon, lat });
+    tell("tapped", { found, lon, lat, record });
   });
   map.on("pointerdrag", () => tell("dragged"));
   window.addEventListener("error", e => tell("broke", { message: e.message }));

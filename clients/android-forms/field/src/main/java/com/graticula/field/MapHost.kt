@@ -62,6 +62,10 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
     /** Whether what could not be read was out of reach, rather than refused. */
     var away by mutableStateOf(false)
     var dragged: () -> Unit = {}
+    /** A tap that is not a question about what is there: true when it was taken. */
+    var tapped: (Double, Double) -> Boolean = { _, _ -> false }
+    /** What was collected and waits, when its shape was tapped: when it was made. */
+    var record by mutableStateOf<Long?>(null)
 
     private val main = Handler(Looper.getMainLooper())
     private val asked = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
@@ -114,13 +118,13 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
         asked[id] = answer
         main.post { if (!ended) view.evaluateJavascript("window.GraticulaFieldMap && GraticulaFieldMap.call($id, ${JSONObject.quote(name)}, $body)", null) }
         val o = try { withTimeout(60_000) { answer.await() } } catch (e: TimeoutCancellationException) { throw Offline(t("The server could not be reached.")) } finally { asked.remove(id) }
-        o.optJSONObject("error")?.let { e -> if (e.optBoolean("offline")) throw Offline(t("The server could not be reached.")) else throw Refused(e.optString("message"), e.optInt("status")) }
+        o.optJSONObject("error")?.let { e -> if (e.optBoolean("offline")) throw Offline(t("The server could not be reached.")) else throw Refused(t(e.optString("message")), e.optInt("status")) }
         return o
     }
 
     private suspend fun start() {
         try {
-            val o = call("open", JSONObject().put("id", item.id))
+            val o = call("open", JSONObject().put("id", item.id).put("rtl", view.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL))
             layers = o.optJSONArray("layers").each { l ->
                 // What another server holds is looked at and not written: the person's sign-in is this organisation's.
                 val own = l.optString("url").let { it.startsWith("/") || app.api.own(it) }
@@ -144,7 +148,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
     private fun told(name: String, o: JSONObject) {
         when (name) {
             "ready" -> app.scope.launchMain { start() }
-            "tapped" -> found = o.optJSONArray("found").each { f ->
+            "tapped" -> if (tapped(o.getDouble("lon"), o.getDouble("lat"))) return else if (o.has("record")) record = o.getLong("record") else found = o.optJSONArray("found").each { f ->
                 Found(f.getString("layer"), f.optString("layerTitle"), f.getLong("oid"), f.optString("title"), f.optJSONArray("parts").each { p -> Part(p.optStringOrNull("title"), p.optStringOrNull("text"), p.optJSONArray("rows").each { Row(it.optString("label"), it.optString("value"), it.optStringOrNull("link")) }) },
                     f.optInt("left"), f.optBoolean("attachments"), f.getDouble("lon"), f.getDouble("lat"))
             }

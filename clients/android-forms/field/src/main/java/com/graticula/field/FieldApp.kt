@@ -122,6 +122,9 @@ class FieldApp : Application() {
 
     // --------------------------------------------------------------------------------------- what was collected (ADR-399 §5.4)
 
+    /** Whose what is collected is. A sign-in that ended has not made it somebody else's: it stays theirs until they sign out or another signs in. */
+    val person: String get() = if (account.signedIn && account.username != null) who.also { if (prefs.getString("person", null) != it) prefs.edit().putString("person", it).apply() } else prefs.getString("person", null) ?: who
+
     private val delivering = Mutex()
     private val count = MutableStateFlow(0)
     /** Changes whenever what was collected does, so that a screen reads it again. */
@@ -129,9 +132,10 @@ class FieldApp : Application() {
     fun collectedChanged() = count.update { it + 1 }
 
     /** What this person collected and has not been sent; another's stays for them. */
-    fun waiting() = store.outbox().filter { it.json.optString("who") == who }
+    fun waiting() = store.outbox().filter { it.json.optString("who") == person }
 
-    private suspend fun deliver(k: Store.Kept) = api.send(k.json) { store.save(k) }
+    /** Never sent without the person's name: a layer open to everyone would take it from nobody. */
+    private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); api.send(k.json) { store.save(k) } }
     private fun ended(e: Refused) = e.code == 498 || e.code == 499 || e.code == 401 || !account.signedIn
 
     /** Sends one that was just kept. Without a connection or a sign-in it waits, and [Offline] says so. */

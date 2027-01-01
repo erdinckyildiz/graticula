@@ -52,7 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedButton
+import com.graticula.mobile.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -124,6 +124,8 @@ class Ctx(
     val positions: MutableMap<String, Float>,
     /** The question whose place was given on the map the form was opened from. */
     val onMap: String? = null,
+    /** Gives that place again on the map: the place as it is, and who is told the new one. */
+    val toMap: ((String, (String) -> Unit) -> Unit)? = null,
 )
 
 /**
@@ -137,6 +139,8 @@ class Filling(
     val mark: (JSONObject) -> Unit = {},
     /** Opened from a map, where the place of the record was given: it is shown in a line, and its points when they are to be changed. */
     val fromMap: Boolean = false,
+    /** Points at a place on that map again, and whether the map is in front of the form meanwhile. */
+    val toMap: ((String, (String) -> Unit) -> Unit)? = null, val behind: Boolean = false,
 )
 
 /** What a form's own rules answered: the state of its parts, the answers they gave, and what could not be calculated. */
@@ -225,9 +229,9 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         }
     }
 
-    androidx.activity.compose.BackHandler { leaving() }
+    androidx.activity.compose.BackHandler(enabled = !app.behind) { leaving() }
 
-    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions, if (app.fromMap) form.layers.firstOrNull { it.repeat.isEmpty() }?.location else null)
+    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions, if (app.fromMap) form.layers.firstOrNull { it.repeat.isEmpty() }?.location else null, app.toMap)
 
     Scaffold(
         containerColor = Page,
@@ -250,8 +254,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                         )
                     }
                     Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp)) {
-                        if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(app.submit ?: t("Submit"), fontSize = 16.sp)
+                        Label(app.submit ?: t("Submit"), sending)
                     }
                 }
             }
@@ -288,7 +291,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         AlertDialog(
             onDismissRequest = { refused = null; if (!stays) app.leave() },
             title = { Text(t("Not sent")) },
-            text = { Text(if (msg == t("It is no longer on the server, so your changes cannot be sent. Someone has deleted it.")) msg else if (stays) t("{0}\n\nYour answers are still here: correct them and send again.", msg) else t("{0}\n\nIt is kept in the Outbox.", msg)) },
+            text = { Text(if (msg == t("It is no longer on the server, so your changes cannot be sent. Someone has deleted it.")) msg else if (stays) t("{0}\n\nYour answers are still here: correct them and send again.", msg) else t("{0}\n\nIt is kept on this phone and waits to be sent.", msg)) },
             confirmButton = { TextButton(onClick = { refused = null; if (!stays) app.leave() }) { Text(t("OK")) } },
         )
     }
@@ -423,7 +426,7 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                 "range" -> Box(group) { RangeField(q, value, readOnly) { set(it) } }
                 "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
                 "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
-                "geopoint" -> Box(group) { GeopointField(value, readOnly) { set(it) } }
+                "geopoint" -> Box(group) { GeopointField(value, readOnly, required, c.toMap?.takeIf { c.onMap == q.name && inst.parent == null }) { set(it) } }
                 "geotrace", "geoshape" -> {
                     var folded by remember { mutableStateOf(c.onMap == q.name && inst.parent == null && Vertices.parse(value).size >= Vertices.needed(q.type)) }
                     if (folded) Column(group) {
@@ -583,7 +586,7 @@ private fun DateField(q: Question, value: String, readOnly: Boolean, set: (Strin
 
 /** A point from the device's own location, `lat lon alt accuracy` as XLSForm stores a geopoint. */
 @Composable
-private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Unit) {
+private fun GeopointField(value: String, readOnly: Boolean, required: Boolean, toMap: ((String, (String) -> Unit) -> Unit)?, set: (String) -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
     val locator = rememberLocator(failed = { note = it }) { loc ->
         note = null
@@ -599,13 +602,14 @@ private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Uni
             Spacer(Modifier.height(8.dp))
         }
         if (!readOnly) Buttons {
+            if (toMap != null) OutlinedButton(onClick = { note = null; toMap(value, set) }, enabled = !locator.busy, shape = RoundedCornerShape(10.dp)) { Text(t("Change on the map")) }
             OutlinedButton(onClick = { note = null; locator.start() }, enabled = !locator.busy, shape = RoundedCornerShape(10.dp)) {
                 if (locator.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Outlined.MyLocation, null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (p.size >= 2) t("Update my position") else t("Use my position"))
+                Text(if (p.size >= 2) (if (toMap != null) t("Use my position instead") else t("Update my position")) else t("Use my position"))
             }
-            if (p.size >= 2) TextButton(onClick = { set("") }) { Text(t("Clear")) }
+            if (p.size >= 2 && !(required && toMap != null)) TextButton(onClick = { set("") }) { Text(t("Clear")) }
         }
         Said(note ?: "", bad = true)
     }

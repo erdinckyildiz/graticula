@@ -19307,5 +19307,13 @@
 "They see the people above on the map, and where they were. Write a name or a user name.": "Yukarıdaki kişileri haritada görürler, nerelerde bulunduklarını da. Ad ya da kullanıcı adı yazın.",
 "Where somebody is at work is personal data. Tell people before you turn this on, and check what the law requires of your organization.": "Birinin iş sırasında nerede olduğu kişisel veridir. Bunu açmadan önce insanlara haber verin ve yasanın kurumunuzdan ne istediğine bakın.",
 "Write the member's name or user name.": "Üyenin adını ya da kullanıcı adını yazın.",
-"{0} of {1} people sharing now": "{1} kişiden {0} tanesi şu anda paylaşıyor"
+"{0} of {1} people sharing now": "{1} kişiden {0} tanesi şu anda paylaşıyor",
+"Map · Graticula Field": "Harita · Graticula Field",
+"Open your maps in Studio": "Haritalarınızı Studio'da açın",
+"Photo": "Fotoğraf",
+"The map has no such layer.": "Haritada böyle bir katman yok.",
+"This feature is no longer there.": "Bu detay artık yok.",
+"This page is the map of the Graticula Field app.": "Bu sayfa Graticula Field uygulamasının haritasıdır.",
+"it has no address": "adresi yok",
+"its style names no tiles": "stili hiçbir döşeme göstermiyor"
 }

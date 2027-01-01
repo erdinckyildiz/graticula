@@ -19307,5 +19307,13 @@
 "They see the people above on the map, and where they were. Write a name or a user name.": "वे ऊपर के लोगों को मानचित्र पर देखते हैं, और वे कहाँ थे यह भी। नाम या उपयोगकर्ता नाम लिखें।",
 "Where somebody is at work is personal data. Tell people before you turn this on, and check what the law requires of your organization.": "काम पर कोई कहाँ है, यह व्यक्तिगत डेटा है। इसे चालू करने से पहले लोगों को बताएँ, और देखें कि कानून आपके संगठन से क्या माँगता है।",
 "Write the member's name or user name.": "सदस्य का नाम या उपयोगकर्ता नाम लिखें।",
-"{0} of {1} people sharing now": "{1} लोगों में से {0} अभी साझा कर रहे हैं"
+"{0} of {1} people sharing now": "{1} लोगों में से {0} अभी साझा कर रहे हैं",
+"Map · Graticula Field": "नक्शा · Graticula Field",
+"Open your maps in Studio": "अपने नक्शे Studio में खोलें",
+"Photo": "फ़ोटो",
+"The map has no such layer.": "नक्शे में ऐसी कोई लेयर नहीं है।",
+"This feature is no longer there.": "यह फ़ीचर अब मौजूद नहीं है।",
+"This page is the map of the Graticula Field app.": "यह पेज Graticula Field ऐप का नक्शा है।",
+"it has no address": "इसका कोई पता नहीं है",
+"its style names no tiles": "इसकी शैली में कोई टाइल नहीं बताई गई है"
 }

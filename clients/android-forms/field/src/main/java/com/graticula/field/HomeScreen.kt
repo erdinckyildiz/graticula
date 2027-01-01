@@ -16,6 +16,10 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.*
+import com.graticula.mobile.OutlinedButton
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
     val s by app.state.collectAsStateWithLifecycle()
     val tick by app.collected.collectAsStateWithLifecycle()
     val waiting = remember(tick, at.front) { app.waiting().size }
+    val refused = remember(tick, at.front) { app.waiting().count { it.message.isNotEmpty() } }
     var menu by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     BackHandler(enabled = at.tab != Tab.MAPS) { at.tab = Tab.MAPS }
@@ -79,8 +84,8 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
                     selected = at.tab == tab, onClick = { at.tab = tab },
                     icon = {
                         BadgedBox(badge = {
-                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = Accent, contentColor = Color.White) { Text("$waiting") }
-                            else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good)
+                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting) }) { Text("$waiting") }
+                            else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.semantics { contentDescription = t("You are sharing your location") })
                         }) { Icon(tab.icon, null) }
                     },
                     label = { Text(t(tab.word), textAlign = TextAlign.Center) },
@@ -118,12 +123,13 @@ private fun MapsTab(at: MainActivity) {
     var busy by remember { mutableStateOf(true) }
     var problem by remember { mutableStateOf<String?>(null) }
     var ended by remember { mutableStateOf(false) }
+    var away by remember { mutableStateOf(false) }
     var find by remember { mutableStateOf("") }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(turn, at.signIns) {
-        busy = true; problem = null; ended = false
+        busy = true; problem = null; ended = false; away = false
         try { list = app.api.maps().also(app::keepMaps) }
-        catch (e: Offline) { problem = t("No connection. These are the maps you last saw.").takeIf { list.isNotEmpty() } ?: t("No connection. Maps open when you are connected.") }
+        catch (e: Offline) { away = true; problem = t("No connection. Opening a map needs one; a map that is already open goes on working without it.").takeIf { list.isNotEmpty() } ?: t("No connection. Maps open when you are connected.") }
         catch (e: Refused) { ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
         busy = false
     }
@@ -135,7 +141,7 @@ private fun MapsTab(at: MainActivity) {
             problem?.let { item(key = "problem") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, if (ended) Bad else Muted); if (ended) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } else OutlinedButton(onClick = { turn++ }) { Text(t("Try again")) } } } }
             if (!busy && problem == null && list.isEmpty()) item(key = "none") { Box1 { Text(t("No maps yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("The web maps you may open appear here. They are made in Studio."), color = Muted) } }
             if (list.isNotEmpty() && shown.isEmpty()) item(key = "nothing") { Text(t("No map matches."), color = Muted) }
-            items(shown, key = { it.id }) { MapCard(app, it) { at.open = OpenMap(it) } }
+            items(shown, key = { it.id }) { MapCard(app, it, away) { at.open = OpenMap(it) } }
         }
     }
 }
@@ -149,13 +155,14 @@ private fun Pulled(busy: Boolean, again: () -> Unit, content: @Composable BoxSco
 private val pictures = android.util.LruCache<String, ImageBitmap>(100)
 
 @Composable
-private fun MapCard(app: FieldApp, item: MapItem, open: () -> Unit) {
+private fun MapCard(app: FieldApp, item: MapItem, away: Boolean, open: () -> Unit) {
     val picture by produceState(pictures[item.id], item.id) {
         if (value == null) value = runCatching { app.api.thumbnail(item) }.getOrNull()?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) }?.asImageBitmap()?.also { pictures.put(item.id, it) }
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+    // Without a connection it cannot be opened, and it does not look as if it could.
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (away) Page else Color.White), border = if (away) androidx.compose.foundation.BorderStroke(1.dp, Line) else null, shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(84.dp, 56.dp).clip(RoundedCornerShape(8.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(84.dp, 56.dp).alpha(if (away) 0.45f else 1f).clip(RoundedCornerShape(8.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
                 picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Icon(Icons.Outlined.Map, null, tint = Accent)
             }
             Spacer(Modifier.width(14.dp))
@@ -178,34 +185,37 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
     var busy by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
     var discarding by remember { mutableStateOf<Store.Kept?>(null) }
-    val drafts = remember(tick, again, at.front) { app.store.drafts().filter { it.json.optString("who") == app.who } }
+    val drafts = remember(tick, again, at.front) { app.store.drafts().filter { it.json.optString("who") == app.person } }
     val waiting = remember(tick, again, at.front) { app.waiting().sortedBy { it.created } }
-    val sent = remember(tick, again, at.front) { app.store.sent().filter { it.json.optString("who") == app.who } }
+    val sent = remember(tick, again, at.front) { app.store.sent().filter { it.json.optString("who") == app.person } }
     fun send() {
         busy = true; said = null
         at.launch {
             val reached = app.deliverAll(all = true)
             busy = false; again++
-            said = if (!reached) t("No connection. What waits is sent when there is one.") else if (!app.account.signedIn) t("Your sign-in has ended. Sign in again.") else null
+            said = if (!reached) t("No connection. What waits is sent when there is one.") else null
         }
     }
     fun open(k: Store.Kept, draft: String) { mapOf(k)?.let { at.open = OpenMap(it, draft) } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (drafts.isEmpty() && waiting.isEmpty() && sent.isEmpty()) item { Box1 { Text(t("Nothing collected yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("Open a map and press Add. What you collect waits here until it is sent."), color = Muted) } }
-        said?.let { item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, Muted); if (!app.account.signedIn) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } } } }
+        if (!app.account.signedIn) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(t("Your sign-in has ended. Sign in again.")); OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } } }
         if (waiting.isNotEmpty()) {
             item { Heading(t("Waiting to be sent")) }
+            item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = ::send, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { com.graticula.mobile.Label(t("Send now"), busy) }
+                said?.let { Note(it, Ink) }
+            } }
             items(waiting, key = { it.file.path }) { k ->
                 Record(k, k.created) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (k.message.isNotEmpty() && k.json.has("answers") && !app.store.arrived(k) && mapOf(k) != null) TextButton(onClick = { app.store.reopen(k)?.let { open(k, it); app.collectedChanged() } }) { Text(t("Correct")) }
-                        TextButton(onClick = { discarding = k }, enabled = !busy) { Text(t("Discard"), color = Bad) }
+                        TextButton(onClick = { discarding = k }, enabled = !busy) { Text(if (k.json.optBoolean("deletes")) t("Cancel deletion") else t("Delete record"), color = Bad) }
                     }
                 }
             }
-            item { Button(onClick = ::send, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp) else Text(t("Send now"), fontSize = 16.sp) } }
         }
         if (drafts.isNotEmpty()) {
             item { Heading(t("Drafts")) }
@@ -213,7 +223,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                 Record(k, k.json.optLong("saved")) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (mapOf(k) != null) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Go on")) }
-                        TextButton(onClick = { discarding = k }) { Text(t("Discard"), color = Bad) }
+                        TextButton(onClick = { discarding = k }) { Text(t("Delete record"), color = Bad) }
                     }
                 }
             }
@@ -224,13 +234,20 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
         }
     }
 
-    discarding?.let { k ->
+    discarding?.let { k -> DiscardDialog(k, { discarding = null }) { app.store.discard(k); discarding = null; app.collectedChanged() } }
+}
+
+/** Asks before something that was not sent is given up: a record, or the wish to delete one, which are not the same. */
+@Composable
+fun DiscardDialog(k: Store.Kept, close: () -> Unit, discard: () -> Unit) {
+    val deletes = k.json.optBoolean("deletes")
+    run {
         AlertDialog(
-            onDismissRequest = { discarding = null },
-            title = { Text(t("Discard this record?")) },
-            text = { Text(t("“{0}” is deleted from this phone and is not sent.", k.json.optString("title"))) },
-            confirmButton = { TextButton(onClick = { app.store.discard(k); discarding = null; app.collectedChanged() }) { Text(t("Discard"), color = Bad) } },
-            dismissButton = { TextButton(onClick = { discarding = null }) { Text(t("Cancel")) } },
+            onDismissRequest = close,
+            title = { Text(if (deletes) t("Cancel this deletion?") else t("Delete this record?")) },
+            text = { Text(if (deletes) t("“{0}” is not deleted and stays on the map.", k.json.optString("title")) else t("“{0}” is deleted from this phone and is not sent.", k.json.optString("title"))) },
+            confirmButton = { TextButton(onClick = discard) { Text(if (deletes) t("Cancel deletion") else t("Delete record"), color = if (deletes) Accent else Bad) } },
+            dismissButton = { TextButton(onClick = close) { Text(if (deletes) t("Go back") else t("Cancel")) } },
         )
     }
 }
@@ -241,7 +258,7 @@ private fun Heading(words: String) = Text(words, fontWeight = FontWeight.SemiBol
 @Composable
 private fun Record(k: Store.Kept, at: Long, more: @Composable ColumnScope.() -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val what = if (k.json.optBoolean("deletes")) t("Deleted") else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else null
+        val what = if (k.json.optBoolean("deletes")) t("Deleted") else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else if (k.json.has("layers")) t("Added") else null
         Text(k.json.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
         Text(listOfNotNull(what, mapOf(k)?.title, moment(at)).joinToString(" · "), color = Muted, fontSize = 14.sp)
         more()

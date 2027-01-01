@@ -10,6 +10,9 @@ import com.graticula.mobile.Words
  */
 object Strings {
     private val tr = mapOf(
+        "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nBu telefonda duruyor ve gönderilmeyi bekliyor.",
+        "Use my position instead" to "Yerine konumumu kullan",
+        "Change on the map" to "Haritada değiştir",
         "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "Bu formun kuralları okunamadı, bu yüzden henüz gönderilemez. Yanıtlarınız saklandı.",
         "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nYanıtlarınız duruyor: düzeltip yeniden gönderin.",
         "Choose" to "Seçin",
@@ -48,6 +51,7 @@ object Strings {
         "Outbox" to "Giden kutusu",
         "Refresh" to "Yenile",
         "It is no longer on the server, so your changes cannot be sent. Someone has deleted it." to "Artık sunucuda yok, bu yüzden değişiklikleriniz gönderilemiyor. Başka biri silmiş.",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type." to "Hesabınız yalnızca görüntüleyebilir; bu yüzden yalnızca herkesle paylaşılan formları doldurabilir. Bu formu doldurmak için bir yöneticiden hesabınızın rolünü ya da kullanıcı türünü değiştirmesini isteyin.",
         "Refused." to "Reddedildi.",
         "Remove" to "Kaldır",
         "Saved in the Outbox" to "Giden kutusuna kaydedildi",
@@ -84,7 +88,6 @@ object Strings {
         "Public forms only." to "Yalnız herkese açık formlar.",
         "More" to "Daha fazla",
         "Accuracy ±{0} m" to "Doğruluk ±{0} m",
-        "{0}\n\nIt is kept in the Outbox." to "{0}\n\nGiden kutusunda tutuluyor.",
         "“{0}”, a {1} question" to "“{0}”, {1} sorusu",
         "The function {0}()" to "{0}() işlevi",
         "The list {0}, which was not uploaded with the form or could not be read" to "{0} listesi; formla birlikte yüklenmemiş ya da okunamadı",
@@ -196,6 +199,9 @@ object Strings {
     )
 
     private val de = mapOf(
+        "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nEs bleibt auf diesem Telefon und wartet auf das Senden.",
+        "Use my position instead" to "Stattdessen meinen Standort verwenden",
+        "Change on the map" to "Auf der Karte ändern",
         "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "Die Regeln dieses Formulars konnten nicht gelesen werden, daher kann es noch nicht gesendet werden. Ihre Antworten bleiben erhalten.",
         "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nIhre Antworten sind noch da: Korrigieren Sie sie und senden Sie erneut.",
         "Choose" to "Auswählen",
@@ -234,6 +240,7 @@ object Strings {
         "Outbox" to "Postausgang",
         "Refresh" to "Aktualisieren",
         "It is no longer on the server, so your changes cannot be sent. Someone has deleted it." to "Er ist nicht mehr auf dem Server, daher können Ihre Änderungen nicht gesendet werden. Jemand hat ihn gelöscht.",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type." to "Ihr Konto darf nur ansehen, daher füllt es nur Formulare aus, die mit allen geteilt sind. Um dieses auszufüllen, bitten Sie einen Administrator, die Rolle oder den Benutzertyp Ihres Kontos zu ändern.",
         "Refused." to "Abgelehnt.",
         "Remove" to "Entfernen",
         "Saved in the Outbox" to "Im Postausgang gespeichert",
@@ -270,7 +277,6 @@ object Strings {
         "Public forms only." to "Nur öffentliche Formulare.",
         "More" to "Mehr",
         "Accuracy ±{0} m" to "Genauigkeit ±{0} m",
-        "{0}\n\nIt is kept in the Outbox." to "{0}\n\nEs bleibt im Postausgang.",
         "“{0}”, a {1} question" to "„{0}“, eine Frage vom Typ {1}",
         "The function {0}()" to "Die Funktion {0}()",
         "The list {0}, which was not uploaded with the form or could not be read" to "Die Liste {0}, die nicht mit dem Formular hochgeladen wurde oder nicht gelesen werden konnte",
@@ -382,6 +388,9 @@ object Strings {
     )
 
     private val es = mapOf(
+        "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nSe guarda en este teléfono y está pendiente de envío.",
+        "Use my position instead" to "Usar mi posición en su lugar",
+        "Change on the map" to "Cambiar en el mapa",
         "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "No se pudieron leer las reglas de este formulario, así que aún no se puede enviar. Sus respuestas se conservan.",
         "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nSus respuestas siguen aquí: corríjalas y envíelas de nuevo.",
         "Choose" to "Elegir",
@@ -420,6 +429,7 @@ object Strings {
         "Outbox" to "Bandeja de salida",
         "Refresh" to "Actualizar",
         "It is no longer on the server, so your changes cannot be sent. Someone has deleted it." to "Ya no está en el servidor, por lo que sus cambios no se pueden enviar. Alguien lo ha eliminado.",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type." to "Su cuenta solo puede ver, así que solo rellena formularios compartidos con todos. Para rellenar este, pida a un administrador que cambie el rol o el tipo de usuario de su cuenta.",
         "Refused." to "Rechazado.",
         "Remove" to "Quitar",
         "Saved in the Outbox" to "Guardado en la bandeja de salida",
@@ -456,7 +466,6 @@ object Strings {
         "Public forms only." to "Solo formularios públicos.",
         "More" to "Más",
         "Accuracy ±{0} m" to "Precisión ±{0} m",
-        "{0}\n\nIt is kept in the Outbox." to "{0}\n\nSe guarda en la bandeja de salida.",
         "“{0}”, a {1} question" to "«{0}», una pregunta de tipo {1}",
         "The function {0}()" to "La función {0}()",
         "The list {0}, which was not uploaded with the form or could not be read" to "La lista {0}, que no se subió con el formulario o no se pudo leer",
@@ -568,6 +577,9 @@ object Strings {
     )
 
     private val ar = mapOf(
+        "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nيبقى على هذا الهاتف في انتظار الإرسال.",
+        "Use my position instead" to "استخدام موقعي بدلًا منه",
+        "Change on the map" to "تغيير على الخريطة",
         "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "تعذّرت قراءة قواعد هذا النموذج، لذا لا يمكن إرساله بعد. إجاباتك محفوظة.",
         "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nإجاباتك ما زالت هنا: صحّحها وأرسلها مرة أخرى.",
         "Choose" to "اختر",
@@ -606,6 +618,7 @@ object Strings {
         "Outbox" to "صندوق الصادر",
         "Refresh" to "تحديث",
         "It is no longer on the server, so your changes cannot be sent. Someone has deleted it." to "لم يعد موجودًا على الخادم، لذلك لا يمكن إرسال تغييراتك. لقد حذفه شخص آخر.",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type." to "يمكن لحسابك العرض فقط، لذا لا يعبّئ إلا النماذج المشتركة مع الجميع. لتعبئة هذا النموذج، اطلب من المسؤول تغيير دور حسابك أو نوع المستخدم.",
         "Refused." to "مرفوض.",
         "Remove" to "إزالة",
         "Saved in the Outbox" to "حُفظ في صندوق الصادر",
@@ -641,8 +654,7 @@ object Strings {
         "Saved {0}" to "حُفظ {0}",
         "Public forms only." to "النماذج العامة فقط.",
         "More" to "المزيد",
-        "Accuracy ±{0} m" to "الدقة ±{0} م",
-        "{0}\n\nIt is kept in the Outbox." to "{0}\n\nيبقى في صندوق الصادر.",
+        "Accuracy ±{0} m" to "الدقة \u2066±{0}\u2069 م",
         "“{0}”, a {1} question" to "«{0}»، سؤال من نوع {1}",
         "The function {0}()" to "الدالة {0}()",
         "The list {0}, which was not uploaded with the form or could not be read" to "قائمة {0}، التي لم تُرفع مع النموذج أو تعذّرت قراءتها",
@@ -754,6 +766,9 @@ object Strings {
     )
 
     private val hi = mapOf(
+        "{0}\n\nIt is kept on this phone and waits to be sent." to "{0}\n\nयह इस फ़ोन पर है और भेजे जाने की प्रतीक्षा में है।",
+        "Use my position instead" to "इसके बजाय मेरी स्थिति लें",
+        "Change on the map" to "नक्शे पर बदलें",
         "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "इस फ़ॉर्म के नियम नहीं पढ़े जा सके, इसलिए इसे अभी नहीं भेजा जा सकता। आपके उत्तर सुरक्षित हैं।",
         "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nआपके उत्तर यहीं हैं: उन्हें ठीक करके फिर भेजें।",
         "Choose" to "चुनें",
@@ -792,6 +807,7 @@ object Strings {
         "Outbox" to "आउटबॉक्स",
         "Refresh" to "रीफ़्रेश करें",
         "It is no longer on the server, so your changes cannot be sent. Someone has deleted it." to "यह अब सर्वर पर नहीं है, इसलिए आपके बदलाव नहीं भेजे जा सकते। किसी ने इसे हटा दिया है।",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type." to "आपका खाता केवल देख सकता है, इसलिए वह केवल सबके साथ साझा किए गए फ़ॉर्म भरता है। इसे भरने के लिए किसी व्यवस्थापक से अपने खाते की भूमिका या उपयोगकर्ता प्रकार बदलने को कहें।",
         "Refused." to "अस्वीकार किया गया।",
         "Remove" to "हटाएँ",
         "Saved in the Outbox" to "आउटबॉक्स में सहेजा गया",
@@ -828,7 +844,6 @@ object Strings {
         "Public forms only." to "केवल सार्वजनिक फ़ॉर्म।",
         "More" to "और",
         "Accuracy ±{0} m" to "सटीकता ±{0} मी",
-        "{0}\n\nIt is kept in the Outbox." to "{0}\n\nयह आउटबॉक्स में रखा गया है।",
         "“{0}”, a {1} question" to "“{0}”, एक {1} प्रश्न",
         "The function {0}()" to "फ़ंक्शन {0}()",
         "The list {0}, which was not uploaded with the form or could not be read" to "सूची {0}, जो फ़ॉर्म के साथ अपलोड नहीं हुई या पढ़ी नहीं जा सकी",

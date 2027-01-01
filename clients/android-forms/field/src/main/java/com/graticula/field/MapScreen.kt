@@ -39,6 +39,11 @@ import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material3.*
+import com.graticula.mobile.OutlinedButton
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.background
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,21 +88,29 @@ import org.json.JSONObject
 import java.io.File
 
 /** What is being placed on the map before its form opens: its corners so far. */
-private class Placing(val offer: Offer, val points: List<Vertex> = emptyList(), /** The point that is being put elsewhere. */ val moving: Found? = null) { val area get() = offer.place == "geoshape"; val point get() = offer.place == "geopoint" }
+private class Placing(val offer: Offer, val points: List<Vertex> = emptyList(), /** The point that is being put elsewhere. */ val moving: Found? = null, /** The answer of the form behind the map that is given again. */ val answer: ((String) -> Unit)? = null) { val area get() = offer.place == "geoshape"; val point get() = offer.place == "geopoint" }
 
 private fun Context.located() = allowed(Manifest.permission.ACCESS_FINE_LOCATION) || allowed(Manifest.permission.ACCESS_COARSE_LOCATION)
 
-/** The phone's position while the map is on the screen, and not a moment longer. Null until there is one. */
+/** Where the phone last was, and whether that is where it is now. */
+private class Seen(val place: Location?, val fresh: Boolean) { val now get() = place?.takeIf { fresh } }
+
+/** A position older than this is where the phone was: it is drawn so, and nothing is placed at it. */
+private const val FRESH = 15_000_000_000L
+
+/** The phone's position while the map is on the screen, and not a moment longer. Nothing until there is one, nor after the phone was put away. */
 @Composable
-private fun rememberPosition(may: Boolean): Location? {
+private fun rememberPosition(may: Boolean): Seen {
     val context = LocalContext.current
     var place by remember { mutableStateOf<Location?>(null) }
+    var clock by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtimeNanos()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3_000); clock = android.os.SystemClock.elapsedRealtimeNanos() } }
     LifecycleResumeEffect(may) {
         val lm = context.getSystemService(LocationManager::class.java)
         val heard = LocationListenerCompat { l ->
             val before = place
             // A rough position does not take the place of a good one that is still fresh.
-            if (before == null || l.time - before.time > 10_000 || l.accuracy <= before.accuracy * 1.5f) place = l
+            if (before == null || l.time - before.time > 10_000 || l.accuracy <= before.accuracy * 1.5f) { place = l; clock = android.os.SystemClock.elapsedRealtimeNanos() }
         }
         if (may) {
             val ask = LocationRequestCompat.Builder(2_000).setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY).build()
@@ -106,9 +119,9 @@ private fun rememberPosition(may: Boolean): Location? {
                 try { LocationManagerCompat.requestLocationUpdates(lm, p, ask, ContextCompat.getMainExecutor(context), heard) } catch (e: SecurityException) { /* this one is not permitted; the other may be */ }
             }
         }
-        onPauseOrDispose { if (may) LocationManagerCompat.removeUpdates(lm, heard) }
+        onPauseOrDispose { if (may) LocationManagerCompat.removeUpdates(lm, heard); place = null }
     }
-    return place
+    return Seen(place, place?.let { clock - it.elapsedRealtimeNanos < FRESH } == true)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +133,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     val host = remember { MapHost(at, app, open.item) }
     DisposableEffect(Unit) { onDispose { host.end() } }
     val snack = remember { SnackbarHostState() }
-    fun say(words: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(words) } }
+    fun say(words: String, undo: (() -> Unit)? = null) { scope.launch { snack.currentSnackbarData?.dismiss(); if (snack.showSnackbar(words, if (undo != null) t("Undo") else null, duration = if (undo != null) SnackbarDuration.Long else SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo?.invoke() } }
 
     var forms by remember { mutableStateOf<Map<String, List<FormDoc>>>(emptyMap()) }
     var placing by remember { mutableStateOf<Placing?>(null) }
@@ -128,15 +141,17 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     var adding by remember { mutableStateOf(false) }
     var layers by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Found?>(null) }
+    var discarding by remember { mutableStateOf<com.graticula.forms.Store.Kept?>(null) }
     var dropping by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(false) }
     var may by remember(at.front) { mutableStateOf(context.located()) }
-    val position = rememberPosition(may)
+    val seen = rememberPosition(may)
+    val position = seen.now
     val tick by app.collected.collectAsStateWithLifecycle()
 
     /** What is being placed from now on; its corners are on the phone from the first. */
-    fun place(p: Placing?) { placing = p; app.sketch = p?.takeIf { it.points.isNotEmpty() }?.let { Collecting.sketch(app.who, open.item.id, it.offer, it.points) } }
+    fun place(p: Placing?) { placing = p; app.sketch = p?.takeIf { it.points.isNotEmpty() }?.let { Collecting.sketch(app.person, open.item.id, it.offer, it.points) } }
     /** Out of placing: corners are not thrown away without a word. */
     fun stopPlacing() { if (placing?.points.isNullOrEmpty()) place(null) else dropping = true }
 
@@ -149,17 +164,19 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     fun quietly(name: String, body: JSONObject = JSONObject()) { scope.launch { runCatching { host.call(name, body) } } }
 
     val offers = remember(host.layers, forms) { Collecting.offers(host.layers, forms) }
-    LaunchedEffect(offers) { if (placing == null && filled == null) app.sketch?.let { Collecting.resume(it, app.who, open.item.id, offers) }?.let { (offer, points) -> placing = Placing(offer, points); points.last().let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) } } }
+    LaunchedEffect(offers) { if (placing == null && filled == null) app.sketch?.let { Collecting.resume(it, app.person, open.item.id, offers) }?.let { (offer, points) -> placing = Placing(offer, points); points.last().let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) } } }
     host.dragged = { following = false }
+    // While something is placed a tap says where: the map goes there, and the cross is on it.
+    host.tapped = { lon, lat -> (placing != null).also { if (it) { following = false; quietly("go", JSONObject().put("lon", lon).put("lat", lat)) } } }
 
     LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready) runCatching { Collecting.forms(app, host.layers) }.onSuccess { forms = it } }
-    LaunchedEffect(tick, host.state) { if (host.state == MapHost.State.Ready) runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(app.waiting().map { it.json }, open.item.id)).put("gone", Collecting.gone(app.waiting().map { it.json }, open.item.id))) } }
-    LaunchedEffect(position, host.state) {
-        val p = position ?: return@LaunchedEffect
+    LaunchedEffect(tick, host.state) { if (host.state == MapHost.State.Ready) runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(app.waiting().map { it.json }, open.item.id)).put("gone", Collecting.gone(app.waiting().map { it.json }, open.item.id)).put("changed", Collecting.changed(app.waiting().map { it.json }, open.item.id))) } }
+    LaunchedEffect(seen.place, seen.fresh, host.state) {
         if (host.state != MapHost.State.Ready) return@LaunchedEffect
+        val p = seen.place ?: run { runCatching { host.call("me") }; return@LaunchedEffect }
         runCatching {
-            host.call("me", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("accuracy", p.accuracy.toDouble()))
-            if (following) host.call("go", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("zoom", 16))
+            host.call("me", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("accuracy", p.accuracy.toDouble()).put("stale", !seen.fresh))
+            if (following && seen.fresh) host.call("go", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("zoom", 16))
         }
     }
     LaunchedEffect(placing, host.state) {
@@ -179,7 +196,17 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     }
     fun choose(offer: Offer) { adding = false; if (offer.place == null) fill(offer, emptyList()) else place(Placing(offer)) }
 
-    fun edit(f: Found) = work {
+    /** A draft opened over this map. Its form is on the phone, so it does not wait for the map. */
+    fun resume(name: String) {
+        val json = app.store.drafts().firstOrNull { it.file.nameWithoutExtension == name }?.json ?: return
+        val doc = app.store.form(json.optString("formId"))?.let { runCatching { FormDoc.parse(it) }.getOrNull() }
+        if (doc == null) say(t("The form of this draft is no longer on this phone.")) else filled = Filled(doc, json.optString("layer"), json.optBoolean("arcade"), json.optJSONObject("original"), name) {}
+    }
+    /** What waits is taken back to be changed, so that one feature has one record. */
+    fun again(k: com.graticula.forms.Store.Kept) { app.store.reopen(k)?.let { resume(it); app.collectedChanged() } }
+    fun edit(f: Found) {
+        app.waiting().firstOrNull { it.json.has("answers") && !app.store.arrived(it) && Collecting.concerns(it.json, open.item.id, f.layer, f.oid) }?.let { host.found = emptyList(); again(it); return }
+        work {
         val layer = host.layers.first { it.id == f.layer }
         val row = host.call("feature", JSONObject().put("layer", f.layer).put("oid", f.oid))
         val attributes = row.getJSONObject("attributes")
@@ -193,12 +220,13 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         }
         filled = Filled(doc, layer.id, arcade, attributes, null) { it.edit(attributes, place ?: if (noGeometry) "" else null, f.oid, row.getString("oidField")) }
         host.found = emptyList()
+        }
     }
 
     /** A change that needs no form, kept and sent as one that has: without a connection it waits. */
-    suspend fun send(record: JSONObject, layer: LayerInfo, sent: String, later: String) {
-        val kept = app.store.queue(record.put("who", app.who).put("map", open.item.json()).put("layer", layer.id))
-        try { app.sendKept(kept); app.store.markSent(kept); say(sent) }
+    suspend fun send(record: JSONObject, layer: LayerInfo, sent: String, later: String, undo: (() -> Unit)? = null) {
+        val kept = app.store.queue(record.put("who", app.person).put("map", open.item.json()).put("layer", layer.id))
+        try { app.sendKept(kept); app.store.markSent(kept); say(sent, undo) }
         catch (e: Offline) { say(later) }
         catch (e: Refused) { app.store.discard(kept); throw e }
         finally { app.collectedChanged() }
@@ -216,17 +244,23 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     }
     /** The place of a point is known: its form opens, or the point that was there moves to it. */
     fun placed(p: Placing, v: Vertex) {
+        p.answer?.let { place(null); it(Collecting.place(listOf(v))); return }
         val f = p.moving ?: return fill(p.offer, listOf(v))
-        work { place(null); send(Collecting.move(f.title, p.offer.layer.url, p.offer.layer.oidField, f.oid, v), p.offer.layer, t("Moved."), t("Kept on this phone. It is sent when there is a connection.")) }
+        fun to(v: Vertex, undo: (() -> Unit)?) = work { send(Collecting.move(f.title, p.offer.layer.url, p.offer.layer.oidField, f.oid, v), p.offer.layer, t("Moved."), t("Kept on this phone. It is sent when there is a connection."), undo) }
+        place(null)
+        to(v) { to(Vertex(f.lat, f.lon), null) }
     }
 
-    // The draft this map was opened to finish. Its form is on the phone, so it does not wait for the map.
-    LaunchedEffect(Unit) {
-        val name = open.draft ?: return@LaunchedEffect
-        val json = app.store.drafts().firstOrNull { it.file.nameWithoutExtension == name }?.json ?: return@LaunchedEffect
-        val doc = app.store.form(json.optString("formId"))?.let { runCatching { FormDoc.parse(it) }.getOrNull() }
-        if (doc == null) say(t("The form of this draft is no longer on this phone.")) else filled = Filled(doc, json.optString("layer"), json.optBoolean("arcade"), json.optJSONObject("original"), name) {}
+    /** The place of the form's record given again on the map: the form waits behind it with its answers. */
+    fun replace(layer: String, title: String, now: String, answer: (String) -> Unit) {
+        val l = host.layers.firstOrNull { it.id == layer }
+        if (l == null) { say(t("The map is not open yet.")); return }
+        place(Placing(Offer(l, title, null, null), answer = answer))
+        com.graticula.forms.Vertices.parse(now).firstOrNull()?.let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) }
     }
+
+    // The draft this map was opened to finish.
+    LaunchedEffect(Unit) { open.draft?.let { resume(it) } }
 
     LaunchedEffect(host.found) { val f = host.found.firstOrNull(); if (f != null && placing == null) following = false }
 
@@ -241,14 +275,16 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
 
     BackHandler { if (placing != null) stopPlacing() else at.open = null }
 
+    // The map is in front of an open form while the form's place is given on it.
+    val front = filled == null || placing?.answer != null
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            modifier = if (filled != null) Modifier.clearAndSetSemantics {} else Modifier,
+            modifier = if (!front) Modifier.clearAndSetSemantics {} else Modifier,
             containerColor = Page,
             snackbarHost = { SnackbarHost(snack) },
             // This button hides its words from a screen reader and leaves the saying to its icon.
             floatingActionButton = {
-                if (host.state == MapHost.State.Ready && placing == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
+                if (host.state == MapHost.State.Ready && placing == null && filled == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
                     onClick = { if (offers.size == 1) choose(offers[0]) else adding = true }, containerColor = Accent, contentColor = Color.White,
                     icon = { Icon(Icons.Filled.Add, t("Add")) }, text = { Text(t("Add")) },
                 )
@@ -275,6 +311,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 key(host.view) { AndroidView(factory = { host.view.also { v -> (v.parent as? android.view.ViewGroup)?.removeView(v) } }, modifier = Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape)) }
+                if (working) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).semantics { contentDescription = t("Working…"); liveRegion = LiveRegionMode.Polite }, color = Accent, trackColor = AccentSoft)
                 when (val s = host.state) {
                     is MapHost.State.Loading -> Surface(Modifier.align(Alignment.TopCenter).padding(16.dp), shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent); Spacer(Modifier.width(10.dp)); Text(t("Opening the map…"), color = Ink) }
@@ -301,7 +338,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                             MapButton(Icons.Filled.Add, t("Zoom in")) { quietly("zoom", JSONObject().put("by", 1)) }
                             MapButton(Icons.Filled.Remove, t("Zoom out")) { quietly("zoom", JSONObject().put("by", -1)) }
                             MapButton(Icons.Outlined.Home, t("The map's own view")) { following = false; quietly("home") }
-                            MapButton(if (position == null) Icons.Outlined.LocationSearching else Icons.Outlined.MyLocation, t("My location"), if (following) Accent else Ink) { mine() }
+                            MapButton(if (position == null) Icons.Outlined.LocationSearching else Icons.Outlined.MyLocation, t("My location"), following) { mine() }
                         }
                     }
                 }
@@ -310,8 +347,9 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
 
         filled?.let { f ->
             key(f) {
+                Box(if (front) Modifier.zIndex(-1f).clearAndSetSemantics {} else Modifier) {
                 var before = remember { JSONObject() }
-                val mark: (JSONObject) -> Unit = { o -> o.put("who", app.who).put("map", open.item.json()).put("layer", f.layer).put("arcade", f.arcade).put("original", f.original) }
+                val mark: (JSONObject) -> Unit = { o -> o.put("who", app.person).put("map", open.item.json()).put("layer", f.layer).put("arcade", f.arcade).put("original", f.original) }
                 FillScreen(
                     Filling(
                         app.account, app.store, at::launch, send = app::sendKept, leave = { filled = null; app.collectedChanged() },
@@ -326,9 +364,11 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                             Collecting.calculated(o)
                         },
                         submit = if (f.original != null) t("Save changes") else null, mark = mark, fromMap = true,
+                        toMap = { now, answer -> replace(f.layer, f.doc.title, now, answer) }, behind = front,
                     ),
                     f.doc, f.draft, f.begin,
                 )
+                }
             }
         }
     }
@@ -362,20 +402,34 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         }
     }
 
-    if (host.found.isNotEmpty() && placing == null && filled == null) ModalBottomSheet(onDismissRequest = { host.found = emptyList(); quietly("light") }, containerColor = Color.White) {
-        FeatureSheet(app, host, forms, working, { quietly("light", JSONObject().put("layer", it.layer).put("oid", it.oid)) }, ::say, edit = { quietly("light"); edit(it) }, move = { quietly("light"); move(it) }, delete = { deleting = it })
+    if (host.found.isNotEmpty() && placing == null && filled == null && discarding == null) ModalBottomSheet(onDismissRequest = { host.found = emptyList(); quietly("light") }, containerColor = Color.White) {
+        FeatureSheet(app, host, open.item.id, forms, working, { quietly("light", JSONObject().put("layer", it.layer).put("oid", it.oid)) }, ::say, edit = { quietly("light"); edit(it) }, move = { quietly("light"); move(it) }, delete = { deleting = it })
     }
 
+    host.record?.let { made ->
+        val k = app.waiting().firstOrNull { it.created == made }
+        if (k == null || placing != null || filled != null) { LaunchedEffect(made) { host.record = null } } else ModalBottomSheet(onDismissRequest = { host.record = null }, containerColor = Color.White) {
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(k.json.optString("title"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
+                if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message)) else Text(t("Waits to be sent."), color = Muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (k.json.has("answers") && !app.store.arrived(k)) Button(onClick = { host.record = null; again(k) }) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Edit")) }
+                    OutlinedButton(onClick = { host.record = null; discarding = k }) { Text(t("Delete record"), color = Bad) }
+                }
+            }
+        }
+    }
+    discarding?.let { k -> DiscardDialog(k, { discarding = null }) { app.store.discard(k); discarding = null; app.collectedChanged() } }
     if (dropping) AlertDialog(
-        onDismissRequest = { dropping = false }, title = { Text(t("Discard these corners?")) },
+        onDismissRequest = { dropping = false }, title = { Text(t("Discard this drawing?")) },
         text = { Text(t("What you have placed so far is not kept.")) },
-        confirmButton = { TextButton(onClick = { dropping = false; place(null) }) { Text(t("Discard"), color = Bad) } },
-        dismissButton = { TextButton(onClick = { dropping = false }) { Text(t("Keep placing")) } },
+        confirmButton = { TextButton(onClick = { dropping = false; place(null) }) { Text(t("Discard drawing"), color = Bad) } },
+        dismissButton = { TextButton(onClick = { dropping = false }) { Text(t("Keep drawing")) } },
     )
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null }, title = { Text(t("Delete this feature?")) },
-            text = { Text(t("“{0}” is deleted from {1} for everyone.", f.title, f.layerTitle)) },
+            text = { Text(if (f.title == f.layerTitle) t("This feature is deleted from {0} for everyone.", f.layerTitle) else t("“{0}” is deleted from {1} for everyone.", f.title, f.layerTitle)) },
             confirmButton = { TextButton(onClick = { deleting = null; quietly("light"); delete(f) }) { Text(t("Delete"), color = Bad) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(t("Cancel")) } },
         )
@@ -402,7 +456,9 @@ private fun SheetTitle(words: String) = Text(words, fontSize = 20.sp, fontWeight
 private fun Banner(words: String) = Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) { Text(words, color = Ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
 
 @Composable
-private fun MapButton(icon: ImageVector, words: String, tint: Color = Ink, press: () -> Unit) = Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) { IconButton(onClick = press) { Icon(icon, words, tint = tint) } }
+private fun MapButton(icon: ImageVector, words: String, on: Boolean? = null, press: () -> Unit) = Surface(shape = RoundedCornerShape(10.dp), color = if (on == true) Accent else Color.White, shadowElevation = 3.dp) {
+    IconButton(onClick = press, modifier = if (on == null) Modifier else Modifier.semantics { stateDescription = if (on) t("The map follows you") else t("The map does not follow you") }) { Icon(icon, words, tint = if (on == true) Color.White else Ink) }
+}
 
 /** The cross in the middle of the map, dark on white so that it is seen on any ground. */
 @Composable
@@ -418,27 +474,31 @@ private fun PlacingBar(p: Placing, position: Location?, busy: Boolean, here: (Lo
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             if (p.point) t("Move the map until the cross is on the place.")
-            else if (p.points.isEmpty()) t("Move the map until the cross is on the first corner.")
-            else if (p.points.size < need) t("Corners: {0}. At least {1} are needed.", p.points.size, need) else t("Corners: {0}. Add more, or finish.", p.points.size),
+            else if (p.points.isEmpty()) t("Move the map until the cross is on the first point.")
+            else if (p.points.size < need) t("Points: {0}. At least {1} are needed.", p.points.size, need) else t("Points: {0}. Add more, or finish.", p.points.size),
             color = Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Button(onClick = add, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(if (p.moving != null) t("Move it here") else if (p.point) t("Add it here") else t("Add a corner here"), fontSize = 16.sp) }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(onClick = { if (position == null) locate() else here(position) }, enabled = !busy) {
+        Button(onClick = add, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(if (p.moving != null || p.answer != null) t("Move it here") else if (p.point) t("Add it here") else t("Add a point here"), fontSize = 16.sp) }
+        val moves = p.moving != null
+            OutlinedButton(onClick = { if (position == null) locate() else here(position) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
                 Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                Text(if (position == null) t("Find my location") else if (position.hasAccuracy()) t("Use my location (±{0} m)", Math.round(position.accuracy)) else t("Use my location"))
+                Text(
+                    if (position == null) t("Find my location")
+                    else if (position.hasAccuracy()) Math.round(position.accuracy).let { if (moves) t("Move to my location (±{0} m)", it) else t("Use my location (±{0} m)", it) }
+                    else if (moves) t("Move to my location") else t("Use my location"),
+                )
             }
-            if (!p.point) {
-                OutlinedButton(onClick = undo, enabled = p.points.isNotEmpty() && !busy) { Icon(Icons.AutoMirrored.Outlined.Undo, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Undo")) }
-                Button(onClick = done, enabled = p.points.size >= need && !busy, colors = ButtonDefaults.buttonColors(containerColor = Good)) { Text(t("Finish")) }
+            // Always in the same two places, whatever the line above them says: they are pressed without looking.
+            if (!p.point) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = undo, enabled = p.points.isNotEmpty() && !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Icon(Icons.AutoMirrored.Outlined.Undo, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Undo")) }
+                Button(onClick = done, enabled = p.points.size >= need && !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Good)) { Text(t("Finish")) }
             }
-        }
     }
 }
 
 /** What is under a finger: one feature at a time, with what its pop-up says and what may be done with it. */
 @Composable
-private fun FeatureSheet(app: FieldApp, host: MapHost, forms: Map<String, List<FormDoc>>, busy: Boolean, light: (Found) -> Unit, say: (String) -> Unit, edit: (Found) -> Unit, move: (Found) -> Unit, delete: (Found) -> Unit) {
+private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<String, List<FormDoc>>, busy: Boolean, light: (Found) -> Unit, say: (String) -> Unit, edit: (Found) -> Unit, move: (Found) -> Unit, delete: (Found) -> Unit) {
     val all = host.found
     var i by remember(all) { mutableIntStateOf(0) }
     val f = all[i.coerceIn(0, all.size - 1)]
@@ -465,6 +525,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, forms: Map<String, List<F
             OutlinedButton(onClick = { go(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${f.lat},${f.lon}?q=${f.lat},${f.lon}(${Uri.encode(f.title)})")), t("No app on this phone gives directions.")) }) { Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Directions")) }
             if (layer?.delete == true) OutlinedButton(onClick = { delete(f) }, enabled = !busy) { Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp), tint = Bad); Spacer(Modifier.width(8.dp)); Text(t("Delete"), color = Bad) }
         }
+        if (app.waiting().any { Collecting.concerns(it.json, map, f.layer, f.oid) }) Text(t("Your change waits to be sent."), color = Ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFFEF3E2)).padding(horizontal = 12.dp, vertical = 10.dp))
         problem?.let { Note(it) }
         f.parts.forEach { p ->
             p.title?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() }) }

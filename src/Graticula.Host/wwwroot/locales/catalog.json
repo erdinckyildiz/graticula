@@ -6404,9 +6404,9 @@
 "assistant-help.js:138"
 ],
 "Bearer {0}": [
+"field-map.js:21",
 "instant-tools.js:318",
-"lrs-studio.js:959",
-"org-notices-draw.js:145"
+"lrs-studio.js:959"
 ],
 "Bearing": [
 "arcade.js:2838",
@@ -21867,8 +21867,8 @@
 ],
 "Location": [
 "console.js:27344",
-"form-designer.js:1537",
-"graticula-scene-tools.js:723"
+"field-core.js:152",
+"form-designer.js:1537"
 ],
 "Location and media": [
 "form-designer.js:145",
@@ -22613,6 +22613,9 @@
 ],
 "Map · Graticula": [
 "webmap.html:10"
+],
+"Map · Graticula Field": [
+"field-map.html:7"
 ],
 "Map “{0}”": [
 "experience-builder.js:3442"
@@ -24739,7 +24742,7 @@
 "popup-elements.js:406"
 ],
 "No attributes besides its identifiers.": [
-"popup-card.js:172"
+"popup-card.js:177"
 ],
 "No backup has been taken, and none can be yet: {0}": [
 "console.js:40770"
@@ -28877,6 +28880,9 @@
 "forms/fill.js:2934",
 "forms/fill.js:7216"
 ],
+"Open your maps in Studio": [
+"field-map.html:22"
+],
 "Open {0}": [
 "console.js:36415",
 "console.js:46364",
@@ -29911,6 +29917,9 @@
 ],
 "Phones show the larger layout one widget under another, each the full width.": [
 "experience-builder.js:1996"
+],
+"Photo": [
+"field-core.js:153"
 ],
 "Photo attached. You can draw on it, or leave it as it is.": [
 "forms/fill.js:4394",
@@ -41530,6 +41539,9 @@
 "webmap.js:6731",
 "webmap.js:6756"
 ],
+"The map has no such layer.": [
+"field-map.js:147"
+],
 "The map image is one picture, drawn by this server, so it has no features to read here. Features reads them.": [
 "view.js:1338"
 ],
@@ -44811,6 +44823,9 @@
 "This feature holds a combination the layer does not offer for new edits.": [
 "contingent.js:445"
 ],
+"This feature is no longer there.": [
+"field-map.js:151"
+],
 "This feature names no picture and has none attached.": [
 "oriented-source.js:87"
 ],
@@ -45354,7 +45369,7 @@
 "webmap.js:617"
 ],
 "This map's pop-up shows no fields for this layer.": [
-"popup-card.js:185"
+"popup-card.js:190"
 ],
 "This map's tasks could not be read: {0}": [
 "console.js:6878"
@@ -45463,6 +45478,9 @@
 ],
 "This page is on another site.": [
 "site.js:461"
+],
+"This page is the map of the Graticula Field app.": [
+"field-map.html:22"
 ],
 "This page opens a dashboard: its address needs ?id= and the dashboard item's id.": [
 "dashboard.js:576"
@@ -48103,7 +48121,7 @@
 "VectorTileLayer": [
 "dashboard.js:2865",
 "dashboard.js:2866",
-"ground.js:116"
+"field-map.js:69"
 ],
 "VectorTileServer": [
 "console.js:22469",
@@ -53136,6 +53154,9 @@
 "it has expired": [
 "console.js:2850"
 ],
+"it has no address": [
+"field-map.js:83"
+],
 "it has no layers": [
 "site-builder.js",
 "site-builder.js:599"
@@ -53246,6 +53267,9 @@
 ],
 "its service": [
 "console.js:37990"
+],
+"its style names no tiles": [
+"field-map.js:72"
 ],
 "its text": [
 "popup-elements-author.js:164"
@@ -54683,7 +54707,11 @@
 "network-studio.js:93"
 ],
 "string-length(.) <= {0}": [
+"field-core.js:110",
 "form-designer.js:514"
+],
+"string-length(.) >= {0}": [
+"field-core.js:111"
 ],
 "styled in this map": [
 "console.js:6588"

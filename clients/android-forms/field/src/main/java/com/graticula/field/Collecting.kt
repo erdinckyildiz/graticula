@@ -95,13 +95,34 @@ object Collecting {
             for (i in 0 until layers.length()) {
                 val l = layers.getJSONObject(i)
                 l.optJSONArray("deletes")?.let { d -> for (j in 0 until d.length()) add(d.getLong(j)) }
-                l.optJSONArray("updates")?.let { u -> for (j in 0 until u.length()) u.getJSONObject(j).let { f -> if (f.has("geometry")) f.getJSONObject("attributes").let { a -> add(a.getLong(r.optJSONObject("answers")?.optJSONObject("editing")?.optString("oidField") ?: a.keys().next())) } } }
+                l.optJSONArray("updates")?.let { u -> for (j in 0 until u.length()) u.getJSONObject(j).let { f -> if (f.has("geometry")) f.getJSONObject("attributes").let { a -> add(oidOf(r, a)) } } }
             }
         }
         return out
     }
 
-    /** Where what waits is, to be drawn on the map: the new and the moved. */
+    private fun oidOf(r: JSONObject, a: JSONObject) = a.getLong(r.optJSONObject("answers")?.optJSONObject("editing")?.optString("oidField") ?: a.keys().next())
+
+    /** The answers that wait to be changed, by feature: the map shows them as they will be. */
+    fun changed(waiting: List<JSONObject>, map: String): JSONArray {
+        val out = JSONArray()
+        for (r in waiting) {
+            if (r.optJSONObject("map")?.optString("id") != map) continue
+            val layers = r.optJSONArray("layers") ?: continue
+            for (i in 0 until layers.length()) { val u = layers.getJSONObject(i).optJSONArray("updates") ?: continue
+                for (j in 0 until u.length()) { val a = u.getJSONObject(j).getJSONObject("attributes"); if (a.length() > 1) out.put(JSONObject().put("layer", r.optString("layer")).put("oid", oidOf(r, a)).put("attributes", a)) } }
+        }
+        return out
+    }
+
+    /** Whether a record waits to change, move or delete this feature, or to add a file to it. */
+    fun concerns(r: JSONObject, map: String, layer: String, oid: Long): Boolean {
+        if (r.optJSONObject("map")?.optString("id") != map || r.optString("layer") != layer) return false
+        if (r.optJSONObject("answers")?.optJSONObject("editing")?.optLong("oid") == oid) return true
+        return gone(listOf(r), map).let { a -> (0 until a.length()).any { a.getJSONObject(it).getLong("oid") == oid } }
+    }
+
+    /** Where what waits is, to be drawn on the map: the new and the moved. Each names its record by when it was made. */
     fun shapes(waiting: List<JSONObject>, map: String): JSONArray {
         val out = JSONArray()
         for (r in waiting) {
@@ -109,7 +130,7 @@ object Collecting {
             val layers = r.optJSONArray("layers") ?: continue
             for (i in 0 until layers.length()) for (kind in listOf("adds", "updates")) {
                 val rows = layers.getJSONObject(i).optJSONArray(kind) ?: continue
-                for (j in 0 until rows.length()) rows.getJSONObject(j).optJSONObject("geometry")?.let { out.put(it) }
+                for (j in 0 until rows.length()) rows.getJSONObject(j).optJSONObject("geometry")?.let { out.put(JSONObject(it.toString()).put("record", r.optLong("created"))) }
             }
         }
         return out
