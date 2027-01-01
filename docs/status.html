@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>1351f5ca</code> · 2027-01-01 16:09</p>
+<p class="stamp">Generated from commit <code>7b5c42f7</code> · 2027-01-01 22:49</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">370</div><div class="kpi-l">ADRs</div><div class="kpi-n">111 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">960/1006</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">34 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">371</div><div class="kpi-l">ADRs</div><div class="kpi-n">111 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">963/1011</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">36 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">76 items</span></div><p><b>34 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">78 items</span></div><p><b>36 ADR conditions</b> outstanding across 31 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -134,6 +134,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
+<div class="bar"><div class="bar-l">ADR-399 · Graticula Field opens maps and col</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -549,6 +550,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">396</td><td>Notebooks may run on a machine of their own, with packages an administrator adds</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
 <tr><td class="id">397</td><td>A machine for notebooks joins by the server&#x27;s address</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
 <tr><td class="id">398</td><td>Graticula Field: a field app, which starts with sharing where people are</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/5</td></tr>
+<tr><td class="id">399</td><td>Graticula Field opens maps and collects on them: the map is Studio&#x27;s own page, the forms are the phone&#x27;s</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/5</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -781,20 +783,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>7b5c42f7</code><time>2027-01-01</time><span>The maps list, a map that could not be opened and the basemap recover by themselves when the connection is back (ADR-399)</span></li>
+<li><code>1946c2a6</code><time>2027-01-01</time><span>What waits to be sent stays in the queue while it is opened and changed, giving it up says what it undoes, and the map reads again when the connection is back (ADR-399)</span></li>
+<li><code>903197e2</code><time>2027-01-01</time><span>What is taken back in a form leaves no draft, dates stay whole beside names, and the documents say what Graticula Field does (ADR-399)</span></li>
+<li><code>beca620d</code><time>2027-01-01</time><span>Graticula Field after its design review: old positions place nothing, a place is given again on the map, and what waits is shown on it (ADR-399)</span></li>
+<li><code>76f4c5d1</code><time>2027-01-01</time><span>Graticula Field keeps what was placed when the app ends, draws on without a connection, and says what became of a deleted feature (ADR-399)</span></li>
+<li><code>7301976e</code><time>2027-01-01</time><span>Graticula Field: a point is moved on the map, a type is read by its name, and no connection is said as that (ADR-399)</span></li>
+<li><code>ae6a0637</code><time>2027-01-01</time><span>Graticula Field opens web maps and collects on them with forms (ADR-399, first part)</span></li>
+<li><code>1c04311e</code><time>2027-01-01</time><span>The owner confirms the five choices of Graticula Field (ADR-398 condition 5)</span></li>
 <li><code>1351f5ca</code><time>2027-01-01</time><span>Graticula Field is measured on the Android emulator, and its guide is written (ADR-398 conditions 1, 2 and 3)</span></li>
 <li><code>69f8b0fd</code><time>2027-01-01</time><span>Graticula Field, step 1: people in the field share where they are, and only a view says who sees them (ADR-398)</span></li>
 <li><code>048f5522</code><time>2027-01-01</time><span>ADR-397: the owner confirmed its four choices; accepted, no condition left</span></li>
 <li><code>74a65fbc</code><time>2027-01-01</time><span>ADR-397: conditions 1 and 2 discharged on Linux, a machine on a network of its own</span></li>
 <li><code>d57bf566</code><time>2027-01-01</time><span>A machine for notebooks joins with the server&#x27;s address and a code (ADR-397)</span></li>
 <li><code>746970f8</code><time>2027-01-01</time><span>ADR-396: the owner confirmed its four choices; accepted, no condition left</span></li>
-<li><code>1a757330</code><time>2027-01-01</time><span>ADR-396: conditions 1 and 3 discharged on Linux, two containers behind the fence</span></li>
-<li><code>574e2481</code><time>2027-01-01</time><span>A machine started before its site had an administrator learns that one was made at another machine (ADR-396)</span></li>
-<li><code>5511273a</code><time>2027-01-01</time><span>Notebooks may run on a machine of their own, with packages an administrator adds (ADR-396)</span></li>
-<li><code>e8bf5d9c</code><time>2027-01-01</time><span>A day of two real feeds on the showcase without a gap that is ours (ADR-381 condition 4)</span></li>
-<li><code>5fe86bd0</code><time>2026-12-31</time><span>The bar&#x27;s sections are whole where it names the organization, at every width and in every language</span></li>
-<li><code>6416db40</code><time>2026-12-31</time><span>The console suite warms its browser before anybody signs in, so a reader sent back to Studio cannot meet it (D-201)</span></li>
-<li><code>894106cf</code><time>2026-12-31</time><span>The console tests say which line a page stopped at, and three follow the screens they read (D-398, D-201)</span></li>
-<li><code>d6ad326a</code><time>2026-12-31</time><span>The owner confirms ADR-354, 356, 360 and 363&#x27;s inferred choices, and CI can run the console suite once by hand (D-398)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

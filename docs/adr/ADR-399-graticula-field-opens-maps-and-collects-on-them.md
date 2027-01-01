@@ -101,7 +101,7 @@ Points placed and not finished are kept too. They are given up only when the per
 
 ### 5.5 Without a connection
 
-What the map has read stays drawn. Tapping, adding, changing, moving and deleting go on. A change then starts from the row the map holds, and the place of a line or an area cannot be changed in it, because what is drawn may be thinner than what is stored. What waits is drawn dashed in orange where it will be, and a feature that waits to be moved or deleted is not drawn where it was. A feature whose answers wait to be changed is drawn and read with the new ones, and its sheet says that they wait. Tapping what waits opens its record. Changing it again goes on with that record, so that one feature never has two.
+What the map has read stays drawn. Tapping, adding, changing, moving and deleting go on. A change then starts from the row the map holds, and the place of a line or an area cannot be changed in it, because what is drawn may be thinner than what is stored. What waits is drawn dashed in orange where it will be, and a feature that waits to be moved or deleted is not drawn where it was. When the connection is back the map, its basemap and the list of maps are read again by themselves. A feature whose answers wait to be changed is drawn and read with the new ones, and its sheet says that they wait. Tapping what waits opens its record. Changing it again goes on with that record, so that one feature never has two.
 
 ### 5.6 Choices that were ours — `INFERRED`, for the owner to confirm
 
@@ -155,6 +155,6 @@ ADR-313 (the form of a web map), ADR-363 (the native filler), ADR-398 (the app),
 
 1. What is collected without a connection arrives once each, and nothing placed or written is lost when the app ends. **DISCHARGED 2027-01-01** on the emulator (§4).
 2. One filler serves both apps and Graticula Forms is no worse for it. **DISCHARGED 2027-01-01:** the unit tests of both, and a form filled in, kept as a draft and sent in Graticula Forms.
-3. A design review of the new screens, in Turkish, Arabic and at twice the letter size, with no serious finding open.
+3. A design review of the new screens, in Turkish, Arabic and at twice the letter size, with no serious finding open. **DISCHARGED 2027-01-01** in three rounds on the emulator. The first found fifteen faults, one of them critical: an old position could be used as the present one. The second found that opening a waiting record took it out of the queue. The third found nothing serious, and its six minor findings are fixed. Not heard with a screen reader, and German, Spanish and Hindi were not looked at on the phone.
 4. A day's collecting on a real phone: whether the map is quick enough, and the camera and the position hold up outdoors. Needs the owner's phone, as ADR-398 condition 4 does.
 5. The owner confirms §5.6.
