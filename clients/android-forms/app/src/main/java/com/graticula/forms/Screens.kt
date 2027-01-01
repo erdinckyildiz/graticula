@@ -76,126 +76,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.graticula.mobile.*
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-
-/** Studio's colours (console.css `--accent`, `--ink`), so the app and the website read as one product. */
-val Accent = Color(0xFF1565D8)
-val AccentSoft = Color(0xFFE8F0FE)
-val Ink = Color(0xFF101826)
-val Muted = Color(0xFF5B6475)
-val Line = Color(0xFFE1E5EC)
-/** Control boundaries: 3.9:1 on white, WCAG 1.4.11 (ux review 54, #5). */
-val Outline = Color(0xFF7A8494)
-val Page = Color(0xFFF5F7FA)
-val Good = Color(0xFF1E7B45)
-val Bad = Color(0xFFB3261E)
-
-@Composable
-fun GraticulaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Accent, onPrimary = Color.White, primaryContainer = AccentSoft, onPrimaryContainer = Ink,
-            secondaryContainer = AccentSoft, onSecondaryContainer = Ink,
-            background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
-            surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
-            error = Bad,
-        ),
-        content = content,
-    )
-}
-
-/** The mark: a graticule — two meridians and two parallels in a circle — drawn in the brand colour. */
-@Composable
-fun Mark(size: Int = 56) {
-    androidx.compose.foundation.Canvas(Modifier.size(size.dp)) {
-        val r = this.size.minDimension / 2
-        val c = center
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.11f)
-        drawCircle(Accent, r * 0.94f, c, style = stroke)
-        drawOval(Accent, topLeft = androidx.compose.ui.geometry.Offset(c.x - r * 0.42f, c.y - r * 0.94f),
-            size = androidx.compose.ui.geometry.Size(r * 0.84f, r * 1.88f), style = stroke)
-        drawLine(Accent, androidx.compose.ui.geometry.Offset(c.x - r * 0.84f, c.y - r * 0.42f),
-            androidx.compose.ui.geometry.Offset(c.x + r * 0.84f, c.y - r * 0.42f), strokeWidth = r * 0.11f)
-        drawLine(Accent, androidx.compose.ui.geometry.Offset(c.x - r * 0.84f, c.y + r * 0.42f),
-            androidx.compose.ui.geometry.Offset(c.x + r * 0.84f, c.y + r * 0.42f), strokeWidth = r * 0.11f)
-    }
-}
-
-// ------------------------------------------------------------------------------------------------- welcome
-
-@Composable
-fun WelcomeScreen(app: MainActivity) {
-    var url by remember { mutableStateOf(app.account.portal?.removePrefix("https://") ?: "") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val shownError = error ?: app.signInError
-
-    fun go(signIn: Boolean) {
-        if (url.isBlank()) { error = t("Enter your organization's address."); return }
-        busy = true; error = null; app.signInError = null
-        app.account.portal = Api.normalize(url)
-        app.launch {
-            try {
-                app.api.loadOrg()
-                if (signIn) app.openBrowser(app.api.authorizeUrl())
-                else { app.account.anonymous = true; app.reset(Screen.Forms) }
-            } catch (e: Offline) {
-                error = t("Could not reach {0}. Check the address and your connection.", app.account.portal)
-            } catch (e: Exception) {
-                error = t("{0} does not answer as a Graticula organization. ({1})", app.account.portal, e.message)
-            } finally { busy = false }
-        }
-    }
-
-    Surface(Modifier.fillMaxSize(), color = Color.White) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(28.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Mark(64)
-            Spacer(Modifier.height(20.dp))
-            Text("Graticula", color = Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp)
-            Text("Forms", color = Ink, fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(t("Fill in your organization's forms, online or with no signal."), color = Muted, fontSize = 16.sp)
-            Spacer(Modifier.height(36.dp))
-            OutlinedTextField(
-                value = url, onValueChange = { url = it; error = null },
-                label = { Text(t("Your organization's address")) },
-                supportingText = { Text(t("For example {0}", "gis.example.com")) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { go(true) }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (shownError != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(shownError, color = Bad, fontSize = 14.sp)
-            }
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = { go(true) }, enabled = !busy && !app.signingIn,
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
-            ) {
-                if (busy || app.signingIn) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text(t("Sign in"), fontSize = 16.sp)
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { go(false) }, enabled = !busy && !app.signingIn,
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
-            ) { Text(t("Continue without signing in"), fontSize = 16.sp) }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                t("Without signing in you see only forms shared with everyone."),
-                color = Muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
 
 // ------------------------------------------------------------------------------------------------- forms
 
@@ -253,7 +138,7 @@ fun FormsScreen(app: MainActivity) {
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "account-$tick") {
-                if (app.account.signedIn) AccountCard(app)
+                if (app.account.signedIn) AccountCard(app.account)
                 else Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AccentSoft).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -296,40 +181,6 @@ fun FormsScreen(app: MainActivity) {
             },
             dismissButton = { TextButton(onClick = { confirmOut = false }) { Text(t("Cancel")) } },
         )
-    }
-}
-
-@Composable
-fun AccountCard(app: MainActivity) {
-    val a = app.account
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(42.dp).clip(CircleShape).background(if (a.signedIn) Accent else Line),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    (a.fullName ?: a.username ?: "?").split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
-                    color = if (a.signedIn) Color.White else Muted, fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                if (a.signedIn) {
-                    Text(a.fullName ?: a.username ?: "", fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(a.username?.let { t("Signed in as {0}", it) } ?: t("Signed in"), color = Muted, fontSize = 13.sp)
-                } else {
-                    Text(t("Not signed in"), fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(t("Public forms only"), color = Muted, fontSize = 13.sp)
-                }
-            }
-            a.role?.takeIf { a.signedIn }?.let { role ->
-                Text(
-                    t(role), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(AccentSoft).padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
     }
 }
 

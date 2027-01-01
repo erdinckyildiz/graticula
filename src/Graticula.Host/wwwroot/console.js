@@ -46777,6 +46777,7 @@ const MACHINE_SWEEPS = {
   "attachment-sweep": "attachment clean-up",
   "recycle-expiry": "recycle bin expiry",
   "coverage-pyramids": "image overviews",
+  "field-positions": "old locations clean-up",
   "announcements": "project news",
   "collaborations": "collaborations",
   "installation-report": "installation report",

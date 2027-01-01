@@ -43,6 +43,7 @@ import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.UUID
+import com.graticula.mobile.*
 
 fun Context.allowed(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 

@@ -242,7 +242,7 @@ internal static class TenantRouting
         "/admin/security/second-factor", "/admin/domains", "/admin/relationships", "/admin/folders",
         "/admin/recycle-bin", "/admin/roles", "/admin/logs", "/admin/jobs", "/admin/settings/basemaps", "/admin/settings/item-comments", "/admin/settings/locators", "/admin/settings/mcp", "/admin/settings/assistant", "/admin/settings/theme", "/admin/settings/locale", "/admin/settings/notices",
         "/admin/references", "/admin/tiling-schemes", "/admin/thumbnail", "/admin/generateToken", "/admin/partnerships", "/admin/organization",
-        "/admin/search", "/admin/forms", "/admin/maps",
+        "/admin/search", "/admin/forms", "/admin/maps", "/admin/field",
     ];
 
     /// <summary>Whether a request's administrative route is on either list.</summary>

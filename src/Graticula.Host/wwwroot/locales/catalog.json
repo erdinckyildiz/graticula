@@ -251,6 +251,9 @@
 "'{0}' is not a header a feed may send.": [
 "ErrorResponse.cs"
 ],
+"'{0}' is not a member of this organization.": [
+"ErrorResponse.cs"
+],
 "'{0}' is not a number.": [
 "arcade.js:147"
 ],
@@ -387,8 +390,8 @@
 "form-designer.js:620"
 ],
 "(max-width: 720px)": [
-"app-launcher.js:129",
-"console.js:47243"
+"app-launcher.js:144",
+"console.js:47246"
 ],
 "(max-width: 760px)": [
 "console.js:4151",
@@ -496,8 +499,8 @@
 "console.js:21143"
 ],
 "(schema {0})": [
-"console.js:47109",
-"console.js:47110"
+"console.js:47112",
+"console.js:47113"
 ],
 "(shown when online)": [
 "forms/fill.js:452",
@@ -635,10 +638,10 @@
 "stream-core.js:152"
 ],
 "-e Graticula__JoinCode={0}": [
-"console.js:46851"
+"console.js:46853"
 ],
 "-e Graticula__Server={0}": [
-"console.js:46851"
+"console.js:46853"
 ],
 "-label {0}-c": [
 "forms/fill.js:1982"
@@ -837,10 +840,10 @@
 "scene.js:1316"
 ],
 "1 machine, not serving": [
-"console.js:46934"
+"console.js:46937"
 ],
 "1 machine, serving": [
-"console.js:46934"
+"console.js:46937"
 ],
 "1 model": [
 "assistant-settings.js:132"
@@ -862,6 +865,9 @@
 ],
 "1 of {0} selected.": [
 "group-packages.js:178"
+],
+"1 person, {0} sharing now": [
+"field.js:92"
 ],
 "1 photograph has no location and is left out.": [
 "oriented-studio.js:339"
@@ -891,6 +897,10 @@
 "1 polygon": [
 "parcels-studio.js:562",
 "parcels-studio.js:719"
+],
+"1 position was deleted.": [
+"field.js",
+"field.js:309"
 ],
 "1 primary": [
 "store-ha.js:237"
@@ -945,6 +955,9 @@
 "1 to 365. After each scheduled backup the older ones are deleted. Backups you took by hand count too.": [
 "index.html:1323"
 ],
+"1 to 365. Older ones are deleted every hour.": [
+"field.js:322"
+],
 "1 tool": [
 "mcp-settings.js:91"
 ],
@@ -983,6 +996,9 @@
 "1. This server": [
 "console.js:2745",
 "console.js:2779"
+],
+"10 to 600. More often uses more of the phone's battery.": [
+"field.js:322"
 ],
 "11px system-ui, sans-serif": [
 "view.js:330"
@@ -1126,6 +1142,9 @@
 ],
 "4326 or 3857": [
 "console.js:27344"
+],
+"500 12.5px {0}": [
+"field.js:52"
 ],
 "600 11px system-ui, sans-serif": [
 "view.js:132"
@@ -2047,7 +2066,7 @@
 ],
 "A name is letters, digits, '.', '_' and '-', up to 64 characters.": [
 "console.js:1952",
-"console.js:46900"
+"console.js:46903"
 ],
 "A name is letters, digits, spaces, '_' and '-', at most 40 characters, starting with a letter or digit.": [
 "raster-save.js:43"
@@ -2634,7 +2653,7 @@
 "experience.js:12329"
 ],
 "A stopped machine answers": [
-"console.js:47002"
+"console.js:47005"
 ],
 "A stopped service draws nothing. Its picture comes back when it is started.": [
 "console.js:10392"
@@ -2854,7 +2873,16 @@
 "A view of “{0}”. Widgets added now go into it.": [
 "experience-builder.js:1460"
 ],
+"A view says whose location is shown and to whom. Administrators too see only the people of the views that name them as viewers.": [
+"field.js:224"
+],
+"A view says whose location is shown and to whom. Nobody else sees them, administrators included. The people in it can read who sees them.": [
+"field.js:357"
+],
 "A view shows another layer's features. Export that layer, and make the view again where it is imported.": [
+"ErrorResponse.cs"
+],
+"A view shows at most 1,000 people, to at most 1,000.": [
 "ErrorResponse.cs"
 ],
 "A web address": [
@@ -3158,7 +3186,7 @@
 "experience-builder.js:71"
 ],
 "Account": [
-"console.js:47376",
+"console.js:47379",
 "index.html:238",
 "index.html:3108"
 ],
@@ -3166,13 +3194,13 @@
 "console.js:2558"
 ],
 "Account, server health: {0}": [
-"console.js:47376"
+"console.js:47379"
 ],
 "Account, server health: {0}, two-step sign-in is off": [
-"console.js:47375"
+"console.js:47378"
 ],
 "Account, two-step sign-in is off": [
-"console.js:47376"
+"console.js:47379"
 ],
 "Account: {0}": [
 "console.js:35002"
@@ -3304,7 +3332,7 @@
 "console.js:42408"
 ],
 "Add a comment": [
-"console.js:47830"
+"console.js:47833"
 ],
 "Add a computed field": [
 "stream-rules.js:304"
@@ -3670,6 +3698,12 @@
 "Add at least one parcel type.": [
 "parcels-studio.js:41"
 ],
+"Add at least one person to show.": [
+"field.js:409"
+],
+"Add at least one person who sees them.": [
+"field.js:410"
+],
 "Add at least one task type, such as Inspection. Every task in Field Maps has one.": [
 "console.js:7170"
 ],
@@ -3698,7 +3732,7 @@
 "scene.html:541"
 ],
 "Add comment": [
-"console.js:47830"
+"console.js:47833"
 ],
 "Add data": [
 "experience-builder.js:87",
@@ -4417,6 +4451,9 @@
 "console.js:18678",
 "index.html:609"
 ],
+"All views": [
+"field.js:262"
+],
 "All you can read": [
 "webmap.html:801"
 ],
@@ -4647,6 +4684,9 @@
 ],
 "An administrator names the sites that may in this setting:": [
 "console.js:40031"
+],
+"An administrator of your organization can turn it on.": [
+"field.js:219"
 ],
 "An administrator passes every privilege check whatever is ticked here, so the ticks are what it holds and not what limits it. To take administrative power from somebody, change their role.": [
 "console.js:3339"
@@ -5294,8 +5334,8 @@
 "assistant-studio.js:991"
 ],
 "Apps": [
-"app-launcher.js:83",
-"app-launcher.js:90",
+"app-launcher.js:86",
+"app-launcher.js:93",
 "console.js:3632"
 ],
 "Apps and maps": [
@@ -5899,6 +5939,10 @@
 "At this size the window takes the larger size.": [
 "experience-builder.js:1479"
 ],
+"At {0}": [
+"field.js",
+"field.js:125"
+],
 "Atan": [
 "arcade.js:1311",
 "arcade.js:3405"
@@ -6165,7 +6209,7 @@
 "instant-tools.js:399"
 ],
 "Back to {0}": [
-"console.js:47355"
+"console.js:47358"
 ],
 "Back to {0} in the services directory": [
 "view.js:1430"
@@ -6344,6 +6388,10 @@
 "Basic HTML is allowed. Scripts and styles are removed.": [
 "webmap-popup-designer.js:354"
 ],
+"Battery {0}%": [
+"field.js",
+"field.js:28"
+],
 "Bear left on {0}": [
 "experience-core.js:3081"
 ],
@@ -6351,9 +6399,9 @@
 "experience-core.js:3081"
 ],
 "Bearer": [
-"app-launcher.js:115",
-"assistant-help.js:138",
-"console.js:115"
+"app-launcher.js:118",
+"app-launcher.js:133",
+"assistant-help.js:138"
 ],
 "Bearer {0}": [
 "instant-tools.js:318",
@@ -7435,6 +7483,9 @@
 "Change the values": [
 "story-builder.js:1035"
 ],
+"Change the view": [
+"field.js:398"
+],
 "Change them in System": [
 "console.js:16466"
 ],
@@ -7826,6 +7877,10 @@
 "Choose a column": [
 "knowledge-types.js:273"
 ],
+"Choose a day from {0} to {1}.": [
+"field.js",
+"field.js:250"
+],
 "Choose a feature layer or table first.": [
 "console.js:37592"
 ],
@@ -7953,7 +8008,7 @@
 "experience-builder.js:3183"
 ],
 "Choose a map. Its Settings has its tasks and offline areas for ArcGIS Field Maps; the forms its layers show are set in the Map Viewer.": [
-"app-launcher.js:234"
+"app-launcher.js:250"
 ],
 "Choose a member from the list, or type the name of somebody from another organization.": [
 "console.js:32710"
@@ -9030,6 +9085,9 @@
 "notebook.js:45",
 "page-kit.js:35"
 ],
+"Close this person": [
+"field.js:255"
+],
 "Close together": [
 "story-builder.js:1031"
 ],
@@ -9281,19 +9339,19 @@
 "console.js:45313"
 ],
 "Comments": [
-"console.js:47764"
+"console.js:47767"
 ],
 "Comments and history": [
 "workflow.js:475"
 ],
 "Comments are turned off in this organization.": [
-"console.js:47829"
+"console.js:47832"
 ],
 "Comments on items": [
 "index.html:1390"
 ],
 "Comments{0}": [
-"console.js:47837"
+"console.js:47840"
 ],
 "Common name (CN) in the subject — as ArcGIS's Subject": [
 "console.js:2745"
@@ -9576,6 +9634,9 @@
 ],
 "Content categories": [
 "console.js:17150"
+],
+"Content in Graticula Studio": [
+"field.html:31"
 ],
 "Content-Disposition": [
 "console.js:39933",
@@ -10807,6 +10868,9 @@
 "Days it lives": [
 "console.js:1836"
 ],
+"Days positions are kept": [
+"field.js:322"
+],
 "Days {0} keeps its old versions; empty keeps all of them": [
 "console.js:11582"
 ],
@@ -11027,10 +11091,13 @@
 "collab-studio.js:675"
 ],
 "Delete comment": [
-"console.js:47964"
+"console.js:47967"
 ],
 "Delete drawing {0}": [
 "story-builder.js:831"
+],
+"Delete everyone's positions": [
+"field.js:324"
 ],
 "Delete everything": [
 "index.html:4708"
@@ -11102,10 +11169,10 @@
 "collab-studio.js:675"
 ],
 "Delete the comment by {0}: {1}, {2}": [
-"console.js:47819"
+"console.js:47822"
 ],
 "Delete the comment by {0}?": [
-"console.js:47960"
+"console.js:47963"
 ],
 "Delete the domain “{0}”? Nothing uses it, so no field changes.": [
 "console.js:28327"
@@ -11142,6 +11209,9 @@
 ],
 "Delete the network service {0}? Its line layer is kept. It goes to the recycle bin.{1}": [
 "network-studio.js:398"
+],
+"Delete the positions?": [
+"field.js:307"
 ],
 "Delete the question": [
 "story-builder.js:1145"
@@ -11186,7 +11256,7 @@
 "console.js:6782"
 ],
 "Delete this comment?": [
-"console.js:47960"
+"console.js:47963"
 ],
 "Delete this document": [
 "console.js:36293"
@@ -11207,6 +11277,9 @@
 "Delete this map": [
 "console.js:6628",
 "console.js:7558"
+],
+"Delete this member's positions": [
+"field.js:318"
 ],
 "Delete this network analysis service": [
 "console.js:36292"
@@ -11231,6 +11304,9 @@
 "Delete this version?": [
 "versions-studio.js:831"
 ],
+"Delete this view?": [
+"field.js:400"
+],
 "Delete variables": [
 "hosted-tasks.json"
 ],
@@ -11244,14 +11320,17 @@
 "Delete webhook": [
 "console.js:45695"
 ],
+"Delete what is kept": [
+"field.js:323"
+],
 "Delete widget": [
 "dashboard-designer.js:1060"
 ],
 "Delete your comment {0}, {1}": [
-"console.js:47818"
+"console.js:47821"
 ],
 "Delete your comment?": [
-"console.js:47960"
+"console.js:47963"
 ],
 "Delete {0}": [
 "console.js:17170",
@@ -12061,7 +12140,7 @@
 "console.js:28114"
 ],
 "Down": [
-"console.js:46802",
+"console.js:46803",
 "experience-builder.js:4966",
 "experience-builder.js:4971"
 ],
@@ -12107,7 +12186,7 @@
 "story.js:1135"
 ],
 "Download metadata": [
-"console.js:47806"
+"console.js:47809"
 ],
 "Download response": [
 "collab-studio.js:339"
@@ -12705,7 +12784,7 @@
 "lrs-studio.js:783"
 ],
 "Each machine keeps its own server directories:": [
-"console.js:47027"
+"console.js:47030"
 ],
 "Each may be off: the list of images and Show only this image are always there.": [
 "experience-builder.js:3155"
@@ -13393,7 +13472,7 @@
 "console.js:7019"
 ],
 "End": [
-"app-launcher.js:191",
+"app-launcher.js:207",
 "console.js:25522",
 "console.js:25527"
 ],
@@ -13796,8 +13875,8 @@
 ],
 "Escape": [
 "app-galleries.js:367",
-"app-launcher.js:186",
-"app-launcher.js:202"
+"app-launcher.js:202",
+"app-launcher.js:218"
 ],
 "Esri JSON": [
 "console.js:33822"
@@ -14051,13 +14130,13 @@
 "locator-order.js:140"
 ],
 "Every machine now runs version {0}; the rolling upgrade is complete.": [
-"console.js:47159"
+"console.js:47162"
 ],
 "Every machine of the site stops answering until it is done; the database is restored into a new one and swapped in, and the one it replaces is kept under a name that says so. With the server stopped,": [
 "index.html:1341"
 ],
 "Every machine that is up shares one place for uploads, exports, backups and the tile cache:": [
-"console.js:47011"
+"console.js:47014"
 ],
 "Every map and client of this layer draws it this way: the vector tiles, the map image, WMS and what ArcGIS Pro reads": [
 "console.js:11930"
@@ -14106,6 +14185,13 @@
 ],
 "Every point the same": [
 "webmap.js:1530"
+],
+"Every position kept of every member is deleted. This cannot be undone.": [
+"field.js:324"
+],
+"Every position kept of {0} is deleted. This cannot be undone.": [
+"field.js",
+"field.js:317"
 ],
 "Every priority": [
 "workflow.js:188"
@@ -14237,7 +14323,7 @@
 "site-builder.js:698"
 ],
 "Everyone who can open this item reads it. Up to {0} characters.": [
-"console.js:47830"
+"console.js:47833"
 ],
 "Everyone who can see an image service can have it applied to the images.": [
 "console.js:46142"
@@ -14249,7 +14335,7 @@
 "console.js:2912"
 ],
 "Everything": [
-"console.js:47492",
+"console.js:47495",
 "console.js:5370",
 "console.js:5924"
 ],
@@ -15320,7 +15406,7 @@
 "webmap.js:1399"
 ],
 "Filters": [
-"console.js:47496",
+"console.js:47499",
 "dashboard-designer.js:1017",
 "dashboard.html:76"
 ],
@@ -15368,6 +15454,9 @@
 ],
 "Find a package": [
 "notebook.js:637"
+],
+"Find a person": [
+"field.js:239"
 ],
 "Find a place on a route": [
 "lrs-studio.js:455",
@@ -16734,6 +16823,12 @@
 "knowledge-types.js:14",
 "knowledge-types.js:287"
 ],
+"Give the view a name of at most 100 characters.": [
+"ErrorResponse.cs"
+],
+"Give the view a name.": [
+"field.js:406"
+],
 "Give the webhook a name of at most 256 characters.": [
 "console.js:45796"
 ],
@@ -16964,6 +17059,15 @@
 "experience.js:15940",
 "org-theme.js:72"
 ],
+"Graticula Field": [
+"app-launcher.js:50"
+],
+"Graticula Field did not open": [
+"field.js:216"
+],
+"Graticula Field · Graticula": [
+"field.html:10"
+],
 "Graticula Studio": [
 "arcade.js:1774",
 "dashboard-core.js:2080",
@@ -17007,7 +17111,7 @@
 "console.js:16453"
 ],
 "Graticula:ServerDirectories": [
-"console.js:47027"
+"console.js:47030"
 ],
 "Graticula__ClientCertificates__Authorities": [
 "console.js:2750",
@@ -17304,6 +17408,10 @@
 ],
 "Has never signed in": [
 "console.js:16716"
+],
+"Has not shared a location yet": [
+"field.js",
+"field.js:29"
 ],
 "HasKey": [
 "arcade.js:1466",
@@ -17695,8 +17803,8 @@
 "webmap-charts.js:150"
 ],
 "Home": [
-"app-launcher.js:191",
-"app-launcher.js:193",
+"app-launcher.js:207",
+"app-launcher.js:209",
 "console.js:25522"
 ],
 "Home loaded.": [
@@ -19061,7 +19169,7 @@
 "workflow.js:308"
 ],
 "It is at schema {0}; every machine runs a build for schema {1}, which still reads it. A newer build's migration has run. {2}": [
-"console.js:47138"
+"console.js:47141"
 ],
 "It is deleted.": [
 "knowledge.js",
@@ -19569,7 +19677,7 @@
 "dashboard-designer.js:1780"
 ],
 "Its code has expired": [
-"console.js:46815"
+"console.js:46816"
 ],
 "Its column {0} holds no shape yet, and a geodatabase's reference is read from one.": [
 "ErrorResponse.cs"
@@ -19881,6 +19989,9 @@
 ],
 "Its values pass 2,147,483,647. ArcGIS 10.x clients read an object id as a 32-bit number and may misplace or refuse these features; if the file has a narrower unique column, choose that one.": [
 "console.js:27997"
+],
+"Its viewers no longer see its people. Positions already kept stay until they are old enough to be deleted.": [
+"field.js:400"
 ],
 "Its visible range may need measuring again": [
 "console.js:9042"
@@ -20763,6 +20874,9 @@
 "Last updated": [
 "utility-studio.js:819"
 ],
+"Last updated at {0}": [
+"field.js:91"
+],
 "Last used": [
 "console.js:1818",
 "console.js:1840"
@@ -21047,7 +21161,7 @@
 "hosted-tasks.json"
 ],
 "Least used": [
-"console.js:47491"
+"console.js:47494"
 ],
 "Least used (30 days)": [
 "index.html:835"
@@ -21779,6 +21893,18 @@
 "Location permission was refused. You can type the coordinates instead.": [
 "ErrorResponse.cs"
 ],
+"Location sharing is off": [
+"field.js:219"
+],
+"Location sharing is turned off in this organization.": [
+"ErrorResponse.cs"
+],
+"Location sharing settings": [
+"field.js:319"
+],
+"Locations are shared inside one organization only, and you are a member of another.": [
+"ErrorResponse.cs"
+],
 "Locator": [
 "console.js:10360",
 "console.js:29532",
@@ -22072,8 +22198,8 @@
 "console.js:44235"
 ],
 "Maintenance": [
-"console.js:46820",
-"console.js:46958"
+"console.js:46821",
+"console.js:46961"
 ],
 "Major road": [
 "console.js:14824"
@@ -22412,6 +22538,9 @@
 ],
 "Map of the jobs in the list": [
 "workflow.js:195"
+],
+"Map of the people": [
+"field.js:236"
 ],
 "Map of the point. Use the boxes below to type it.": [
 "forms/fill.js:301",
@@ -22853,6 +22982,9 @@
 "index.html:1804",
 "index.html:1832"
 ],
+"Member's name or user name": [
+"field.js:323"
+],
 "Member's user name": [
 "workflow.js",
 "workflow.js:66"
@@ -22947,7 +23079,7 @@
 "console.js:1167"
 ],
 "Menu": [
-"console.js:47657",
+"console.js:47660",
 "dashboard.html:56",
 "experience-builder.js:50"
 ],
@@ -23014,8 +23146,8 @@
 "console.js:46743"
 ],
 "Metadata": [
-"console.js:47764",
-"console.js:47783"
+"console.js:47767",
+"console.js:47786"
 ],
 "Metadata record": [
 "console.js:42638"
@@ -23215,7 +23347,7 @@
 "More": [
 "console.js:36415",
 "console.js:36551",
-"console.js:47584"
+"console.js:47587"
 ],
 "More accurate": [
 "hosted-tasks.json"
@@ -23229,7 +23361,7 @@
 "console.js:36551"
 ],
 "More actions for this item": [
-"console.js:47584",
+"console.js:47587",
 "console.js:9256"
 ],
 "More actions for this map": [
@@ -24186,10 +24318,10 @@
 "console.js:1824"
 ],
 "New code for {0}": [
-"console.js:46822"
+"console.js:46823"
 ],
 "New code…": [
-"console.js:46822"
+"console.js:46823"
 ],
 "New connection": [
 "assistant-settings.js:720",
@@ -24424,7 +24556,7 @@
 "console.js:8638"
 ],
 "New tab": [
-"app-launcher.js:93"
+"app-launcher.js:96"
 ],
 "New template": [
 "workflow-design.js:433"
@@ -24438,6 +24570,10 @@
 "knowledge-types.js:243",
 "knowledge-types.js:50"
 ],
+"New view": [
+"field.js:361",
+"field.js:398"
+],
 "New viewshed": [
 "instant-tools.js:416"
 ],
@@ -24447,7 +24583,7 @@
 ],
 "Newest": [
 "app-galleries.js:340",
-"console.js:47491",
+"console.js:47494",
 "site.js:548"
 ],
 "Newest change first": [
@@ -24674,7 +24810,7 @@
 "story-builder.js:1067"
 ],
 "No comments yet.": [
-"console.js:47826"
+"console.js:47829"
 ],
 "No condition is set up for this filter.": [
 "experience.js:4106"
@@ -25163,7 +25299,7 @@
 "console.js:37186"
 ],
 "No machine has registered with this site yet. A server registers itself when it starts; if this one did not, its log says why.": [
-"console.js:46942"
+"console.js:46945"
 ],
 "No machine that runs notebooks is up. An administrator sees the site's machines under Machines.": [
 "ErrorResponse.cs"
@@ -25190,6 +25326,9 @@
 "No media yet.": [
 "story.js:277"
 ],
+"No member has this name.": [
+"field.js:349"
+],
 "No member matches": [
 "console.js:43867",
 "console.js:7611"
@@ -25204,10 +25343,10 @@
 "console.js:7129"
 ],
 "No metadata yet. Upload an ArcGIS, ISO 19139 or FGDC XML document, such as one exported from ArcGIS Pro.": [
-"console.js:47803"
+"console.js:47806"
 ],
 "No metadata.": [
-"console.js:47804"
+"console.js:47807"
 ],
 "No microphone was found. Choose a recording instead.": [
 "forms/fill.js:377",
@@ -25251,6 +25390,12 @@
 ],
 "No observations yet.": [
 "stream.html:209"
+],
+"No one else sees your location yet.": [
+"field.js:265"
+],
+"No one in your views yet. Add people in Views.": [
+"field.js:100"
 ],
 "No operational layers yet. Clicking, searching and filtering work on those; the basemap is drawn, not read.": [
 "webmap.js:1360"
@@ -25345,6 +25490,10 @@
 ],
 "No point lies inside {0}.": [
 "analysis-forms.js:632"
+],
+"No positions on {0}.": [
+"field.js",
+"field.js:118"
 ],
 "No preview": [
 "console.js:18789"
@@ -25698,6 +25847,12 @@
 "No versions.": [
 "console.js:20756"
 ],
+"No view names you": [
+"field.js:224"
+],
+"No view shows your location, so it is not collected.": [
+"ErrorResponse.cs"
+],
 "No warnings or errors in this window. This log starts empty each time the server restarts{0}.": [
 "console.js:36146"
 ],
@@ -25837,8 +25992,14 @@
 "Nobody knows which way this camera looked, so nothing can be measured in its picture.": [
 "oriented-viewer.js:946"
 ],
+"Nobody matches.": [
+"field.js:100"
+],
 "Nobody new from {0} joins your groups that admit partner organizations, and nobody of yours joins theirs, until one of you resumes it. Members already in groups stay, with the roles they have. Either organization can resume it.": [
 "console.js:45092"
+],
+"Nobody to see yet.": [
+"field.js:100"
 ],
 "Nobody yet.": [
 "console.js:1064"
@@ -25900,7 +26061,7 @@
 "instant-widgets.js:600"
 ],
 "None of the site's jobs": [
-"console.js:46980"
+"console.js:46983"
 ],
 "None of the web map's layers has a date field.": [
 "experience-builder.js:6403"
@@ -26183,7 +26344,7 @@
 "Not deleted: {0}": [
 "console.js:37212",
 "console.js:40901",
-"console.js:47983"
+"console.js:47986"
 ],
 "Not delivered yet.": [
 "stream-rules.js:91"
@@ -26250,6 +26411,10 @@
 ],
 "Not heard from": [
 "store-ha.js:129"
+],
+"Not heard from since {0}": [
+"field.js",
+"field.js:31"
 ],
 "Not in a folder": [
 "console.js:41523",
@@ -26672,6 +26837,10 @@
 "Not turned on.": [
 "console.js:17457"
 ],
+"Not updated since {0}. Trying again every {1} seconds.": [
+"field.js",
+"field.js:190"
+],
 "Not updated: {0}": [
 "console.js:33782"
 ],
@@ -26680,10 +26849,10 @@
 "console.js:37383"
 ],
 "Not uploaded: {0} is {1}, and an item's metadata is at most 4 MB.": [
-"console.js:47889"
+"console.js:47892"
 ],
 "Not uploaded: {0}: {1}": [
-"console.js:47910"
+"console.js:47913"
 ],
 "Not valid": [
 "utility-studio.js:823"
@@ -26743,8 +26912,8 @@
 "notebook.html:31"
 ],
 "Notebooks: {0} at once, {1} MB each": [
-"console.js:46831",
-"console.js:46969"
+"console.js:46832",
+"console.js:46972"
 ],
 "Notes from the check ({0})": [
 "console.js:37832"
@@ -28666,6 +28835,9 @@
 "Open the rules": [
 "utility-studio.js:782"
 ],
+"Open the settings": [
+"field.js:220"
+],
 "Open the site as a reader": [
 "site-builder.js:873"
 ],
@@ -28683,6 +28855,9 @@
 ],
 "Open the submission {0}, sent {1}": [
 "console.js:39395"
+],
+"Open the views": [
+"field.js:225"
 ],
 "Open the {0}'s API keys page": [
 "assistant-settings.js:51"
@@ -29291,7 +29466,7 @@
 "experience.js:14382"
 ],
 "Pages": [
-"console.js:47430",
+"console.js:47433",
 "experience-builder.js:763",
 "experience.js:14983"
 ],
@@ -29612,6 +29787,7 @@
 "hosted-tasks.json"
 ],
 "People": [
+"field.js:253",
 "site-builder.js:640"
 ],
 "People add a report on the map and see the ones already sent.": [
@@ -29637,6 +29813,12 @@
 ],
 "People filter the map by choosing classes in its legend.": [
 "instant-core.js:47"
+],
+"People in a view may share their location": [
+"field.js:299"
+],
+"People it shows": [
+"field.js:396"
 ],
 "People who are not signed in": [
 "index.html:1443"
@@ -30274,6 +30456,9 @@
 "Position {0} of {1}": [
 "experience-builder.js:2757"
 ],
+"Positions are kept for 1 to 365 days.": [
+"ErrorResponse.cs"
+],
 "Post": [
 "versions-studio.js:781"
 ],
@@ -30787,7 +30972,7 @@
 "experience-builder.js:2845"
 ],
 "Put": [
-"console.js:47171"
+"console.js:47174"
 ],
 "Put a token in": [
 "stream.html:243"
@@ -30864,8 +31049,8 @@
 "story-builder.js:1132"
 ],
 "Put {0} under maintenance": [
-"console.js:46820",
-"console.js:46958"
+"console.js:46821",
+"console.js:46961"
 ],
 "Puts copies of the items into one file, an export package (.epk). Import it into a group of another Graticula server, or keep it as a copy. The items here do not change.": [
 "group-packages.js:129"
@@ -30889,10 +31074,10 @@
 "backups-restore.js:48"
 ],
 "Putting under maintenance": [
-"console.js:47177"
+"console.js:47180"
 ],
 "Putting under maintenance {0}…": [
-"console.js:46867"
+"console.js:46870"
 ],
 "Pyramids are built for any image that has none, so it draws quickly zoomed out. A large image, or many tiles, takes a few minutes. Keep this window open.": [
 "console.js:41900"
@@ -31493,10 +31678,13 @@
 "console.js:12481"
 ],
 "Reading the comments…": [
-"console.js:47764"
+"console.js:47767"
 ],
 "Reading the database hosts…": [
 "index.html:1260"
+],
+"Reading the day…": [
+"field.js:118"
 ],
 "Reading the domains…": [
 "console.js:28053"
@@ -32648,14 +32836,14 @@
 "scene.js:409"
 ],
 "Remove {0} from the site": [
-"console.js:46823",
-"console.js:46955"
+"console.js:46824",
+"console.js:46958"
 ],
 "Remove {0} from this site? Do this only for a machine that is gone for good. If it starts again, it joins the site again.": [
-"console.js:47200"
+"console.js:47203"
 ],
 "Remove {0} from this site? Notebooks that run on it end, and it needs a new code to join again.": [
-"console.js:46866"
+"console.js:46869"
 ],
 "Remove {0} {1}": [
 "webmap-popup-designer.js:284"
@@ -32676,7 +32864,7 @@
 "console.js:33448"
 ],
 "Remove {0}? Its code stops working.": [
-"console.js:46865"
+"console.js:46868"
 ],
 "Remove {0}? Nobody signs in with it, so no account changes.": [
 "console.js:33385"
@@ -32760,7 +32948,7 @@
 "Remove…": [
 "console.js:26236",
 "console.js:44326",
-"console.js:46823"
+"console.js:46824"
 ],
 "Removing": [
 "console.js:12915"
@@ -32790,8 +32978,8 @@
 "console.js:7275"
 ],
 "Removing {0}…": [
-"console.js:46867",
-"console.js:47201"
+"console.js:46870",
+"console.js:47204"
 ],
 "Removing…": [
 "console.js:44669"
@@ -32897,7 +33085,7 @@
 "console.js:25199"
 ],
 "Replace metadata…": [
-"console.js:47808"
+"console.js:47811"
 ],
 "Replace routes?": [
 "lrs-studio.js:917"
@@ -33310,9 +33498,9 @@
 "oriented-studio.js:122"
 ],
 "Rolling upgrade in progress.": [
-"console.js:47117",
-"console.js:47127",
-"console.js:47133"
+"console.js:47120",
+"console.js:47130",
+"console.js:47136"
 ],
 "Romanian": [
 "console.js:42584"
@@ -34015,7 +34203,7 @@
 "console.js:28945"
 ],
 "Saved. Members can comment on items.": [
-"console.js:48051"
+"console.js:48054"
 ],
 "Saved. Members see the new theme the next time they open a page.": [
 "org-theme.js:176"
@@ -34030,7 +34218,7 @@
 "console.js:42768"
 ],
 "Saved. Nobody can add a comment now; those already left stay.": [
-"console.js:48051"
+"console.js:48054"
 ],
 "Saved. Nobody is required to use two-step sign-in.": [
 "console.js:2334"
@@ -34635,6 +34823,9 @@
 "Seconds a round": [
 "webmap-symbols.js:110"
 ],
+"Seconds between positions": [
+"field.js:322"
+],
 "Seconds on each slide": [
 "instant-core.js:203"
 ],
@@ -34737,7 +34928,7 @@
 "experience.js:15552"
 ],
 "Select all": [
-"console.css:7062",
+"console.css:7063",
 "form-multichoice.js:112",
 "index.html:2864"
 ],
@@ -35082,7 +35273,7 @@
 "console.js:28701"
 ],
 "Server directories at": [
-"console.js:47022"
+"console.js:47025"
 ],
 "Server health: {0}. Open System status.": [
 "console.js:29339"
@@ -35418,6 +35609,9 @@
 "Several maps or items": [
 "instant-core.js:811"
 ],
+"Several members have this name. Write the user name.": [
+"field.js:349"
+],
 "Several neighbors (MFD)": [
 "hosted-tasks.json"
 ],
@@ -35622,6 +35816,14 @@
 "Sharing it with groups, your organization or everyone makes a view of its layers that only adds records: people send their answers through it and cannot see, change or delete anyone's. Back to Owner only closes that view; the answers stay yours.": [
 "console.js:40117"
 ],
+"Sharing. No position yet": [
+"field.js",
+"field.js:32"
+],
+"Sharing. Position at {0}": [
+"field.js",
+"field.js:32"
+],
 "Sharpness": [
 "oriented-viewer.js:938"
 ],
@@ -35652,7 +35854,7 @@
 "hosted-tasks.json"
 ],
 "Show": [
-"console.css:7112",
+"console.css:7113",
 "console.js:24527",
 "console.js:35201"
 ],
@@ -35696,8 +35898,8 @@
 "experience-builder.js:4321"
 ],
 "Show all": [
-"console.js:47814",
-"console.js:48007",
+"console.js:47817",
+"console.js:48010",
 "knowledge.js:327"
 ],
 "Show all ({0})": [
@@ -35777,7 +35979,7 @@
 "webmap.js:4814"
 ],
 "Show less": [
-"console.js:48007",
+"console.js:48010",
 "versions-studio.js:901"
 ],
 "Show links to the headings at the top": [
@@ -35982,7 +36184,7 @@
 "experience.js:7757"
 ],
 "Show {0}": [
-"console.js:47499",
+"console.js:47502",
 "experience.js:1282",
 "scene.js:259"
 ],
@@ -36001,7 +36203,7 @@
 "webmap.js:1265"
 ],
 "Showing the first {0} of {1}; the rest are read through the portal's comments.": [
-"console.js:47824"
+"console.js:47827"
 ],
 "Showing the last version that passed the check: {0} {1} changing.": [
 "form-designer.js:2008"
@@ -36152,6 +36354,9 @@
 "Shows where high or low values, or many or few points, lie close together more often than chance would put them.": [
 "hosted-tasks.json"
 ],
+"Shows {0}, seen by {1}": [
+"field.js:359"
+],
 "Shreve order": [
 "hosted-tasks.json"
 ],
@@ -36205,6 +36410,7 @@
 "index.html:432"
 ],
 "Sign in first": [
+"field.js:214",
 "workflow.js:651"
 ],
 "Sign in in a new tab": [
@@ -36267,6 +36473,9 @@
 ],
 "Sign in to see this: its layer is not shared with everyone.": [
 "dashboard.js:541"
+],
+"Sign in to see where people are.": [
+"ErrorResponse.cs"
 ],
 "Sign in to send this record.": [
 "forms/fill.js:289",
@@ -36534,9 +36743,9 @@
 "notebook.html:26"
 ],
 "Skip to the content": [
+"field.html:26",
 "knowledge.html:27",
-"site.html:29",
-"workflow.html:26"
+"site.html:29"
 ],
 "Skip to the designer tools": [
 "index.html:3496"
@@ -37539,8 +37748,8 @@
 "hosted-tasks.json"
 ],
 "Start {0}": [
-"console.js:46821",
-"console.js:46961"
+"console.js:46822",
+"console.js:46964"
 ],
 "Start, as latitude and longitude": [
 "experience-builder.js:3211"
@@ -37561,7 +37770,7 @@
 "console.js:311"
 ],
 "Starting": [
-"console.js:47177"
+"console.js:47180"
 ],
 "Starting distance": [
 "experience-builder.js:3042"
@@ -37577,7 +37786,7 @@
 "console.js:9901"
 ],
 "Starting {0}…": [
-"console.js:46867"
+"console.js:46870"
 ],
 "Starting…": [
 "analysis.js:576",
@@ -37820,7 +38029,7 @@
 ],
 "Stop {0}": [
 "console.js:18192",
-"console.js:46958",
+"console.js:46961",
 "experience-core.js:3076"
 ],
 "Stop {0} searching for our members": [
@@ -37833,6 +38042,10 @@
 "console.js:18074",
 "console.js:18223",
 "console.js:18686"
+],
+"Stopped sharing at {0}": [
+"field.js",
+"field.js:30"
 ],
 "Stopped too late: {0} was already published. It is in your content, private.": [
 "console.js:41995"
@@ -37861,7 +38074,7 @@
 "graticula-scene-tools.js:396"
 ],
 "Stopping": [
-"console.js:47177"
+"console.js:47180"
 ],
 "Stopping…": [
 "analysis.js:714",
@@ -38502,8 +38715,8 @@
 "form-info.js:47"
 ],
 "Switch to": [
-"console.css:6917",
-"console.css:7339"
+"console.css:6918",
+"console.css:7340"
 ],
 "Switching to the restored database": [
 "backups-restore.js:46"
@@ -39793,16 +40006,16 @@
 "console.js:21533"
 ],
 "The comment by {0}, {1}, left {2}, will be removed for everyone who can open this item. This cannot be undone.": [
-"console.js:47963"
+"console.js:47966"
 ],
 "The comment is deleted.": [
-"console.js:47978"
+"console.js:47981"
 ],
 "The comment will be removed for everyone who can open this item. This cannot be undone.": [
-"console.js:47961"
+"console.js:47964"
 ],
 "The comments could not be read.": [
-"console.js:47826"
+"console.js:47829"
 ],
 "The condition names a network attribute that does not exist. Choose another, or remove the condition.": [
 "utility-studio.js:343"
@@ -39909,7 +40122,7 @@
 "dashboard.js:330"
 ],
 "The database is ahead of these machines.": [
-"console.js:47138"
+"console.js:47141"
 ],
 "The database is failing over.": [
 "store-ha.js:260"
@@ -39919,6 +40132,12 @@
 ],
 "The dates as every list shows them, 2026-09-30.": [
 "console.js:10419"
+],
+"The day after": [
+"field.js:257"
+],
+"The day before": [
+"field.js:257"
 ],
 "The day is a number from 1 to 28, which every month has.": [
 "notebook.js:1140"
@@ -43052,6 +43271,9 @@
 "The set-up, the saved traces and what was validated are lost. The features stay, and so do the layers that the server added. This cannot be undone.": [
 "utility-studio.js:868"
 ],
+"The settings are saved.": [
+"field.js:330"
+],
 "The shape differs.": [
 "versions-studio.js:616"
 ],
@@ -43429,6 +43651,9 @@
 "The tile layer did not become ready within 15 seconds. It fetched the service document and stopped, which usually means the document is inconsistent — check that fullExtent and tileInfo agree about the spatial reference.": [
 "console.js:5068"
 ],
+"The time between two positions is 10 to 600 seconds.": [
+"ErrorResponse.cs"
+],
 "The time column of {0}": [
 "console.js:12516"
 ],
@@ -43584,6 +43809,12 @@
 ],
 "The versions could not be read.": [
 "versions-studio.js:378"
+],
+"The view is deleted.": [
+"field.js:402"
+],
+"The view is saved.": [
+"field.js:412"
 ],
 "The view shown when the page opens.": [
 "experience-builder.js:5018"
@@ -43853,6 +44084,9 @@
 "Their joined fields are empty.": [
 "join-studio.js:147"
 ],
+"Their location is shown while they share it. Write a name or a user name.": [
+"field.js:396"
+],
 "Their members:": [
 "console.js:44786"
 ],
@@ -43916,6 +44150,9 @@
 "There are no polygons to make parcels of.": [
 "parcels-studio.js:125"
 ],
+"There are no views yet.": [
+"field.js:360"
+],
 "There are none now.": [
 "index.html:1949"
 ],
@@ -43936,6 +44173,9 @@
 ],
 "There is already a record called “{0}”. The parcels would belong to another one with the same name.": [
 "parcels-studio.js:601"
+],
+"There is already a view named '{0}'.": [
+"ErrorResponse.cs"
 ],
 "There is no address to copy.": [
 "experience.js:8366"
@@ -44049,6 +44289,9 @@
 "There is no such synchronization, or it is older than the last 200.": [
 "collab-studio.js:123"
 ],
+"There is no such view.": [
+"ErrorResponse.cs"
+],
 "There is no such workspace in this collaboration.": [
 "collab-studio.js:121"
 ],
@@ -44069,7 +44312,7 @@
 "knowledge.js:603"
 ],
 "There is no web map in your content to choose.": [
-"app-launcher.js:257"
+"app-launcher.js:273"
 ],
 "There is no workflow here that you may open.": [
 "ErrorResponse.cs"
@@ -44089,6 +44332,9 @@
 "There is no “{0}” yet.": [
 "knowledge.js",
 "knowledge.js:690"
+],
+"There is nobody here by that id whose location you may see.": [
+"ErrorResponse.cs"
 ],
 "There is nothing at this address": [
 "dashboard.js:525",
@@ -44249,6 +44495,9 @@
 ],
 "They have no second factor yet. Signing in by password alone already stopped for them; their next sign-in in this console walks them through setting one up. Tell them to have their phone ready.": [
 "console.js:2313"
+],
+"They see the people above on the map, and where they were. Write a name or a user name.": [
+"field.js:396"
 ],
 "They sign in at": [
 "index.html:2377"
@@ -44790,7 +45039,7 @@
 "site.js:573"
 ],
 "This item has a metadata document — ArcGIS, ISO 19139 or FGDC XML — that ArcGIS Pro and other clients read.": [
-"console.js:47801"
+"console.js:47804"
 ],
 "This item has no edits to send back.": [
 "collab-studio.js:142"
@@ -45525,7 +45774,7 @@
 "site.js:843"
 ],
 "This site has one machine. Another server started on the same database with the same key and settings joins it and appears here; a load balancer in front sends each request to one of them.": [
-"console.js:47000"
+"console.js:47003"
 ],
 "This site is not among those allowed in stories, so readers get a card that links to it. Your administrator allows sites under System, General.": [
 "story-builder.js:1022"
@@ -45877,6 +46126,9 @@
 ],
 "Time of day": [
 "graticula-scene-tools.js:533"
+],
+"Time of the day": [
+"field.js:259"
 ],
 "Time of the earliest change": [
 "hosted-tasks.json"
@@ -46513,6 +46765,9 @@
 "Turn history on": [
 "console.js:20542"
 ],
+"Turn it on in the settings. Then make a view, which says whose location is shown and to whom.": [
+"field.js:219"
+],
 "Turn it with the arrow keys": [
 "story.js:755"
 ],
@@ -46891,8 +47146,8 @@
 "site-builder.js:761"
 ],
 "Under maintenance": [
-"console.js:46803",
-"console.js:47002"
+"console.js:46804",
+"console.js:47005"
 ],
 "Under the box, as wide as the window": [
 "experience-builder.js:1727"
@@ -47263,7 +47518,7 @@
 "utility-studio.js:859"
 ],
 "Upgrade one machine at a time: put it under Maintenance here, install the new build and restart its server, then press Start on its row.": [
-"console.js:47096"
+"console.js:47099"
 ],
 "Upload": [
 "console.js:11930",
@@ -47300,7 +47555,7 @@
 "console.js:33328"
 ],
 "Upload metadata…": [
-"console.js:47808"
+"console.js:47811"
 ],
 "Upload stopped": [
 "console.js:41996"
@@ -47326,7 +47581,7 @@
 "site-builder.js:513"
 ],
 "Uploading…": [
-"console.js:47900"
+"console.js:47903"
 ],
 "Upper": [
 "arcade.js:1515",
@@ -48129,7 +48384,7 @@
 "analysis.js:614"
 ],
 "Waiting for it to join": [
-"console.js:46815"
+"console.js:46816"
 ],
 "Waiting for its turn: one raster job runs at a time on this server.": [
 "raster-save.js:139"
@@ -48276,7 +48531,7 @@
 "site.js:341"
 ],
 "Web map": [
-"app-launcher.js:230",
+"app-launcher.js:246",
 "console.js:43571",
 "console.js:43682"
 ],
@@ -49129,6 +49384,9 @@
 "Where people are": [
 "console.js:2558"
 ],
+"Where people are is shown to members their organization chose.": [
+"field.js:214"
+],
 "Where people are sent after submitting is set in the form by its publisher, not by a link.": [
 "forms/fill.js:332",
 "forms/fill.js:6725"
@@ -49136,8 +49394,14 @@
 "Where people can sign in besides a password on this server: an OpenID Connect or SAML 2.0 provider such as Microsoft Entra ID, AD FS, Keycloak, Okta or Google, an LDAP directory such as Active Directory, a certificate or smart card (PKI), or Windows sign-in (IWA). OpenID Connect, SAML and directory groups can decide their role and groups here.": [
 "index.html:3199"
 ],
+"Where people in the field are": [
+"app-launcher.js:50"
+],
 "Where several routes lie on the same road, these rules are tried one after another, for example the lowest road class.": [
 "lrs-studio.js:639"
+],
+"Where somebody is at work is personal data. Tell people before you turn this on, and check what the law requires of your organization.": [
+"field.js:320"
 ],
 "Where the answers go": [
 "console.js:37911"
@@ -49297,6 +49561,9 @@
 "While it is registered, the server keeps the file open, so no other program can open it": [
 "console.js:27344"
 ],
+"While you share, you are seen by: {0}": [
+"field.js:265"
+],
 "White": [
 "experience-builder.js:2900",
 "forms/fill.js:4387",
@@ -49412,6 +49679,9 @@
 ],
 "Who said it": [
 "story-builder.js:1008"
+],
+"Who sees them": [
+"field.js:396"
 ],
 "Who works where, who knows whom, and what they took part in.": [
 "knowledge-studio.js:35"
@@ -49916,8 +50186,14 @@
 "Write a question first.": [
 "knowledge.js:762"
 ],
+"Write a whole number from 1 to 365.": [
+"field.js:326"
+],
 "Write a whole number from 1 to 5,000.": [
 "console.js:40254"
+],
+"Write a whole number from 10 to 600.": [
+"field.js:327"
 ],
 "Write an expression, such as r * 2.": [
 "raster-save.js:117"
@@ -49987,7 +50263,7 @@
 "form-designer.js:1878"
 ],
 "Write the comment first.": [
-"console.js:47923"
+"console.js:47926"
 ],
 "Write the condition on values.": [
 "analysis-forms.js:533"
@@ -50026,6 +50302,9 @@
 ],
 "Write the measure as a number without thousands separators, such as 1234.5.": [
 "lrs-studio.js:537"
+],
+"Write the member's name or user name.": [
+"field.js:314"
 ],
 "Write the member's user name.": [
 "workflow.js:89"
@@ -50457,6 +50736,9 @@
 "You see it once, on this screen, and you pass it on. It is marked as needing replacement, so their first act after signing in has to be setting their own — nothing else answers until they do. There is no invitation e-mail because this server cannot send a message at all.": [
 "index.html:3341"
 ],
+"You see people once an administrator adds you to a view.": [
+"field.js:224"
+],
 "You send": [
 "collab-studio.js:371"
 ],
@@ -50503,7 +50785,7 @@
 "collab-studio.js:872"
 ],
 "Your account": [
-"console.js:47379",
+"console.js:47382",
 "index.html:214"
 ],
 "Your account may only view, so Forms is not open to it. A form shared with everyone opens for you from the link its owner sends.": [
@@ -50514,13 +50796,13 @@
 "forms/fill.js:7707"
 ],
 "Your account, server health: {0}": [
-"console.js:47379"
+"console.js:47382"
 ],
 "Your account, server health: {0}, two-step sign-in is off": [
-"console.js:47378"
+"console.js:47381"
 ],
 "Your account, two-step sign-in is off": [
-"console.js:47379"
+"console.js:47382"
 ],
 "Your administrator account signs in with a password alone. Add two-step sign-in so a stolen password is not enough to get in.": [
 "console.js:17636"
@@ -50573,12 +50855,12 @@
 "story-builder.js:1168"
 ],
 "Your comment is added.": [
-"console.js:47938",
+"console.js:47941",
 "workflow.js",
 "workflow.js:472"
 ],
 "Your comment {0}, left {1}, will be removed for everyone who can open this item. This cannot be undone.": [
-"console.js:47962"
+"console.js:47965"
 ],
 "Your contact for the other organizations": [
 "collab-studio.js:565"
@@ -50773,6 +51055,12 @@
 ],
 "Your own, from a field": [
 "lrs-studio.js:630"
+],
+"Your positions are deleted after 1 day. You share from the Graticula Field app on an Android phone.": [
+"field.js:266"
+],
+"Your positions are deleted after {0} days. You share from the Graticula Field app on an Android phone.": [
+"field.js:266"
 ],
 "Your profile, {0}": [
 "dashboard.js:568"
@@ -51172,10 +51460,14 @@
 "graticula-scene.js:2030"
 ],
 "a.btn.primary, button.primary": [
-"console.js:47572"
+"console.js:47575"
 ],
 "about {0} hours": [
 "console.js:19706"
+],
+"about {0} km": [
+"field.js",
+"field.js:119"
 ],
 "about {0} minutes": [
 "console.js:19705"
@@ -51191,6 +51483,10 @@
 ],
 "accessible name changed": [
 "dashboard-designer.js:2335"
+],
+"accurate to {0} m": [
+"field.js",
+"field.js:125"
 ],
 "add a layer from the list, or give the scene a title under Scene.": [
 "scene.html:519"
@@ -51258,7 +51554,7 @@
 "graticula-scene-tools.js:1208"
 ],
 "an earlier build of {0}": [
-"console.js:47106"
+"console.js:47109"
 ],
 "an earlier version": [
 "console.js:20721"
@@ -51270,7 +51566,7 @@
 "scene.js:1803"
 ],
 "an image uploaded or an export written on one is missing on the others. Set": [
-"console.js:47027"
+"console.js:47030"
 ],
 "an imagery layer": [
 "webmap.js:837"
@@ -51383,7 +51679,7 @@
 "ErrorResponse.cs"
 ],
 "are not shared:": [
-"console.js:47022"
+"console.js:47025"
 ],
 "are tables": [
 "console.js:10951"
@@ -51530,6 +51826,10 @@
 ],
 "basemap layer": [
 "console.js:6545"
+],
+"battery {0}%": [
+"field.js",
+"field.js:125"
 ],
 "be servable through the ArcGIS surface — ADR-013 §2a. It stays servable natively. The identity column is still required; a table keyed by UUID or text needs an integer column added before an ArcGIS client can read it.": [
 "console.js:30302"
@@ -51885,7 +52185,7 @@
 "console.js:41056"
 ],
 "docker run -d --name graticula-notebooks --restart unless-stopped --init": [
-"console.js:46850"
+"console.js:46852"
 ],
 "does not contain": [
 "analysis-forms.js:150",
@@ -51899,7 +52199,7 @@
 "analysis-forms.js:149"
 ],
 "does the same, and tells another administrator reading this page that the machine is out for work, not by accident.": [
-"console.js:47002"
+"console.js:47005"
 ],
 "does the same.": [
 "index.html:1343"
@@ -52037,7 +52337,7 @@
 "console.js:2356"
 ],
 "every build here can read it": [
-"console.js:47116"
+"console.js:47119"
 ],
 "every column, a row a line": [
 "console.js:33828"
@@ -52178,8 +52478,8 @@
 "stream.html:243"
 ],
 "for notebooks only": [
-"console.js:46824",
-"console.js:46972"
+"console.js:46825",
+"console.js:46975"
 ],
 "for reading come with this switch. Changes save at once. Turning this off also withdraws the edit and administration tools.": [
 "index.html:1698"
@@ -52256,7 +52556,7 @@
 "ErrorResponse.cs"
 ],
 "ghcr.io/erdinckyildiz/graticula:{0}": [
-"console.js:46852"
+"console.js:46854"
 ],
 "gives each person the records they sent;": [
 "ErrorResponse.cs"
@@ -52619,7 +52919,7 @@
 "experience.js:6718"
 ],
 "installation report": [
-"console.js:46782"
+"console.js:46783"
 ],
 "instance('{0}') is not a choice list of this form; only choice lists are in the first version": [
 "forms/xlsform-eval.js:755"
@@ -52871,7 +53171,7 @@
 "site.js:701"
 ],
 "item": [
-"console.css:7586"
+"console.css:7587"
 ],
 "item(s) in the recycle bin": [
 "console.js:12927"
@@ -52881,7 +53181,7 @@
 "forms/fill.js:2070"
 ],
 "items": [
-"console.css:7185"
+"console.css:7186"
 ],
 "item{0} shared here, read by the {1} {2} in this group.": [
 "console.js:886"
@@ -52942,7 +53242,7 @@
 "console.js:38087"
 ],
 "its row": [
-"console.js:47134"
+"console.js:47137"
 ],
 "its service": [
 "console.js:37990"
@@ -53017,10 +53317,10 @@
 "ErrorResponse.cs"
 ],
 "last heard {0}": [
-"console.js:46829"
+"console.js:46830"
 ],
 "last heard {0}{1}": [
-"console.js:46948"
+"console.js:46951"
 ],
 "layer": [
 "ErrorResponse.cs"
@@ -53175,21 +53475,21 @@
 "hosted-tasks.json"
 ],
 "member": [
-"console.css:7585"
+"console.css:7586"
 ],
 "memberOf lists the groups a person is directly in.": [
 "console.js:2646"
 ],
 "members": [
-"console.css:7184",
-"console.css:7187",
-"console.css:7584"
+"console.css:7185",
+"console.css:7188",
+"console.css:7585"
 ],
 "members of other organizations": [
 "webmap.js:3983"
 ],
 "menu itemmore": [
-"console.js:47583"
+"console.js:47586"
 ],
 "merge, combine, stitch": [
 "hosted-tasks.json"
@@ -53198,7 +53498,7 @@
 "analysis.js:46"
 ],
 "metadata.xml ({0}) is downloading — your browser shows its progress.": [
-"console.js:47996"
+"console.js:47999"
 ],
 "minutes": [
 "ErrorResponse.cs"
@@ -53258,7 +53558,7 @@
 "console.js:11930"
 ],
 "nav.menuopen a": [
-"console.js:47465"
+"console.js:47468"
 ],
 "nearest source, Thiessen, Voronoi": [
 "hosted-tasks.json"
@@ -53280,8 +53580,8 @@
 "form-designer.js:720"
 ],
 "nm:": [
-"console.js:46812",
-"console.js:46878"
+"console.js:46813",
+"console.js:46881"
 ],
 "no attributes": [
 "view.js:1350"
@@ -53532,13 +53832,16 @@
 "console.js:1003"
 ],
 "offline map file clean-up": [
-"console.js:46783"
-],
-"offline map refresh": [
 "console.js:46784"
 ],
+"offline map refresh": [
+"console.js:46785"
+],
+"old locations clean-up": [
+"console.js:46780"
+],
 "older build": [
-"console.js:46966"
+"console.js:46969"
 ],
 "older changes": [
 "console.js:20656"
@@ -53553,7 +53856,7 @@
 "console.js:5917"
 ],
 "on every machine.": [
-"console.js:47022"
+"console.js:47025"
 ],
 "on the layer": [
 "console.js:7019"
@@ -53612,6 +53915,10 @@
 "only its owner": [
 "webmap.js:3877"
 ],
+"only the first {0} positions are drawn": [
+"field.js",
+"field.js:119"
+],
 "only the {0} last changed of {1} items were read": [
 "site.js",
 "site.js:556"
@@ -53667,8 +53974,8 @@
 "experience.js:12478"
 ],
 "owner": [
-"console.css:7183",
-"console.css:7582"
+"console.css:7184",
+"console.css:7583"
 ],
 "owner is": [
 "console.js:29219"
@@ -53732,7 +54039,7 @@
 "console.js:2892"
 ],
 "phonebtn navmenubtn": [
-"console.js:47408"
+"console.js:47411"
 ],
 "pick a connection first": [
 "console.js:30024",
@@ -53802,7 +54109,7 @@
 "contingent-studio.js:385"
 ],
 "project news": [
-"console.js:46780"
+"console.js:46781"
 ],
 "promoted by an administrator on {0}": [
 "store-ha.js:242"
@@ -54066,7 +54373,7 @@
 "console.js:4662"
 ],
 "runs no notebooks": [
-"console.js:46972"
+"console.js:46975"
 ],
 "s a member": [
 "console.js:45122"
@@ -54122,16 +54429,16 @@
 "scene.js:2204"
 ],
 "scene layer updates": [
-"console.js:46787"
+"console.js:46788"
 ],
 "scene package clean-up": [
-"console.js:46786"
+"console.js:46787"
 ],
 "scheduled backup": [
 "console.js:46774"
 ],
 "scheduled notebooks": [
-"console.js:46785"
+"console.js:46786"
 ],
 "schema only": [
 "console.js:31090"
@@ -54370,7 +54677,7 @@
 "console.js:26460"
 ],
 "stream feeds and rules": [
-"console.js:46788"
+"console.js:46789"
 ],
 "street name": [
 "network-studio.js:93"
@@ -54525,7 +54832,7 @@
 "the connection to the server was lost. Try again.": [
 "console.js:36446",
 "console.js:40882",
-"console.js:47994"
+"console.js:47997"
 ],
 "the connection was lost": [
 "console.js:42109"
@@ -54715,7 +55022,7 @@
 "contingent-studio.js:343"
 ],
 "the newer build of {0}": [
-"console.js:47106"
+"console.js:47109"
 ],
 "the nightly sync on gis-01": [
 "console.js:1815"
@@ -54928,7 +55235,7 @@
 "graticula-scene-widgets.js:52"
 ],
 "their rows": [
-"console.js:47134"
+"console.js:47137"
 ],
 "their values are": [
 "dashboard.js:3217",
@@ -55006,7 +55313,7 @@
 "locator-studio.js:920"
 ],
 "this machine": [
-"console.js:46971"
+"console.js:46974"
 ],
 "this map has no layer titled '{0}'.": [
 "webmap-form-featuresets.js:81"
@@ -55153,7 +55460,7 @@
 "console.js:46451"
 ],
 "to one shared path on every machine.": [
-"console.js:47027"
+"console.js:47030"
 ],
 "to see everybody.": [
 "console.js:16701"
@@ -55329,11 +55636,11 @@
 "console.js:24897"
 ],
 "where this is drawn on a phone": [
-"console.js:47622"
+"console.js:47625"
 ],
 "where this is drawn on a wide window": [
-"console.js:47260",
-"console.js:47594"
+"console.js:47263",
+"console.js:47597"
 ],
 "whether it is kept warm": [
 "console.js:11810"
@@ -55354,7 +55661,7 @@
 "ErrorResponse.cs"
 ],
 "with 503, so the load balancer sends it nothing new; the others take its share, and its once-only jobs pass to another machine.": [
-"console.js:47002"
+"console.js:47005"
 ],
 "with Start service above": [
 "console.js:22667"
@@ -55399,7 +55706,7 @@
 "index.html:2166"
 ],
 "workflow jobs": [
-"console.js:46789"
+"console.js:46790"
 ],
 "working it out": [
 "console.js:19703"
@@ -55417,8 +55724,8 @@
 "console.js:40772"
 ],
 "you are": [
-"console.css:7186",
-"console.css:7583"
+"console.css:7187",
+"console.css:7584"
 ],
 "you are in": [
 "console.js:542"
@@ -55510,6 +55817,9 @@
 ],
 "{0} (value {1})": [
 "webmap.js:3056"
+],
+"{0} (you)": [
+"field.js"
 ],
 "{0} ({1} bytes)": [
 "console.js:22209"
@@ -56489,6 +56799,10 @@
 "{0} is added to the map.": [
 "experience.js:2092"
 ],
+"{0} is added.": [
+"field.js",
+"field.js:379"
+],
 "{0} is added. It is yours alone until you share it; publish it to make the layer its answers go to.{1}": [
 "console.js:37671"
 ],
@@ -56891,8 +57205,8 @@
 "console.js:33430"
 ],
 "{0} is removed from this site.": [
-"console.js:46872",
-"console.js:47205"
+"console.js:46875",
+"console.js:47208"
 ],
 "{0} is removed only if it holds nothing: no members, groups or content. Its host names stop answering.": [
 "console.js:44602"
@@ -56944,7 +57258,7 @@
 "console.js:25303"
 ],
 "{0} is set to started. It takes requests again within ten seconds.": [
-"console.js:47187"
+"console.js:47190"
 ],
 "{0} is shared with {1}.": [
 "console.js:10308"
@@ -56992,7 +57306,7 @@
 "analysis.js:699"
 ],
 "{0} is stopped. The load balancer sends it nothing new.": [
-"console.js:47190"
+"console.js:47193"
 ],
 "{0} is styled in this map. Save the map to keep it.": [
 "webmap.js:1955"
@@ -57016,7 +57330,7 @@
 "console.js:37240"
 ],
 "{0} is this item's metadata now.": [
-"console.js:47907"
+"console.js:47910"
 ],
 "{0} is turned off: its keys and secrets are refused.": [
 "console.js:2121"
@@ -57025,10 +57339,10 @@
 "analysis-forms.js:561"
 ],
 "{0} is under maintenance. It keeps the notebooks that run on it and takes no new ones.": [
-"console.js:46874"
+"console.js:46877"
 ],
 "{0} is under maintenance. It serves nothing new, as if stopped, and other administrators see why.": [
-"console.js:47189"
+"console.js:47192"
 ],
 "{0} is uploaded. It is {1}.{2}": [
 "console.js:37375"
@@ -57037,7 +57351,7 @@
 "webmap-popup-panel.js:134"
 ],
 "{0} is waiting to join.": [
-"console.js:46911"
+"console.js:46914"
 ],
 "{0} is zero everywhere, so there is no density.": [
 "analysis-forms.js:630"
@@ -57108,7 +57422,7 @@
 "site-builder.js:545"
 ],
 "{0} item{1}": [
-"console.js:47498",
+"console.js:47501",
 "console.js:5438",
 "console.js:5848"
 ],
@@ -57148,6 +57462,9 @@
 "{0} km, about {1} minutes": [
 "experience.js:2195",
 "experience.js:2203"
+],
+"{0} km/h": [
+"field.js"
 ],
 "{0} km²": [
 "experience.js:10969",
@@ -57241,7 +57558,7 @@
 "experience.js:2050"
 ],
 "{0} machines · {1} serving": [
-"console.js:46935"
+"console.js:46938"
 ],
 "{0} machine{1} · {2} serving · directories not shared": [
 "ErrorResponse.cs"
@@ -57525,6 +57842,9 @@
 "{0} of {1} packages": [
 "notebook.js:631"
 ],
+"{0} of {1} people sharing now": [
+"field.js:92"
+],
 "{0} of {1} questions.": [
 "console.js:38374"
 ],
@@ -57658,6 +57978,10 @@
 "{0} polygons": [
 "parcels-studio.js:562",
 "parcels-studio.js:719"
+],
+"{0} positions were deleted.": [
+"field.js",
+"field.js:309"
 ],
 "{0} privilege{1}": [
 "console.js:16806",
@@ -58032,7 +58356,7 @@
 "arcade-featureset.js:469"
 ],
 "{0} takes notebooks again.": [
-"console.js:46873"
+"console.js:46876"
 ],
 "{0} takes one thing in its brackets.": [
 "ErrorResponse.cs"
@@ -58090,7 +58414,7 @@
 "console.js:5252"
 ],
 "{0} to {1}": [
-"ErrorResponse.cs"
+"field.js"
 ],
 "{0} to {1}: {2}": [
 "chart-core.js:618",
@@ -58125,7 +58449,7 @@
 "workflow.js:453"
 ],
 "{0} under maintenance": [
-"console.js:47172"
+"console.js:47175"
 ],
 "{0} unsaved changes": [
 "console.js:28753"
@@ -58379,7 +58703,7 @@
 "backups-restore.js:91"
 ],
 "{0} {1} not responding, probably being restarted on the new build. {2}": [
-"console.js:47127"
+"console.js:47130"
 ],
 "{0} {1} not shared with everybody or not running, so people who cannot see {2} get the rest of the ground without {3}.": [
 "console.js:28949"
@@ -58397,13 +58721,13 @@
 "contingent-editor.js:345"
 ],
 "{0} {1} the new build and {2} still out of rotation. Press Start on {3} to finish.": [
-"console.js:47133"
+"console.js:47136"
 ],
 "{0} {1} the same database and paused with it.": [
 "console.js:26553"
 ],
 "{0} {1} to a different folder at that path, so uploads, exports and tiles written on one machine are missing on the others. Mount the same storage at": [
-"console.js:47022"
+"console.js:47025"
 ],
 "{0} {1} turned off above, so {2} served until {3} {4} turned on.": [
 "console.js:42702"
@@ -58415,13 +58739,13 @@
 "webmap-popup-designer.js:671"
 ],
 "{0} {1} {2} next. Migrations that drop something older builds still read are held back until every machine runs the newest build.": [
-"console.js:47117"
+"console.js:47120"
 ],
 "{0} {1}? It is the machine this page is served from. The load balancer stops sending it requests, and the site's other machines take them.": [
-"console.js:47174"
+"console.js:47177"
 ],
 "{0} {1}? It is the only machine serving this site. Every request will be answered 503 until you start it.": [
-"console.js:47173"
+"console.js:47176"
 ],
 "{0} · ArcGIS Pro": [
 "console.js:33818"
@@ -58654,7 +58978,7 @@
 "console.js:6278"
 ],
 "{0}. The database is at schema {1}{2}.": [
-"console.js:47117"
+"console.js:47120"
 ],
 "{0}. The first {1} of {2} features are marked on the map.": [
 "webmap-charts.js:540"
@@ -58897,8 +59221,9 @@
 "workflow.js:89"
 ],
 "{0}Names": [
-"workflow.js:65",
-"workflow.js:66"
+"field.js:366",
+"field.js:367",
+"workflow.js:65"
 ],
 "{0}Only needed when the directory's certificate comes from an authority this server's machine does not trust — usually a domain's own, as Active Directory Certificate Services issues. Paste that authority's certificate in PEM. Empty trusts only what the machine trusts.": [
 "console.js:2558"
@@ -59011,7 +59336,7 @@
 "console.js:29319"
 ],
 "· directories not shared": [
-"console.js:47039"
+"console.js:47042"
 ],
 "· disabled": [
 "console.js:16713",
@@ -59027,7 +59352,7 @@
 "console.js:41787"
 ],
 "· on an older build, probably being upgraded": [
-"console.js:46950"
+"console.js:46953"
 ],
 "· perimeter {0}": [
 "webmap.js:3256"

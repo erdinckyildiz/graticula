@@ -46,6 +46,9 @@
       icon: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>' },
     { key: "knowledge", name: "Knowledge graphs", href: "/studio/knowledge", says: "Your knowledge graphs, and a new one",
       icon: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="9" cy="18" r="3"/><path d="M8.9 6.5l6.2 1M7 8.8l1.3 6.3M15.9 10.2l-4.8 5.6"/>' },
+    // ADR-398: hidden until the server says there is something here for who is asking.
+    { key: "field", name: "Graticula Field", href: "/studio/field.html", says: "Where people in the field are",
+      icon: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>' },
   ];
 
   const style = document.createElement("style");
@@ -121,6 +124,18 @@
   }
   aplGateForms();
 
+  /** Graticula Field is for whoever a view names and for administrators; asked when the sheet opens, and the last of the list. */
+  const aplField = sheet.querySelector('[data-apl="field"]').closest("li");
+  aplField.hidden = true;
+  async function aplGateField() {
+    try {
+      const stored = sessionStorage.getItem("gis-token");
+      const answer = await fetch("/field/me", { headers: stored ? { Authorization: "Bearer " + stored } : {} });
+      const me = answer.ok ? await answer.json() : null;
+      aplField.hidden = !(me && (me.administers || (me.enabled && (me.mayShare || me.views.length))));
+    } catch { aplField.hidden = true; }
+  }
+
   /**
    * Where the button goes: beside the account on Content, first in the bar's end on the other pages. On Content's phone
    * bar (720 pixels and below) the account line is inside the drawer and hidden there, so the button is in the bar
@@ -167,6 +182,7 @@
 
   function aplOpen() {
     aplGateForms();
+    aplGateField();
     aplPosition();
     sheet.hidden = false;
     button.setAttribute("aria-expanded", "true");

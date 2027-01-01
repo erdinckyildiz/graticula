@@ -81,6 +81,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import kotlin.math.max
+import com.graticula.mobile.*
 
 /** Pictures as `fill.js` keeps them: sizes, names and the JPEG an annotated photo becomes. */
 object Pictures {

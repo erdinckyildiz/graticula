@@ -1093,10 +1093,10 @@ jobs:
       - name: contingent values
         run: node --test tests/js/*.test.js
 
-  # ADR-363 condition 2: the Android Forms app is built and its unit tests run, including the form expression corpus
+  # ADR-363 condition 2, ADR-398: the Android apps, Forms and Field, are built and their unit tests run, including the form expression corpus
   # the server's evaluator is also held to (condition 1). Gradle, not .NET, so it is its own job.
   android:
-    name: android forms app
+    name: android apps
     runs-on: ubuntu-latest
     needs: changes
     if: needs.changes.outputs.android == 'true'
@@ -1118,7 +1118,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
-          path: clients/android-forms/app/build/reports/tests
+          path: clients/android-forms/*/build/reports/tests
 
   registers:
     name: registers

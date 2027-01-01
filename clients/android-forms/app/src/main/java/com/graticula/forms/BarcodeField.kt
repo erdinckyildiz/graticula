@@ -60,6 +60,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import com.graticula.mobile.*
 
 /** The one scan running in the form: opening a second closes the first, as `fill.js` `stopBarcodeScan` does. */
 private var closeOther: (() -> Unit)? = null

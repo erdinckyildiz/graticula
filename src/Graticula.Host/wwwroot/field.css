@@ -1,0 +1,36 @@
+/*
+  Graticula Field in Studio — ADR-398 §5.5: a list of people beside a map, over workflow.css's controls. Sizes and places are logical.
+*/
+.fieldPage #wfMain:has(#fdMap) { max-width: none; margin: 0; padding: 0; gap: 0; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); block-size: calc(100dvh - var(--wf-top, 52px) - var(--wf-said, 0px)); align-items: stretch; }
+#fdSide { min-width: 0; overflow-y: auto; padding: 14px 16px 24px; background: var(--surface); border-inline-end: 1px solid var(--rule-strong); scroll-padding-block: 12px; }
+#fdMap { min-width: 0; min-height: 0; background: var(--map-bg); }
+.fieldPage .ol-control button { min-width: 34px; min-height: 34px; }
+.fdTools { display: grid; gap: 8px; } .fdTools > * { width: 100%; }
+#fdCount { margin-block: 10px 6px; color: var(--muted); font-size: 13px; }
+.fdPeople { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--rule); }
+.fdPerson { width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 2px 10px; padding: 9px 8px; border: 0; border-block-end: 1px solid var(--rule); border-radius: 0; background: none; text-align: start; }
+.fdPerson:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; border-block-end-color: var(--rule); color: inherit; }
+.fdPerson[aria-pressed="true"], .fdPerson[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent-soft); } .fdPerson:focus-visible { outline-offset: -2px; }
+.fdName { font-weight: 600; overflow-wrap: anywhere; } .fdState { grid-column: 2; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+/* Full, ring, square: the three states are told apart without their colours, here as on the map. */
+.fdDot { align-self: start; margin-block-start: 5px; width: 11px; height: 11px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent); }
+.fdDot[data-is="lost"] { border-color: var(--warn); background: none; } .fdDot[data-is="stopped"] { border-color: var(--muted); background: var(--muted); border-radius: 1px; } .fdDot[data-is="never"] { border-color: var(--control-edge); border-style: dotted; background: none; }
+#fdDay { margin-block: 0 14px; padding: 12px 14px 14px; border: 1px solid var(--accent-line); border-radius: var(--round-lg); background: var(--paper); }
+#fdDay h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; } #fdDay h2:focus:not(:focus-visible) { outline: none; } .fdDayHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fdDate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; margin-block: 10px 8px; } .fdDate button[aria-disabled="true"] { opacity: .5; cursor: default; } .fdDate button { min-width: 36px; padding: 0; font-size: 18px; } [dir="rtl"] .fdDate button { transform: scaleX(-1); }
+#fdDayState { margin: 0; } #fdSum { margin: 0; } #fdAt { margin: 4px 0 0; color: var(--muted); font-size: 13px; min-height: 2.9em; } #fdWhen { width: 100%; min-height: 28px; margin-block-start: 8px; padding: 0; accent-color: var(--accent); border: 0; background: none; }
+#fdMine { margin-block-start: 18px; padding-block-start: 12px; border-block-start: 1px solid var(--rule); font-size: 13px; } #fdMine p { margin-block: 0 6px; overflow-wrap: anywhere; }
+.fdEmpty { padding: 20px 4px; color: var(--muted); }
+.fdChosen { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-block-size: 180px; overflow-y: auto; }
+.fdChosen li { display: inline-flex; align-items: center; gap: 2px; padding-inline-start: 10px; border: 1px solid var(--rule-strong); border-radius: 16px; background: var(--surface-2); max-width: 100%; overflow-wrap: anywhere; } .fdChosen .wfPlain { min-width: 30px; min-height: 30px; font-size: 17px; }
+.fdAdd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .fdAdd .wfWhyNot { grid-column: 1 / -1; grid-row: 2; }
+.fdViews { list-style: none; margin: 0 0 12px; padding: 0; border-block-start: 1px solid var(--rule); } .fdViews li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding-block: 10px; border-block-end: 1px solid var(--rule); } .fdViews li > div { min-width: 0; overflow-wrap: anywhere; } .fdViews strong { display: block; }
+.fdForget { margin-block-start: 18px; padding-block-start: 14px; border-block-start: 1px solid var(--rule); } .fdForget .wfRemove { margin-inline-start: 0; } .fdForget p { margin-block: 8px 0; } .fdForget h3 { margin: 0 0 8px; font-size: 15px; }
+@media (max-width: 760px) {
+  .fieldPage #wfMain:has(#fdMap) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46dvh auto; block-size: auto; }
+  #fdMap { grid-row: 1; } #fdSide { grid-row: 2; overflow: visible; border-inline-end: 0; border-block-start: 1px solid var(--rule-strong); }
+}
+@media (pointer: coarse) { .fieldPage .ol-control button { min-width: 42px; min-height: 42px; } .fdChosen .wfPlain { min-width: 40px; min-height: 40px; } #fdWhen { min-height: 42px; } }
+@media (forced-colors: active) { .fdPerson[aria-pressed="true"] { border-inline-start: 6px solid Highlight; } .fdDot { forced-color-adjust: none; } }
+.fieldPage .wfDialogSays:empty { flex-basis: 0; } .fieldPage .wfDialogBody > .wfCheck { margin-block-end: 14px; }
+@media (max-width: 560px) { .fieldPage #wfTitle { flex: 1 1 0; } .fieldPage #wfBar { flex-wrap: nowrap; } .fieldPage .wfEnd { flex-wrap: nowrap; } }

@@ -12,5 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "graticula-forms"
-include(":app")
+rootProject.name = "graticula-android"
+// What the two apps share, Graticula Forms (ADR-363) and Graticula Field (ADR-398).
+include(":shared", ":app", ":field")

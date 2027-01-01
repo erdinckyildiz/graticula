@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
+import com.graticula.mobile.*
 
 /** The screens, as a stack held here: the app is small enough that a navigation library would be the larger part. */
 sealed class Screen {
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Words.app = Strings.languages
         account = Account(this)
         api = Api(account)
         store = Store(this)
@@ -52,7 +54,12 @@ class MainActivity : ComponentActivity() {
                 val white = stack.last().let { it is Screen.Welcome || it is Screen.Done }
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = white }
                 when (val s = stack.last()) {
-                    is Screen.Welcome -> WelcomeScreen(this)
+                    is Screen.Welcome -> WelcomeScreen(
+                        account, api, "Forms", t("Fill in your organization's forms, online or with no signal."), signingIn, signInError,
+                        clearError = { signInError = null }, launch = ::launch, openBrowser = ::openBrowser,
+                        without = t("Without signing in you see only forms shared with everyone."),
+                        withoutSigningIn = { account.anonymous = true; reset(Screen.Forms) },
+                    )
                     is Screen.Forms -> FormsScreen(this)
                     is Screen.Home -> HomeScreen(this, s.item)
                     is Screen.Fill -> key(s) { FillScreen(this, s.item, s.form, s.draft) }

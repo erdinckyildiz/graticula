@@ -1164,6 +1164,11 @@ public static class Program
                 .ConfigureAwait(false),
             services.GetRequiredService<SiteSingletons>()));
 
+        // ADR-398: where people are, for whoever a view lets see it, and the hourly deletion of what is older than it is kept.
+        builder.Services.AddSingleton<Field.FieldStore>();
+        builder.Services.AddHostedService(services => ActivatorUtilities.CreateInstance<Field.FieldRetention>(
+            services, new Field.FieldStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+
         // ADR-207: attachments a registered layer keeps in the datastore, for features another tool deleted.
         builder.Services.AddHostedService<AttachmentSweep>();
 
@@ -3805,6 +3810,7 @@ public static class Program
         Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
         Notebooks.Remote.NotebookLinkEndpoints.Map(app);  // ADR-397: and on machines that join by address
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
+        Graticula.Host.Field.FieldEndpoints.Map(app);  // ADR-398: where people are
         Knowledge.KnowledgeEndpoints.Map(app);  // ADR-388: what is in knowledge graphs
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(

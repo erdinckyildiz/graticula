@@ -28,6 +28,7 @@ android {
 kotlin { jvmToolchain(21) }
 
 dependencies {
+    implementation(project(":shared"))
     val bom = platform("androidx.compose:compose-bom:2025.12.00")
     implementation(bom)
     implementation("androidx.activity:activity-compose:1.12.1")

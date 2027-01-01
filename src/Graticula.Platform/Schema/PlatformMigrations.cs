@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(178);
+    public static SchemaVersion ComponentSchemaVersion => new(179);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -206,7 +206,125 @@ public static class PlatformMigrations
         ArcGisProSignsInToAPortalV176,
         AMachineSaysWhatItRunsV177,
         AMachineForNotebooksJoinsByAddressV178,
+        PeopleShareWhereTheyAreV179,
     ]);
+
+    /// <summary>
+    /// People in the field share where they are, with whoever a view names — ADR-398: the positions, whether each person is sharing, the
+    /// views, and the Android app's sign-in.
+    /// </summary>
+    /// <remarks>
+    /// A position's key is its person and its time, so one sent twice is kept once. Everything goes with the member it is about.
+    /// The insert skips itself when any organization holds the id, as migration 157's does. <b>Expand</b>: four tables and a built-in
+    /// app that a node older than this does not read.
+    /// </remarks>
+    private static Migration PeopleShareWhereTheyAreV179 => Migration.Expand(
+        new SchemaVersion(179),
+        "People in the field share where they are with whoever a view names (ADR-398).",
+
+        """
+        create table if not exists location_fix (
+            principal_id uuid        not null references principal (id) on delete cascade,
+            at           timestamptz not null,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            lon          double precision not null,
+            lat          double precision not null,
+            accuracy     real,
+            altitude     real,
+            speed        real,
+            heading      real,
+            battery      smallint,
+            primary key (principal_id, at)
+        )
+        """,
+
+        "create index if not exists location_fix_age on location_fix (tenant_id, at)",
+
+        "alter table location_fix enable row level security",
+
+        "alter table location_fix force row level security",
+
+        "drop policy if exists tenant_floor on location_fix",
+
+        """
+        create policy tenant_floor on location_fix
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists location_sharing (
+            principal_id uuid        not null primary key references principal (id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            sharing      boolean     not null,
+            since        timestamptz not null,
+            heard_at     timestamptz not null
+        )
+        """,
+
+        "alter table location_sharing enable row level security",
+
+        "alter table location_sharing force row level security",
+
+        "drop policy if exists tenant_floor on location_sharing",
+
+        """
+        create policy tenant_floor on location_sharing
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists location_view (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name         text        not null
+        )
+        """,
+
+        "create unique index if not exists location_view_name on location_view (tenant_id, lower(name))",
+
+        "alter table location_view enable row level security",
+
+        "alter table location_view force row level security",
+
+        "drop policy if exists tenant_floor on location_view",
+
+        """
+        create policy tenant_floor on location_view
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists location_view_member (
+            view_id      uuid        not null references location_view (id) on delete cascade,
+            principal_id uuid        not null references principal (id) on delete cascade,
+            role         text        not null check (role in ('shown', 'viewer')),
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            primary key (view_id, principal_id, role)
+        )
+        """,
+
+        "create index if not exists location_view_member_person on location_view_member (principal_id, role)",
+
+        "alter table location_view_member enable row level security",
+
+        "alter table location_view_member force row level security",
+
+        "drop policy if exists tenant_floor on location_view_member",
+
+        """
+        create policy tenant_floor on location_view_member
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        insert into oauth_app (tenant_id, client_id, title, redirect_uris, builtin)
+        select '10000000-0000-0000-0000-000000000001', 'graticula-field', 'Graticula Field', array['graticula-field://auth/'], true
+        where not exists (select 1 from oauth_app where client_id = 'graticula-field')
+        """);
 
     /// <summary>
     /// A machine for notebooks joins by the server's address — ADR-397: who it is, the code it is waiting to take or the key it took, and
