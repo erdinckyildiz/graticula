@@ -194,7 +194,7 @@ fun ShareScreen(at: MainActivity, leave: () -> Unit, signInAgain: () -> Unit) {
                     if (s.sentAt > s.since) Text(t("Last sent at {0}", hour(s.sentAt)), color = Muted)
                 }
                 if (s.waiting > 0 && (!s.on || s.trouble != null)) Text(if (s.waiting == 1) t("1 position waits to be sent") else t("{0} positions wait to be sent", s.waiting), color = Muted)
-                s.trouble?.let { Note(it) }
+                s.trouble?.let { Note(it, if (s.offline) Muted else Bad) }
                 if (s.signInEnded) OutlinedButton(onClick = signInAgain) { Text(t("Sign in")) }
                 if (s.on) Button(
                     onClick = { ShareService.stop(at) }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(10.dp),
@@ -220,7 +220,7 @@ fun ShareScreen(at: MainActivity, leave: () -> Unit, signInAgain: () -> Unit) {
             }
             if (!s.on && s.interrupted > 0) Box1 {
                 Text(t("Sharing ended by itself at {0}", hour(s.interrupted)), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
-                Text(t("The phone ended the app. Some phones do so to save battery; the battery settings can except this app."), color = Muted)
+                Text(t("The phone ended the app or was turned off. Some phones end apps to save battery; the battery settings can except this app."), color = Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text(t("Battery settings")) }
                     TextButton(onClick = { app.seen() }) { Text(t("Close")) }
@@ -241,7 +241,7 @@ fun ShareScreen(at: MainActivity, leave: () -> Unit, signInAgain: () -> Unit) {
     if (leaving) AlertDialog(
         onDismissRequest = { leaving = false },
         title = { Text(t("Sign out?")) },
-        text = { Text(if (s.on) t("Sharing stops.") else if (s.waiting > 0) t("Positions that could not be sent are deleted from this phone.") else t("You can sign in again at any time.")) },
+        text = { Text(listOfNotNull(if (s.on) t("Sharing stops.") else null, if (s.waiting > 0) t("Positions that could not be sent are deleted from this phone.") else null).ifEmpty { listOf(t("You can sign in again at any time.")) }.joinToString(" ")) },
         confirmButton = { TextButton(onClick = { leaving = false; if (s.on) ShareService.stop(at); leave() }) { Text(t("Sign out")) } },
         dismissButton = { TextButton(onClick = { leaving = false }) { Text(t("Cancel")) } },
     )
@@ -253,4 +253,4 @@ private fun Box1(content: @Composable () -> Unit) = Card(Modifier.fillMaxWidth()
 }
 
 @Composable
-private fun Note(words: String) = Text(words, color = Bad, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+private fun Note(words: String, color: Color = Bad) = Text(words, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

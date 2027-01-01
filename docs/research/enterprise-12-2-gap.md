@@ -92,6 +92,7 @@ Both are band 1.
 | Scene Viewer: Gaussian splats with profile and line of sight | Have | `scene.js` (ADR-272, ADR-278) |
 | Scene Viewer: glow, Location tool, welcome screen, obscured markers, oriented imagery | Built | ADR-375 |
 | Workforce retired, in favour of Field Maps Tasks | Have (Tasks) | ADR-286 |
+| Location sharing and track views | Have, in Graticula's own app, since 2027-01-01 | ADR-398. ArcGIS's location tracking service, which Field Maps and QuickCapture write to, is not served: those apps do not share a location here |
 | AI settings and privileges, Reality Server, Google Photorealistic 3D, cloud data store, Mission, GeoEvent, Illustrator | Not applicable | Esri products or Esri contracts |
 
 ## B. Standing gaps against Enterprise 12.2 as a whole

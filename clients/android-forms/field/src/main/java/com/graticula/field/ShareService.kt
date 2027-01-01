@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * Sharing while it is on — ADR-398 §5.2, §5.4. A foreground service of the type `location`, started from the screen by the person and
@@ -136,4 +137,5 @@ class ShareService : Service() {
     }
 }
 
-fun hour(at: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
+/** The hour as the device's language writes it, in the digits the numbers beside it are written in. */
+fun hour(at: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.Builder().setLocale(Locale.getDefault()).setUnicodeLocaleKeyword("nu", "latn").build()).format(Date(at))

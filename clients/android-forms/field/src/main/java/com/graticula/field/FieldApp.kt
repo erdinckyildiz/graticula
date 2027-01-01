@@ -51,6 +51,8 @@ data class Sharing(
     val on: Boolean = false, val since: Long = 0, val last: Fix? = null, val waiting: Int = 0, val sentAt: Long = 0,
     /** Why what waits is not sent, in words; null while nothing is wrong. */
     val trouble: String? = null,
+    /** No connection is how the field is, and not something that went wrong. */
+    val offline: Boolean = false,
     /** When sharing ended without the person ending it. */
     val interrupted: Long = 0, val clockWrong: Boolean = false, val signInEnded: Boolean = false, val about: About? = null,
 )
@@ -139,14 +141,20 @@ class FieldApp : Application() {
                 now.update { it.copy(waiting = queue.count(), sentAt = at, trouble = null, clockWrong = sent.ahead > 0, signInEnded = false, about = it.about?.copy(seconds = sent.seconds)) }
                 true
             } catch (e: Offline) {
-                now.update { it.copy(waiting = queue.count(), trouble = t("No connection. Positions wait on this phone.")) }
+                now.update { it.copy(waiting = queue.count(), offline = true, trouble = t("No connection. Positions wait on this phone.")) }
                 false
             } catch (e: Refused) {
+                now.update { it.copy(offline = false) }
                 when {
                     e.code == 401 || e.code == 498 || !account.signedIn ->
                         now.update { it.copy(waiting = queue.count(), signInEnded = true, trouble = t("Your sign-in has ended. Positions wait on this phone until you sign in again.")) }
                     // Nobody is to see them, so they are not kept here either.
-                    e.code == 403 -> { queue.clear(); prefs.edit().putBoolean("on", false).apply(); told(); now.update { it.copy(on = false, waiting = 0, trouble = t(e.message ?: "")) } }
+                    e.code == 403 -> { queue.clear(); prefs.edit().putBoolean("on", false).apply(); told()
+                        now.update { it.copy(on = false, waiting = 0, trouble = t(e.message ?: "")) }
+                        // What was true of the person is no longer: the screen then says why itself, and offers no start. Not in the service's
+                        // own scope, which ends with it.
+                        scope.launch { runCatching { refresh(); if (now.value.about?.mayShare == false) now.update { it.copy(trouble = null) } } }
+                    }
                     else -> now.update { it.copy(waiting = queue.count(), trouble = e.message) }
                 }
                 false

@@ -46,7 +46,13 @@ ArcGIS Field Maps works against this server already, and stays supported. Where 
 |---|---|---|
 | Android lets an app follow a position with the screen off without the background-location permission, if the person started it from the app and a notification stays | foreground service of type `location`, permission *while in use* | [Android documentation](https://developer.android.com/develop/background-work/services/fgs/service-types#location) |
 
-Measured results are added as the conditions are met.
+| With the screen off a position arrives every interval, 10 s here | emulator, Android 15, against the dev server: screen `Asleep`, five moves 10 s apart, five positions stored with those times | measured 2027-01-01 |
+| The same in Android's deep sleep | `deviceidle force-idle`, state `IDLE` before and after, on battery: four moves, four positions, sent in the next minute | measured 2027-01-01 |
+| What is taken without a connection arrives later, once each | aeroplane mode for 75 s, seven moves: nothing arrived; connected again, all seven within 22 s, each time once | measured 2027-01-01 |
+| Sharing stopped without a connection is told later | *Stop sharing* on the notification in aeroplane mode: the service ended at once; connected again, within 5 s the two waiting positions were stored and the person was shown as stopped, at the time they stopped | measured 2027-01-01 |
+| An app that was ended does not start sharing again | the process killed while sharing: no service and no process afterwards; opened by hand it says when sharing ended, and the server is told | measured 2027-01-01 |
+| A view taken away ends the sharing | the view deleted while the phone shared: the service ended with the next sending, after 55 s, and what was waiting was deleted from the phone | measured 2027-01-01 |
+| Who sees whom over HTTP | 29 checks against a running server: not in a view, other member, administrator who is no viewer, signed out, a view changed, positions deleted, member deleted | measured 2027-01-01 |
 
 ## 5. Decision
 
@@ -63,7 +69,7 @@ Members of another organisation are in no view. Groups are not in a view either 
 
 ### 5.2 What the person controls
 
-Sharing starts when the person presses *Start sharing* and ends when they press *Stop sharing*, in the app or on the notification. It never starts by itself: not when the phone starts, not after the app was ended, not on a schedule. While it is on, the notification stays.
+Sharing starts when the person presses *Start sharing* and ends when they press *Stop sharing*, in the app or on the notification. It never starts by itself: not when the phone starts, not after the app was ended, not on a schedule. If the phone ended the app, the app says so, and since when, the next time it is opened. If the server answers that nobody may see the person any more, sharing ends and what waits on the phone is deleted. While it is on, the notification stays.
 
 ### 5.3 What is kept
 
@@ -73,13 +79,13 @@ The organisation's setting has a switch, **off** until an administrator turns it
 
 ### 5.4 What the phone does
 
-The app asks for a position at the interval and keeps it when the person moved 10 m or five minutes have passed, so that a parked car does not fill the record and a silent phone is still told from a still one. It sends about once a minute. Without a connection it keeps what it has and sends it later, in order. A position sent twice is stored once: the person and the time are its key.
+The app asks for a position at the interval and keeps it when the person moved 10 m or five minutes have passed, so that a parked car does not fill the record and a silent phone is still told from a still one. It sends about once a minute. Without a connection it keeps what it has and sends it later, in order; after *Stop sharing* or after the app was ended, a job Android runs once there is a connection does that. While sharing is on the app keeps the processor awake, without which a phone lying still looks like one that is off. What that costs the battery is condition 4. A position sent twice is stored once: the person and the time are its key.
 
 The server takes what is not older than the record is kept and not more than five minutes ahead of its own clock. It says how many it left out, and the app says so when the phone's clock is wrong.
 
 ### 5.5 Studio
 
-*Graticula Field* in the app launcher is a map with the people a reader may see, asked for again every ten seconds, each said to be sharing, stopped, or not heard from. Choosing a person and a day draws their track. Reading somebody else's track is written to the audit log. Administrators make the views and the setting there.
+*Graticula Field* in the app launcher is a map with the people a reader may see, asked for again every ten seconds, each said to be sharing, stopped, or not heard from. Choosing a person and a day draws their track. Reading somebody else's track is written to the audit log. Administrators make the views and the setting there. When the server stops answering, the page says since when it has not been updated, and those last heard from more than five minutes ago are drawn so.
 
 ### 5.6 Choices that are ours, `INFERRED`, for the owner to confirm
 
@@ -126,8 +132,8 @@ ADR-204 (organisations), ADR-012 (the hourly deletion runs once a site), ADR-363
 
 ## 10. Conditions
 
-1. On an Android device with the screen off, positions go on arriving, and those taken without a connection arrive afterwards, once each.
-2. A member who is in no view, one of another organisation and an administrator who is no viewer each see nobody.
-3. Positions older than the setting are gone after the hourly deletion, and a deleted member's with them.
+1. On an Android device with the screen off, positions go on arriving, and those taken without a connection arrive afterwards, once each. **DISCHARGED 2027-01-01** on the emulator (§4), in deep sleep too. A maker's own battery saver is condition 4.
+2. A member who is in no view, one of another organisation and an administrator who is no viewer each see nobody. **DISCHARGED 2027-01-01:** over HTTP for the first and the last, and for two organisations by `WhereSomebodyIsIsSeenOnlyThroughAViewTests`.
+3. Positions older than the setting are gone after the hourly deletion, and a deleted member's with them. **DISCHARGED 2027-01-01** by the same tests and over HTTP.
 4. A real phone in a pocket for a working day: what it costs the battery, and whether its maker's own saver ends the app. Needs the owner's phone.
 5. The owner confirms §5.6.

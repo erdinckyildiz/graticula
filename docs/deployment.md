@@ -1316,3 +1316,29 @@ that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-run
   `https://graticula.com/announcements.json`, a public file, and sends nothing about itself. Its administrators see what
   concerns their version. System › General turns off only this; `GRATICULA_ANNOUNCEMENTS_URL` names a copy of the file
   inside a closed network.
+
+## 11. Graticula Field: where people in the field are
+
+[ADR-398](adr/ADR-398-graticula-field-starts-with-location-sharing.md). Where somebody is at work is personal data. Find out what the
+law requires of your organization, and tell the people concerned, before you turn this on.
+
+1. Sign in to Studio as an administrator and open **Graticula Field** from the app launcher, at `/studio/field.html`.
+2. In **Settings**, turn on *People in a view may share their location*. Set how many days positions are kept (30) and how many seconds
+   lie between two of them (30). Fewer seconds use more of the phone's battery.
+3. In **Views**, make a view: whose location it shows, and who sees it. An administrator who wants to see it is named there as well.
+4. Install the app on each person's Android phone (Android 8 or later). There is no store entry. Build the file with a JDK 21 and the
+   Android SDK:
+
+   ```
+   cd clients/android-forms
+   ./gradlew :field:assembleDebug
+   ```
+
+   It is written to `field/build/outputs/apk/debug/field-debug.apk`. This build is signed with the debug key of the machine that made it,
+   so the next version must be built on the same machine, or the app removed first.
+5. The person opens the app, writes the server's address, signs in and presses **Start sharing**. The server needs a certificate the phone
+   trusts.
+
+Some makers' phones end an app to save battery although its notification is there. The app then says when sharing ended; except it in the
+phone's battery settings. To delete one member's positions, or everyone's, use **Settings**. A database backup still holds them for as long
+as the backup is kept.
