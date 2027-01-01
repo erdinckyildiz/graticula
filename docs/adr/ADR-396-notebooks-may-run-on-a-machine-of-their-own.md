@@ -53,6 +53,9 @@ be a modified copy of the server's image, which the licence allows only with per
 | It starts as quickly as is useful | ready 1.2 s and 2.8 s after it was opened at the other machine; 0.6 s on a server alone | the same |
 | A package that does not fit the server's is refused, and nothing changes | `numpy==1.20.0`: *ResolutionImpossible*; the environment in use was the same after | the same |
 | Two small packages are installed in 4 s | `humanize`, `tinydb` | the same |
+| The two containers of the overlay work on Linux, behind the fence | A new site from the two compose files: the cell ran in the `notebooks` container with the added packages, and `graticula.rest` named the member. Reading `/etc/passwd`, the server's state and the packages folder, and writing into a package, were each refused. Ready in 3.4 s | measured 2027-01-01, arm64 Linux, the branch's build over the v2.0.25 image |
+| A notebook that fills its memory does not slow the map server | One feature query after another, in ms (median / 95th / longest): 54 / 83 / 105 alone, 53 / 82 / 154 while a cell filled its 700 MB 43 times in 20 s, 55 / 88 / 96 while a cell kept a processor busy. No query failed, every fill ended in `MemoryError`, no container was killed or restarted | the same; containers held to 1.5 processors and 1.1 GB (notebooks), 1 and 700 MB (server) |
+| A machine that started before the site had an administrator went on refusing | Found by the first run above: `graticula.rest` answered *This server has no administrator yet* on the machine for notebooks after setup at the other. It happened on any site of several machines. Repaired: §5.1 | the same |
 
 ## 5. Decision
 
@@ -62,6 +65,9 @@ be a modified copy of the server's image, which the licence allows only with per
 does once, and sends no webhooks. A client that asks it anything but its health is answered 503 with one sentence. Any other value stops the start.
 
 Machines of both roles are one site ([ADR-012](ADR-012-clustering.md)), with one store, one key, the same server directories and the same settings. `Role` and `Notebooks:*` are a machine's own and are not compared.
+
+While a site has no administrator, each machine asks the store every two seconds whether one was made, and starts serving when it was. A machine for notebooks prints no setup token, because it has no setup to answer. Two servers started
+in the same second may each print one; the first that is used spends the other.
 
 There may be several machines for notebooks. A notebook goes to whichever has room.
 
@@ -128,5 +134,7 @@ ADR-012 (the site's machines), ADR-223 (the sandbox and its fence), ADR-385 (not
 ## 10. Conditions
 
 1. Two containers of the image on Linux run a notebook behind the fence, on the machine for notebooks, with an added package.
+   **DISCHARGED 2027-01-01.** From `compose.yaml` and `compose.notebooks.yaml` on a fresh site (arm64 Linux): see §4.
 2. The owner confirms §5.5.
 3. A notebook that uses all the memory it is given leaves the map server answering as before, measured.
+   **DISCHARGED 2027-01-01.** 43 fills in 20 s and no wrong answer: see §4.

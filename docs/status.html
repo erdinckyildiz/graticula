@@ -110,29 +110,28 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>e8bf5d9c</code> · 2027-01-01 08:48</p>
+<p class="stamp">Generated from commit <code>574e2481</code> · 2027-01-01 13:29</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">368</div><div class="kpi-l">ADRs</div><div class="kpi-n">109 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">950/998</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">36 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">952/998</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">34 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8974</div><div class="kpi-l">tests</div><div class="kpi-n">1044 source files, 465,573 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8976</div><div class="kpi-l">tests</div><div class="kpi-n">1044 source files, 465,637 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">78 items</span></div><p><b>36 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">76 items</span></div><p><b>34 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
-<div class="bar"><div class="bar-l">ADR-396 · Notebooks may run on a machine of </div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -161,6 +160,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-386 · Studio runs and builds sites</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-389 · A class of an enterprise geodataba</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-395 · A registered Python function is a </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-396 · Notebooks may run on a machine of </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -546,7 +546,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">393</td><td>The QGIS plugin signs in with the browser</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">394</td><td>What a service reads is said from the catalogue</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH on the answers, which are a reading of what the catalogue holds · MEDIUM on §5.6</td><td class="num"></td></tr>
 <tr><td class="id">395</td><td>A registered Python function is a raster function</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on how a function is called (measured in ArcGIS Pro, §4) · MEDIUM on what it costs a…</td><td class="num">1/2</td></tr>
-<tr><td class="id">396</td><td>Notebooks may run on a machine of their own, with packages an administrator adds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/3</td></tr>
+<tr><td class="id">396</td><td>Notebooks may run on a machine of their own, with packages an administrator adds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -716,11 +716,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>What is verified</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3650</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3651</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.1%"></div></div><div class="bar-n">1355</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:30.7%"></div></div><div class="bar-n">1121</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:18.2%"></div></div><div class="bar-n">663</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:17.6%"></div></div><div class="bar-n">641</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:17.6%"></div></div><div class="bar-n">642</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:14.2%"></div></div><div class="bar-n">518</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.7%"></div></div><div class="bar-n">318</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:3.6%"></div></div><div class="bar-n">132</div></div>
@@ -779,6 +779,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>574e2481</code><time>2027-01-01</time><span>A machine started before its site had an administrator learns that one was made at another machine (ADR-396)</span></li>
+<li><code>5511273a</code><time>2027-01-01</time><span>Notebooks may run on a machine of their own, with packages an administrator adds (ADR-396)</span></li>
 <li><code>e8bf5d9c</code><time>2027-01-01</time><span>A day of two real feeds on the showcase without a gap that is ours (ADR-381 condition 4)</span></li>
 <li><code>5fe86bd0</code><time>2026-12-31</time><span>The bar&#x27;s sections are whole where it names the organization, at every width and in every language</span></li>
 <li><code>6416db40</code><time>2026-12-31</time><span>The console suite warms its browser before anybody signs in, so a reader sent back to Studio cannot meet it (D-201)</span></li>
@@ -791,8 +793,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>8442b244</code><time>2026-12-31</time><span>A point can be added anywhere in an offline area, not only among its rows (ADR-288)</span></li>
 <li><code>803d0c45</code><time>2026-12-31</time><span>Field Maps opens an area with nothing in it, and narrows its lists offline (ADR-288, ADR-312 c7)</span></li>
 <li><code>31d5c407</code><time>2026-12-31</time><span>The symbology editor draws again, a scene layer finds its source, and Scene Viewer says Added (D-398)</span></li>
-<li><code>8f2c9511</code><time>2026-12-31</time><span>An empty layer opens offline in Field Maps, a publish keeps its fields&#x27; types, and every Lane Street is found (ADR-288, 380 c4, 312 c8)</span></li>
-<li><code>8d45abf6</code><time>2026-12-31</time><span>Three sign-in conditions discharged on the development deployment: a real Keycloak (ADR-088 c1), an AI client through OAuth (ADR-341 c5, ADR-342 c2)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
