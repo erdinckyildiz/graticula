@@ -42,7 +42,7 @@ internal static class SiteEndpoints
 
     private static async Task<IResult> ListAsync(
         HttpContext context, NpgsqlDataSource store, SiteNode node, SiteSingletons singletons, SiteAnnouncements site,
-        IConfiguration configuration, CancellationToken cancellation)
+        IConfiguration configuration, Notebooks.Remote.NotebookLinks links, CancellationToken cancellation)
     {
         if (!await Authorize.RequireAsync(context, Privilege.AdminManageServer).ConfigureAwait(false))
         {
@@ -61,6 +61,11 @@ internal static class SiteEndpoints
         }
 
         IReadOnlyDictionary<string, MachinePart> parts = await SiteNodes.PartsAsync(store, cancellation).ConfigureAwait(false);
+
+        // ADR-397: the machines that joined by address are apart, because nothing of a server's is theirs: no address of their own, no schema,
+        // no share in an upgrade.
+        IReadOnlyList<Notebooks.Remote.JoinedMachine> joined = await links.ListAsync(cancellation).ConfigureAwait(false);
+        bool apart = joined.Any(m => m.Joined is not null);
 
         IReadOnlyList<(string Node, bool Seen)> checkedDirectories = node.Registered
             ? await node.CheckDirectoriesAsync(cancellation).ConfigureAwait(false)
@@ -111,12 +116,27 @@ internal static class SiteEndpoints
                 self = m.Name == node.Name,
                 // ADR-396: null for a machine that does everything.
                 role = parts.GetValueOrDefault(m.Name)?.Role,
-                notebooks = parts.GetValueOrDefault(m.Name)?.Notebooks is { } offer
-                    ? new { sessions = offer.Sessions, memoryMegabytes = offer.MemoryMegabytes, packages = offer.Packages.Count, note = offer.Refusal ?? offer.Note }
-                    : null,
+                notebooks = parts.GetValueOrDefault(m.Name) is { } part && (part.Role is not null || !apart) ? Offered(part.Notebooks) : null,
+            }),
+            notebookMachines = joined.Select(m => new
+            {
+                id = m.Id,
+                name = m.Name,
+                status = m.Joined is null ? "waiting" : m.Up ? "up" : "down",
+                codeExpires = m.CodeExpires > DateTimeOffset.UtcNow ? m.CodeExpires : null,
+                lastSeen = m.LastSeen,
+                address = m.Address,
+                version = m.Version,
+                configuredState = m.ConfiguredState,
+                notebooks = Offered(m.Offer),
             }),
         });
     }
+
+    private static object? Offered(Notebooks.NotebookOffer? offer) => offer is null ? null : new
+    {
+        sessions = offer.Sessions, memoryMegabytes = offer.MemoryMegabytes, packages = offer.Packages.Count, note = offer.Refusal ?? offer.Note,
+    };
 
     private static async Task<IResult> SetAsync(
         HttpContext context, string name, StateRequest request, NpgsqlDataSource store, SiteNode node, SiteAnnouncements site,

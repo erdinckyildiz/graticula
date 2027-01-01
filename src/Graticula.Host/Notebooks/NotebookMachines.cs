@@ -19,8 +19,10 @@ namespace Graticula.Host.Notebooks;
 /// <param name="Packages">What a notebook may import there.</param>
 /// <param name="Note">What an administrator should do about it, or null.</param>
 /// <param name="Refusal">Why it can run none, or null.</param>
+/// <param name="CpuSeconds">The processor time each is given.</param>
 internal sealed record NotebookOffer(
-    int Sessions, double IdleMinutes, double RunMinutes, long MemoryMegabytes, string? Python, IReadOnlyList<NotebookPackage> Packages, string? Note, string? Refusal)
+    int Sessions, double IdleMinutes, double RunMinutes, long MemoryMegabytes, string? Python, IReadOnlyList<NotebookPackage> Packages, string? Note, string? Refusal,
+    int CpuSeconds = 7200)
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
@@ -39,11 +41,8 @@ internal sealed record NotebookOffer(
     }
 }
 
-/// <summary>
-/// Where the notebooks of a site run: what this machine offers them, which it writes with its heartbeat, and what the others said.
-/// </summary>
-internal sealed partial class NotebookMachines(
-    MachineRole role, ToolSettings tools, NotebookSettings settings, NpgsqlDataSource store, ILogger<NotebookMachines> log)
+/// <summary>What this machine's own Python offers notebooks, asked again when packages are added.</summary>
+internal sealed partial class NotebookOwn(ToolSettings tools, NotebookSettings settings, ILogger<NotebookOwn> log)
 {
     private volatile NotebookOffer? _offer;
     private volatile string? _python;
@@ -63,11 +62,6 @@ internal sealed partial class NotebookMachines(
     /// <returns>Whether what it offers was made anew.</returns>
     public async Task<bool> RefreshAsync(CancellationToken cancellation)
     {
-        if (role == MachineRole.Server)
-        {
-            return false;
-        }
-
         (string Python, string Over)? now = NotebookPackages.Current(settings.Packages);
 
         if (_asked && now == _seen)
@@ -102,7 +96,7 @@ internal sealed partial class NotebookMachines(
         _python = refusal is null ? now?.Python : null;
         _offer = new NotebookOffer(
             settings.Sessions, settings.Idle.TotalMinutes, settings.Longest.TotalMinutes, settings.For(tools, null).MemoryBytes / (1024 * 1024),
-            has?.Python, has?.Packages ?? [], note, refusal);
+            has?.Python, has?.Packages ?? [], note, refusal, settings.CpuSeconds);
         (_seen, _asked) = (now, true);
 
         if ((refusal ?? note) is { } say && tools.Refusal is null)
@@ -112,16 +106,50 @@ internal sealed partial class NotebookMachines(
 
         return true;
     }
+}
+
+/// <summary>
+/// Where the notebooks of a site run: what this machine offers them, which it writes with its heartbeat, and what the others said.
+/// </summary>
+internal sealed class NotebookMachines(MachineRole role, NotebookOwn own, ToolSettings tools, NpgsqlDataSource store, Remote.NotebookLinks links)
+{
+    /// <summary>What this machine offers, or null while it runs none or has not asked its Python yet.</summary>
+    public NotebookOffer? Offer => own.Offer;
+
+    /// <summary>The Python a notebook is started with here when packages were added, or null for the tools'.</summary>
+    public string? Python => own.Python;
+
+    /// <summary>Asks this machine's Python what it has, unless the role says that it runs no notebooks.</summary>
+    public async Task<bool> RefreshAsync(CancellationToken cancellation) =>
+        role != MachineRole.Server && await own.RefreshAsync(cancellation).ConfigureAwait(false);
+
+    /// <summary>
+    /// Whether this machine runs notebooks itself: one for notebooks always, and one that does everything until a machine for notebooks has
+    /// joined — ADR-397 §5.4. What that one is for is to keep them away from here, so they do not come back when it is down.
+    /// </summary>
+    public async Task<bool> HereAsync(CancellationToken cancellation) =>
+        role == MachineRole.Notebooks || (role == MachineRole.Everything && !await links.JoinedAsync(cancellation).ConfigureAwait(false));
 
     /// <summary>What the site offers notebooks now, over every machine of it that runs them; or why none can be run.</summary>
     public async Task<(NotebookOffer? Offer, string? Why)> SiteAsync(CancellationToken cancellation)
     {
         List<NotebookOffer> offers = [];
 
+        bool joined = await links.JoinedAsync(cancellation).ConfigureAwait(false);
+
         await using (NpgsqlCommand read = store.CreateCommand(
-            "select notebooks from site_node where notebooks is not null and configured_state = 'started' and last_seen > now() - @silence order by name"))
+            """
+            select notebooks from (
+                select 0 as at, name, notebooks from site_node
+                 where notebooks is not null and configured_state = 'started' and last_seen > now() - @silence and (role is not null or not @joined)
+                union all
+                select 1, name, offer from notebook_machine
+                 where key_hash is not null and offer is not null and configured_state = 'started' and last_seen > now() - @silence) machines
+             order by at, name
+            """))
         {
             read.Parameters.AddWithValue("silence", SiteNode.Silence);
+            read.Parameters.AddWithValue("joined", joined);
             await using NpgsqlDataReader row = await read.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
 
             while (await row.ReadAsync(cancellation).ConfigureAwait(false))
@@ -134,9 +162,9 @@ internal sealed partial class NotebookMachines(
         }
 
         // This machine's own is newer than its row.
-        if (offers.Count == 0 && role != MachineRole.Server)
+        if (offers.Count == 0 && role != MachineRole.Server && !joined)
         {
-            return tools.Refusal is { } cannot ? (null, cannot) : (_offer, _offer?.Refusal);
+            return tools.Refusal is { } cannot ? (null, cannot) : (Offer, Offer?.Refusal);
         }
 
         List<NotebookOffer> able = [.. offers.Where(o => o.Refusal is null)];

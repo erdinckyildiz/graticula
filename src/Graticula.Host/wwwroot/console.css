@@ -6701,6 +6701,13 @@ ol.sfsteps > li > b { margin-inline-start: -30px; }
 #saCard td.act { white-space: nowrap; }
 
 /* System › Machines (ADR-012): the row's buttons side by side, the address unbroken, steady columns. */
+#view-machines .pagehead .right { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-3); }
+#nmDialogLede, #nmOnce { margin-top: 0; }
+#nmIssued .tnlabel { display: block; margin-top: var(--gap-3); }
+#nmCommand { width: 100%; box-sizing: border-box; font-family: var(--mono); overflow-wrap: anywhere; resize: vertical; field-sizing: content; max-height: 50vh; }
+#nmDialog label .val { display: block; }
+#nmIssued .nmcopy { margin-top: var(--gap-2); }
+#nmIssued .copyrow + .hint { margin-top: var(--gap-3); }
 #mcTable td.act { white-space: nowrap; width: 1%; }
 #mcTable td.act > * + * { margin-inline-start: var(--gap-1, 6px); }
 #mcRows .rowmeta code { overflow-wrap: normal; white-space: nowrap; }

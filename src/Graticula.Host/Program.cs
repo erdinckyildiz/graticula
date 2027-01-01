@@ -208,6 +208,14 @@ public static class Program
                 Console.Out, CancellationToken.None).ConfigureAwait(false);
         }
 
+        // <b>A machine for notebooks that is given this product's address and nothing of its — ADR-397.</b> It is a client of the server: it
+        // has no store to read, no key to hold and nothing to answer.
+        if ((args.Length == 0 || args[0].StartsWith('-')) && Notebooks.Remote.NotebookAgent.IsOne(
+            new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory).AddJsonFile("appsettings.json", optional: true).AddEnvironmentVariables().AddCommandLine(args).Build()))
+        {
+            return await Notebooks.Remote.NotebookAgent.RunAsync(args, Console.Error).ConfigureAwait(false);
+        }
+
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
         HostSettings settings;
@@ -663,9 +671,11 @@ public static class Program
         builder.Services.AddSingleton(services => Notebooks.NotebookSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddSingleton<Graticula.Platform.Catalog.INotebookStore>(services =>
             new PostgresNotebookStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Notebooks.NotebookOwn>();
+        builder.Services.AddSingleton<Notebooks.Remote.NotebookLinks>();  // ADR-397: the machines that joined by address
         builder.Services.AddSingleton(services => new Notebooks.NotebookMachines(
-            role, services.GetRequiredService<ToolSettings>(), services.GetRequiredService<Notebooks.NotebookSettings>(),
-            services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<ILogger<Notebooks.NotebookMachines>>()));
+            role, services.GetRequiredService<Notebooks.NotebookOwn>(), services.GetRequiredService<ToolSettings>(),
+            services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<Notebooks.Remote.NotebookLinks>()));
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<Notebooks.NotebookRunner>(
                 services,
@@ -907,7 +917,9 @@ public static class Program
         builder.Services.AddKeyedSingleton<Graticula.Platform.Jobs.IJobStore>(
             JobPool,
             (services, _) => new PostgresJobStore(
-                services.GetRequiredKeyedService<NpgsqlDataSource>(JobPool), kind => MachineRoles.Takes(role, kind)));
+                services.GetRequiredKeyedService<NpgsqlDataSource>(JobPool), 
+                // ADR-397: a server whose role is to run no notebooks still takes them for a machine that joined it; its runner decides.
+                kind => MachineRoles.Takes(role, kind) || kind == Graticula.Platform.Jobs.JobKind.Notebook));
 
         // <b>A second port over the same store, and the split is deliberate</b> — see
         // IMemberDirectory. Every request touches IIdentityStore to authenticate; only
@@ -3791,6 +3803,7 @@ public static class Program
         RelationshipEndpoints.Map(app);
         Graticula.Host.Forms.FormEndpoints.Map(app);  // ADR-287: forms as items, published to hosted layers
         Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
+        Notebooks.Remote.NotebookLinkEndpoints.Map(app);  // ADR-397: and on machines that join by address
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
         Knowledge.KnowledgeEndpoints.Map(app);  // ADR-388: what is in knowledge graphs
         GeometryServerEndpoints.Map(app);

@@ -1604,6 +1604,9 @@ def a_serving_assembly_that_reaches_for_the_network():
         # Graticula:FeedsAllowPrivate, or for an alert Graticula:WebhooksAllowPrivate, is set.
         "src/Graticula.Host/Streams/StreamFeedReader.cs",
         "src/Graticula.Host/Streams/StreamRunner.cs",
+        # ADR-397: a machine that runs notebooks for a server connects to that server, whose address whoever started the machine gave
+        # (Graticula:Server). A process of its own and not the serving one; unset, it does not exist.
+        "src/Graticula.Host/Notebooks/Remote/NotebookAgent.cs",
         # ADR-352, owner decision 2026-12-14: **the one connection nobody configured.** Ten minutes after start and then
         # weekly, a random id and the version to graticula.com, on by default, off with GRATICULA_TELEMETRY=off and off
         # wherever CI is set; the log says which at every start. It reverses Q-15's "telemetry is none" for a default

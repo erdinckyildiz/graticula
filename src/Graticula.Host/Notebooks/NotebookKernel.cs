@@ -14,25 +14,73 @@ namespace Graticula.Host.Notebooks;
 /// One notebook's Python process — ADR-385 §5.3: grapy's kernel, started as a tool's runner is (<see cref="ToolSandbox"/>), behind
 /// the same fence and with the same clean environment, and spoken to a line of JSON at a time.
 /// </summary>
-internal sealed class NotebookKernel : IAsyncDisposable
+internal sealed class NotebookKernel : ILocalKernel
 {
     // The longest line read: a cell's data is bounded in the process, and this bounds what a process that does not keep to it may send.
     private const int LongestLine = 24 * 1024 * 1024;
 
     private readonly Process _process;
+    private readonly string _directory;
     private readonly Channel<JsonObject> _said = Channel.CreateBounded<JsonObject>(new BoundedChannelOptions(256) { SingleReader = true, SingleWriter = true });
     private readonly SemaphoreSlim _writing = new(1, 1);
     private readonly StringBuilder _errors = new();
     private readonly Task _reading;
 
-    private NotebookKernel(Process process)
+    private NotebookKernel(Process process, string directory, long memory, int cpu)
     {
         _process = process;
+        _directory = directory;
+        MemoryBytes = memory;
+        CpuSeconds = cpu;
         _reading = Task.Run(ReadAsync);
     }
 
-    /// <summary>What the process says, until it ends.</summary>
-    public ChannelReader<JsonObject> Said => _said.Reader;
+    /// <inheritdoc/>
+    public long MemoryBytes { get; }
+
+    /// <inheritdoc/>
+    public int CpuSeconds { get; }
+
+    /// <inheritdoc/>
+    public string? Lost => null;
+
+    /// <inheritdoc/>
+    public ValueTask<bool> WaitAsync(CancellationToken cancellation) => _said.Reader.WaitToReadAsync(cancellation);
+
+    /// <inheritdoc/>
+    public bool TryRead(out JsonObject? said) => _said.Reader.TryRead(out said);
+
+    /// <inheritdoc/>
+    public Stream? Open(string name) => RunOutputs.OpenPlain(_directory, name);
+
+    /// <inheritdoc/>
+    public Stream Create(string name) =>
+        name == Path.GetFileName(name) && name is not ("." or "..")
+            ? new FileStream(Path.Combine(_directory, name), FileMode.CreateNew, FileAccess.Write)
+            : throw new InvalidOperationException("A file of a notebook is in the notebook's own folder.");
+
+    /// <inheritdoc/>
+    public async Task<(byte[]? Bytes, long Length)> TakeAsync(string name, long most, CancellationToken cancellation)
+    {
+        // The name was written by the process, so it is opened as what a tool wrote is: in this directory, through no link.
+        await using Stream? sent = Open(name);
+
+        if (sent is null || sent.Length > most)
+        {
+            return (null, sent?.Length ?? -1);
+        }
+
+        byte[] bytes = new byte[sent.Length];
+        await sent.ReadExactlyAsync(bytes, cancellation).ConfigureAwait(false);
+        return (bytes, bytes.Length);
+    }
+
+    /// <inheritdoc/>
+    public async Task PutAsync(string name, ReadOnlyMemory<byte> bytes, CancellationToken cancellation)
+    {
+        await using Stream to = Create(name);
+        await to.WriteAsync(bytes, cancellation).ConfigureAwait(false);
+    }
 
     /// <summary>The last of what the process wrote to its error stream.</summary>
     public string Errors
@@ -60,7 +108,7 @@ internal sealed class NotebookKernel : IAsyncDisposable
         Process process = new() { StartInfo = start };
         process.Start();
 
-        NotebookKernel kernel = new(process);
+        NotebookKernel kernel = new(process, directory, tools.MemoryBytes, settings.CpuSeconds);
         process.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is { } line)

@@ -2217,7 +2217,7 @@ window.addEventListener("keydown", event => {
   event.preventDefault();
   if (!event.repeat && front.dispatchEvent(new Event("cancel", { cancelable: true }))) front.close();
 });
-for (const id of ["saKeyIssued", "saSecretIssued", "tnIssued"]) {
+for (const id of ["saKeyIssued", "saSecretIssued", "tnIssued", "nmIssued"]) {
   const dialog = document.getElementById(id);
   dialog?.addEventListener("keydown", event => { if (event.key === "Escape") event.preventDefault(); });
   dialog?.addEventListener("cancel", event => event.preventDefault());
@@ -46807,6 +46807,118 @@ function machineEffective(m) {
     : { label: "Starting…", pill: "p-stopped", serving: false };
 }
 
+/** ADR-397: the row of a machine that joined by address, or that a code waits for. */
+function notebookMachineRow(m) {
+  const mark = "nm:" + m.id;
+  const waiting = m.status === "waiting";
+  const now = waiting
+    ? { label: m.codeExpires ? "Waiting for it to join" : "Its code has expired", pill: "p-stopped" }
+    : machineEffective({ ...m, ready: true });
+  const act = (state, label, aria) => `<button class="tiny" type="button" data-nm-state="${state}" data-nm-id="${h(m.id)}" aria-label="${h(aria)}">${label}</button>`;
+  const acts = (m.status === "up"
+    ? m.configuredState === "started"
+      ? act("maintenance", "Maintenance", `Put ${m.name} under maintenance`)
+      : act("started", "Start", `Start ${m.name}`)
+    : `<button class="tiny" type="button" data-nm-code="${h(m.name)}" aria-label="New code for ${h(m.name)}">New code&hellip;</button>`)
+    + `<button class="tiny danger" type="button" data-nm-remove="${h(m.id)}" aria-label="Remove ${h(m.name)} from the site">Remove&hellip;</button>`;
+  const meta = [m.address ? `<code>${h(m.address)}</code>` : "", m.version ? `version ${h(m.version)}` : "", "for notebooks only"].filter(Boolean)
+    .map((x, i, a) => `<span class="mcmeta">${x}${i < a.length - 1 ? `<span class="sep" aria-hidden="true">·</span>` : ""}</span>`).join(" ");
+  return `<tr data-mc="${h(mark)}">
+      <td class="name" translate="no"><b translate="no">${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
+      <td data-l="Status"><span><span class="pill ${now.pill}">${h(now.label)}</span>${
+        m.status === "down" && m.lastSeen ? `<div class="rowmeta">last heard ${servicePinAgo(m.lastSeen)}</div>` : ""}</span></td>
+      <td data-l="Runs">${m.notebooks && m.status === "up"
+        ? `<span><div class="rowmeta">${GraticulaI18n.t("Notebooks: {0} at once, {1} MB each", num(m.notebooks.sessions), num(m.notebooks.memoryMegabytes))}</div>${
+          m.notebooks.note ? `<div class="rowmeta bad-inline">${h(m.notebooks.note)}</div>` : ""}</span>` : ""}</td>
+      <td class="act mcacts">${acts}</td>
+    </tr>`;
+}
+
+/** Asks for a code for a machine of this name, and shows the command that starts it. */
+async function inviteNotebookMachine(name, says) {
+  let made;
+  try {
+    made = await api("/admin/site/notebook-machines", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    });
+  } catch (e) {
+    says(e.message);
+    return;
+  }
+  if ($("nmDialog").open) $("nmDialog").close();
+  $("nmCode").value = made.code;
+  // On one line, so that a Linux shell, PowerShell and cmd all take it.
+  $("nmCommand").value = ["docker run -d --name graticula-notebooks --restart unless-stopped --init",
+    `-e Graticula__Server=${location.origin}`, `-e Graticula__JoinCode=${made.code}`, "-v graticula-notebooks:/var/lib/graticula",
+    `ghcr.io/erdinckyildiz/graticula:${made.version}`].join(" ");
+  $("nmSays").textContent = "";
+  $("nmIssued").dataset.name = made.name;
+  $("nmIssued").showModal();
+  $("nmCommand").focus();
+  $("nmCommand").select();
+  $("nmCommand").scrollTop = 0;
+}
+
+/** Its state or its removal: the same words as a server's, because it is the same act. */
+async function setNotebookMachine(id, state) {
+  const m = (machinesNow?.notebookMachines || []).find(x => x.id === id);
+  if (!m) return;
+  if (state === null && !confirm(m.status === "waiting"
+    ? `Remove ${m.name}? Its code stops working.`
+    : `Remove ${m.name} from this site? Notebooks that run on it end, and it needs a new code to join again.`)) return;
+  machineSay(state === null ? `Removing ${m.name}…` : state === "started" ? `Starting ${m.name}…` : `Putting under maintenance ${m.name}…`);
+  try {
+    await api(`/admin/site/notebook-machines/${encodeURIComponent(id)}`, state === null ? { method: "DELETE" }
+      : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+    await loadMachines();
+    machineSay(state === null ? `${m.name} is removed from this site.`
+      : state === "started" ? `${m.name} takes notebooks again.`
+        : `${m.name} is under maintenance. It keeps the notebooks that run on it and takes no new ones.`);
+  } catch (e) {
+    machineSay(e.message, true);
+  }
+  (state === null ? $("mcTitle") : document.querySelector(`[data-mc="${CSS.escape("nm:" + id)}"] button`))?.focus();
+}
+
+function openNotebookMachine() {
+  const taken = new Set([...(machinesNow?.machines || []), ...(machinesNow?.notebookMachines || [])].map(m => m.name));
+  let n = 1;
+  while (taken.has(`notebooks-${n}`)) n++;
+  $("nmName").value = `notebooks-${n}`;
+  dialogSay("nmFormSays", "");
+  $("nmDialog").showModal();
+  $("nmName").focus();
+  $("nmName").select();
+}
+
+document.addEventListener("click", async event => {
+  const t = event.target.closest("#nmNew, #nmClose, #nmCancel, #nmSave, #nmDone, #nmCommandCopy, #nmCodeCopy, [data-nm-state], [data-nm-remove], [data-nm-code]");
+  if (!t) return;
+  if (t.id === "nmNew") { openNotebookMachine(); return; }
+  if (t.id === "nmClose" || t.id === "nmCancel") { $("nmDialog").close(); $("nmNew").focus(); return; }
+  if (t.id === "nmSave") {
+    const name = $("nmName").value.trim();
+    const bad = message => { dialogSay("nmFormSays", message); $("nmName").focus(); };
+    if (!/^[A-Za-z0-9._-]{1,64}$/.test(name)) { bad("A name is letters, digits, '.', '_' and '-', up to 64 characters."); return; }
+    await inviteNotebookMachine(name, bad);
+    return;
+  }
+  if (t.id === "nmCommandCopy") { await saCopy(t, "nmCommand", "nmSays", "command"); return; }
+  if (t.id === "nmCodeCopy") { await saCopy(t, "nmCode", "nmSays", "code"); return; }
+  if (t.id === "nmDone") {
+    // The code leaves the page with the dialog.
+    $("nmCode").value = $("nmCommand").value = "";
+    $("nmIssued").close();
+    await loadMachines().catch(() => {});
+    machineSay(`${$("nmIssued").dataset.name} is waiting to join.`);
+    $("nmNew").focus();
+    return;
+  }
+  if (t.dataset.nmCode) { await inviteNotebookMachine(t.dataset.nmCode, message => machineSay(message, true)); return; }
+  await setNotebookMachine(t.dataset.nmRemove || t.dataset.nmId, t.dataset.nmRemove ? null : t.dataset.nmState);
+});
+$("nmName")?.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("nmSave").click(); } });
+
 /** Machines — the list, the count and the sentence under it. A timed read keeps the reader's focus and says nothing. */
 async function loadMachines() {
   try {
@@ -46819,12 +46931,14 @@ async function loadMachines() {
   const all = machinesNow.machines || [];
   const serving = all.filter(m => m.role !== "notebooks" && machineEffective(m).serving).length;
 
+  // A machine for notebooks serves no map, so it is no part of the count of those that do.
   $("mcCount").textContent = all.length === 1
     ? (serving ? "1 machine, serving" : "1 machine, not serving")
     : `${num(all.length)} machines · ${num(serving)} serving`;
 
   const focused = document.activeElement?.closest?.("[data-mc]")?.dataset.mc;
-  const focusedAct = document.activeElement?.dataset?.mcState || (document.activeElement?.dataset?.mcRemove ? "remove" : null);
+  const held = document.activeElement?.dataset || {};
+  const focusedAct = held.mcState || (held.mcRemove ? "remove" : held.nmRemove ? "nm-remove" : null);
 
   const rowsHtml = all.length === 0
     ? `<tr><td colspan="4" class="empty">No machine has registered with this site yet. A server registers itself when it
@@ -46865,10 +46979,10 @@ async function loadMachines() {
       return `<tr data-mc="${h(m.name)}">
         <td class="name" translate="no"><b translate="no">${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
         <td data-l="Status"><span>${status}</span></td>
-        <td data-l="Runs"><span class="rowmeta">${runs.length ? h(runs.join(", ")) : m.role === "notebooks" ? "" : "None of the site's jobs"}</span>${notebooks}</td>
+        <td data-l="Runs"><span><span class="rowmeta">${runs.length ? h(runs.join(", ")) : m.role === "notebooks" ? "" : "None of the site's jobs"}</span>${notebooks}</span></td>
         <td class="act mcacts">${acts}</td>
       </tr>`;
-    }).join("");
+    }).join("") + (machinesNow.notebookMachines || []).map(notebookMachineRow).join("");
 
   // A timed read that found nothing new leaves the table alone, so a screen reader keeps its place.
   const changed = rowsHtml !== machinesDrawn;
@@ -46878,6 +46992,7 @@ async function loadMachines() {
   if (changed && focused) {
     const row = document.querySelector(`[data-mc="${CSS.escape(focused)}"]`);
     (focusedAct === "remove" ? row?.querySelector("[data-mc-remove]")
+      : focusedAct === "nm-remove" ? row?.querySelector("[data-nm-remove]")
       : row?.querySelector(`[data-mc-state="${focusedAct}"]`) || row?.querySelector("button"))?.focus();
   }
 

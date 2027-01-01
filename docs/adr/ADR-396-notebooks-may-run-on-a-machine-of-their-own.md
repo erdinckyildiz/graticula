@@ -6,7 +6,7 @@
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2027-01-01 |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | — (amended by [ADR-397](ADR-397-a-machine-for-notebooks-joins-by-the-servers-address.md): a machine on another computer may join by the server's address alone) |
 
 > Amends [ADR-385](ADR-385-a-notebook-runs-on-the-server.md) §5.3 and §5.9 (c). A server on its own runs notebooks as ADR-385 says, unchanged.
 

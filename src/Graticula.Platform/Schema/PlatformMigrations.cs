@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(177);
+    public static SchemaVersion ComponentSchemaVersion => new(178);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -205,7 +205,37 @@ public static class PlatformMigrations
         ARasterFunctionMayBeRegisteredV175,
         ArcGisProSignsInToAPortalV176,
         AMachineSaysWhatItRunsV177,
+        AMachineForNotebooksJoinsByAddressV178,
     ]);
+
+    /// <summary>
+    /// A machine for notebooks joins by the server's address — ADR-397: who it is, the code it is waiting to take or the key it took, and
+    /// what it offers while it is connected.
+    /// </summary>
+    /// <remarks>
+    /// The code and the key are kept as hashes. It is the system's: a machine runs the notebooks of every organisation. <b>Expand</b>: one
+    /// table, which a node older than this does not read.
+    /// </remarks>
+    private static Migration AMachineForNotebooksJoinsByAddressV178 => Migration.Expand(
+        new SchemaVersion(178),
+        "A machine for notebooks joins the site by its address (ADR-397).",
+
+        """
+        create table if not exists notebook_machine (
+            id uuid primary key,
+            name text not null unique,
+            code_hash bytea unique,
+            code_expires timestamptz,
+            key_hash bytea,
+            joined_at timestamptz,
+            last_seen timestamptz,
+            address text,
+            version text,
+            configured_state text not null default 'started'
+                check (configured_state in ('started', 'stopped', 'maintenance')),
+            offer text
+        )
+        """);
 
     /// <summary>
     /// A machine of a site says what it is for, and what it offers notebooks — ADR-396: its role where it has one, and the packages,

@@ -27,7 +27,9 @@ internal sealed record NotebookSettings(int Sessions, TimeSpan Idle, TimeSpan Lo
         return new NotebookSettings(
             Read("Sessions", 3), TimeSpan.FromMinutes(Read("IdleMinutes", 30)), TimeSpan.FromMinutes(Read("RunMinutes", 120)), Read("CpuSeconds", 7200),
             Read("MemoryMegabytes", 0) is > 0 and int megabytes ? megabytes * 1024L * 1024 : null,
-            string.IsNullOrWhiteSpace(section["Packages"]) ? null : section["Packages"]!.Trim());
+            string.IsNullOrWhiteSpace(section["Packages"])
+                ? Remote.NotebookAgent.IsOne(configuration) ? Remote.NotebookAgent.PackagesOf(configuration) : null
+                : section["Packages"]!.Trim());
     }
 
     /// <summary>A tool's settings as a notebook's process is given them: its own memory, and the Python of the added packages.</summary>

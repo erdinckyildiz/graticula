@@ -27,7 +27,7 @@ namespace Graticula.Host.Notebooks;
 /// </remarks>
 internal sealed partial class NotebookRunner(
     IJobStore jobs, INotebookStore notebooks, JobSignal signal, NotebookSettings settings, ToolSettings tools, HostSettings host, TimeProvider clock,
-    ILogger<NotebookRunner> log, IServiceProvider services, NotebookMachines machines, MachineRole role = MachineRole.Everything, SiteSingletons? site = null) : BackgroundService
+    ILogger<NotebookRunner> log, IServiceProvider services, NotebookMachines machines, Remote.NotebookLinks links, MachineRole role = MachineRole.Everything, SiteSingletons? site = null) : BackgroundService
 {
     private const int Speaks = 1;
     private static readonly TimeSpan Look = TimeSpan.FromMilliseconds(300);
@@ -58,16 +58,9 @@ internal sealed partial class NotebookRunner(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await places.WaitAsync(stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
             JobRecord? job = null;
+            Remote.NotebookLink? link = null;
+            bool here = false;
 
             try
             {
@@ -79,10 +72,18 @@ internal sealed partial class NotebookRunner(
                     await node.SayAsync(stoppingToken).ConfigureAwait(false);
                 }
 
+                // A place is found before a job is taken: on a machine joined to this one, or here where this one runs notebooks itself.
                 // A machine under maintenance holds the notebooks it has and takes no other.
-                job = node is { Draining: true }
-                    ? null
-                    : await jobs.ClaimAsync(JobKind.Notebook, Who, Speaks, stoppingToken).ConfigureAwait(false);
+                if (node is not { Draining: true })
+                {
+                    link = links.Hold();
+                    here = link is null && await machines.HereAsync(stoppingToken).ConfigureAwait(false) && places.Wait(0, CancellationToken.None);
+
+                    if (link is not null || here)
+                    {
+                        job = await jobs.ClaimAsync(JobKind.Notebook, Who, Speaks, stoppingToken).ConfigureAwait(false);
+                    }
+                }
 
                 if (job is null)
                 {
@@ -102,8 +103,14 @@ internal sealed partial class NotebookRunner(
 
             if (job is null)
             {
-                places.Release();
-                await signal.WaitAsync(JobKind.Notebook, role == MachineRole.Notebooks ? PatienceApart : Patience, stoppingToken).ConfigureAwait(false);
+                link?.Release();
+
+                if (here)
+                {
+                    places.Release();
+                }
+
+                await signal.WaitAsync(JobKind.Notebook, role == MachineRole.Notebooks || links.Any ? PatienceApart : Patience, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -114,12 +121,22 @@ internal sealed partial class NotebookRunner(
                 {
                     using (Graticula.Platform.Tenancy.TenantScope.EnterJob(job.Tenant))
                     {
-                        await HoldAsync(job, stoppingToken).ConfigureAwait(false);
+                        await HoldAsync(job, link, stoppingToken).ConfigureAwait(false);
                     }
                 }
                 finally
                 {
-                    places.Release();
+                    if (link is null)
+                    {
+                        places.Release();
+                    }
+                    else
+                    {
+                        link.Release();
+                    }
+
+                    // One that waited for this place.
+                    signal.Wake(JobKind.Notebook);
                 }
             }, CancellationToken.None));
         }
@@ -127,7 +144,7 @@ internal sealed partial class NotebookRunner(
         await Task.WhenAll([.. running, keeping]).ConfigureAwait(false);
     }
 
-    private async Task HoldAsync(JobRecord job, CancellationToken stopping)
+    private async Task HoldAsync(JobRecord job, Remote.NotebookLink? link, CancellationToken stopping)
     {
         await using JobLeaseKeeper lease = JobLeaseKeeper.Hold(jobs, job.Id, Who, log, stopping);
         string directory = Path.Combine(host.StatePath, "notebook-sessions", job.Id.ToString("N"));
@@ -146,7 +163,7 @@ internal sealed partial class NotebookRunner(
 
             (why, failed) = session.State == "ready"
                 ? ("The server it ran on stopped. Start it again to run its cells.", true)
-                : await RunAsync(session, directory, lease.Working).ConfigureAwait(false);
+                : await RunAsync(session, link, directory, lease.Working).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -182,11 +199,12 @@ internal sealed partial class NotebookRunner(
     }
 
     /// <summary>One session, from its process's start to its end: why it ended when nobody closed it, and whether a run failed.</summary>
-    private async Task<(string? Why, bool Failed)> RunAsync(NotebookSession session, string directory, CancellationToken cancellation)
+    private async Task<(string? Why, bool Failed)> RunAsync(
+        NotebookSession session, Remote.NotebookLink? link, string directory, CancellationToken cancellation)
     {
         ToolSettings given = settings.For(tools, machines.Python);
 
-        if ((tools.Refusal ?? machines.Offer?.Refusal) is { } cannot)
+        if (link is null && (tools.Refusal ?? machines.Offer?.Refusal) is { } cannot)
         {
             return (cannot, true);
         }
@@ -205,7 +223,13 @@ internal sealed partial class NotebookRunner(
             return ($"The notebook is gone, or '{session.OwnerName}' may no longer open it.", true);
         }
 
-        await using NotebookKernel kernel = await NotebookKernel.StartAsync(directory, given, settings, cancellation).ConfigureAwait(false);
+        // What a joined machine was told to allow is its own to say, as its memory is.
+        (TimeSpan idle, TimeSpan longest) = link is null
+            ? (settings.Idle, settings.Longest)
+            : (TimeSpan.FromMinutes(link.Offer.IdleMinutes), TimeSpan.FromMinutes(link.Offer.RunMinutes));
+        await using INotebookKernel kernel = link is null
+            ? await NotebookKernel.StartAsync(directory, given, settings, cancellation).ConfigureAwait(false)
+            : await link.StartAsync(session.Id, cancellation).ConfigureAwait(false);
         JsonObject? ready;
 
         using (CancellationTokenSource slow = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
@@ -224,7 +248,7 @@ internal sealed partial class NotebookRunner(
 
         if (ready?["ev"]?.GetValue<string>() != "ready")
         {
-            return (ready?["why"]?.GetValue<string>() ?? $"Python did not start: {(kernel.Errors.Length > 0 ? kernel.Errors : "it said nothing")}", true);
+            return (ready?["why"]?.GetValue<string>() ?? kernel.Lost ?? $"Python did not start: {(kernel.Errors.Length > 0 ? kernel.Errors : "it said nothing")}", true);
         }
 
         string fence = ready["fence"]?.ToJsonString() ?? "none";
@@ -248,9 +272,14 @@ internal sealed partial class NotebookRunner(
                     return (null, false);
                 }
 
-                if (clock.GetUtcNow() - last > settings.Idle)
+                if (kernel.Lost is { } lost)
                 {
-                    return ($"Nothing was run for {settings.Idle.TotalMinutes:0} minutes. Start it again to go on.", false);
+                    return ($"{lost} Start it again to go on.", true);
+                }
+
+                if (clock.GetUtcNow() - last > idle)
+                {
+                    return ($"Nothing was run for {idle.TotalMinutes:0} minutes. Start it again to go on.", false);
                 }
 
                 await Task.Delay(clock.GetUtcNow() - last > TimeSpan.FromSeconds(30) ? LookIdle : Look, clock, cancellation).ConfigureAwait(false);
@@ -265,7 +294,7 @@ internal sealed partial class NotebookRunner(
 
             // The cell of a run's given values is not one of the notebook's: it takes no number, or every one after it would be off.
             count += cell.Cell == NotebookDocument.Given ? 0 : 1;
-            (string state, string? gone) = await CellAsync(kernel, session, cell, directory, began, cancellation).ConfigureAwait(false);
+            (string state, string? gone) = await CellAsync(kernel, session, cell, longest, began, cancellation).ConfigureAwait(false);
             last = clock.GetUtcNow();
 
             if (gone is not null)
@@ -290,12 +319,12 @@ internal sealed partial class NotebookRunner(
         return (await SaveAsync(session, cancellation).ConfigureAwait(false), false);
     }
 
-    private static async Task<JsonObject?> NextAsync(NotebookKernel kernel, CancellationToken cancellation) =>
-        await kernel.Said.WaitToReadAsync(cancellation).ConfigureAwait(false) && kernel.Said.TryRead(out JsonObject? said) ? said : null;
+    private static async Task<JsonObject?> NextAsync(INotebookKernel kernel, CancellationToken cancellation) =>
+        await kernel.WaitAsync(cancellation).ConfigureAwait(false) && kernel.TryRead(out JsonObject? said) ? said : null;
 
     /// <summary>Runs one cell: how it ended, and why the process is gone when it is.</summary>
     private async Task<(string State, string? Gone)> CellAsync(
-        NotebookKernel kernel, NotebookSession session, NotebookCell cell, string directory, DateTimeOffset began, CancellationToken cancellation)
+        INotebookKernel kernel, NotebookSession session, NotebookCell cell, TimeSpan longest, DateTimeOffset began, CancellationToken cancellation)
     {
         await kernel.SendAsync(new JsonObject { ["do"] = "run", ["run"] = cell.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture), ["code"] = cell.Code, ["count"] = cell.Count, ["name"] = cell.Cell == NotebookDocument.Given ? "of given values" : null }, cancellation)
             .ConfigureAwait(false);
@@ -308,7 +337,7 @@ internal sealed partial class NotebookRunner(
 
         while (true)
         {
-            more ??= kernel.Said.WaitToReadAsync(cancellation).AsTask();
+            more ??= kernel.WaitAsync(cancellation).AsTask();
             await Task.WhenAny(more, Task.Delay(Look, clock, cancellation)).ConfigureAwait(false);
             cancellation.ThrowIfCancellationRequested();
 
@@ -316,20 +345,27 @@ internal sealed partial class NotebookRunner(
             {
                 if (!await more.ConfigureAwait(false))
                 {
+                    if (kernel.Lost is { } lost)
+                    {
+                        held.Add(Failure("The notebook's Python is out of reach", lost));
+                        await notebooks.AddAsync(session.Id, cell.Sequence, held.ToJsonString(), "error", null, cancellation).ConfigureAwait(false);
+                        return ("error", $"{lost} What the cells had named went with it. Start it again to go on.");
+                    }
+
                     // The process ended in the middle of the cell: its memory or its time ran out, or it ended itself.
                     held.Add(Failure("The notebook's Python ended",
                         kernel.Errors.Contains("MemoryError", StringComparison.Ordinal)
-                            ? $"The cell needed more memory than the {settings.For(tools, null).MemoryBytes / (1024 * 1024)} MB a notebook is given."
-                            : $"Python ended while this cell ran. A notebook is given {settings.For(tools, null).MemoryBytes / (1024 * 1024)} MB of memory and {settings.CpuSeconds / 60} minutes of processor time."));
+                            ? $"The cell needed more memory than the {kernel.MemoryBytes / (1024 * 1024)} MB a notebook is given."
+                            : $"Python ended while this cell ran. A notebook is given {kernel.MemoryBytes / (1024 * 1024)} MB of memory and {kernel.CpuSeconds / 60} minutes of processor time."));
                     await notebooks.AddAsync(session.Id, cell.Sequence, held.ToJsonString(), "error", null, cancellation).ConfigureAwait(false);
                     return ("error", "Python ended while a cell ran, and what the cells had named went with it. Start it again to go on.");
                 }
 
                 more = null;
 
-                while (kernel.Said.TryRead(out JsonObject? said))
+                while (kernel.TryRead(out JsonObject? said))
                 {
-                    switch (said["ev"]?.GetValue<string>())
+                    switch (said!["ev"]?.GetValue<string>())
                     {
                         case "out" when said["output"] is JsonObject output:
                             held.Add(output.DeepClone());
@@ -339,7 +375,7 @@ internal sealed partial class NotebookRunner(
                             door ??= (await NotebookDoor.AsAsync(services, session.OwnerName, session.Origin, cancellation).ConfigureAwait(false))?.Door;
                             JsonObject answer = door is null
                                 ? new JsonObject { ["why"] = $"'{session.OwnerName}' is gone or disabled." }
-                                : await AnswerAsync(door, said, directory, cancellation).ConfigureAwait(false);
+                                : await AnswerAsync(door, kernel, said, cancellation).ConfigureAwait(false);
                             answer["do"] = "answer";
                             answer["ask"] = said["ask"]?.DeepClone();
                             await kernel.SendAsync(answer, cancellation).ConfigureAwait(false);
@@ -374,7 +410,7 @@ internal sealed partial class NotebookRunner(
                 return ("stopped", string.Empty);
             }
 
-            bool late = session.Whole && clock.GetUtcNow() - began > settings.Longest;
+            bool late = session.Whole && clock.GetUtcNow() - began > longest;
 
             if (!now.StopAsked && !late)
             {
@@ -400,7 +436,7 @@ internal sealed partial class NotebookRunner(
         ["output_type"] = "error", ["ename"] = name, ["evalue"] = said, ["traceback"] = new JsonArray(said),
     };
 
-    private async Task CompleteAsync(NotebookKernel kernel, Guid session, NotebookCell cell, CancellationToken cancellation)
+    private async Task CompleteAsync(INotebookKernel kernel, Guid session, NotebookCell cell, CancellationToken cancellation)
     {
         JsonObject ask = (JsonObject)JsonNode.Parse(cell.Code)!;
         ask["do"] = "complete";
@@ -429,7 +465,7 @@ internal sealed partial class NotebookRunner(
     }
 
     /// <summary>What the process asked for, put in its directory; or why it is not given.</summary>
-    private static async Task<JsonObject> AnswerAsync(NotebookDoor door, JsonObject said, string directory, CancellationToken cancellation)
+    private static async Task<JsonObject> AnswerAsync(NotebookDoor door, INotebookKernel kernel, JsonObject said, CancellationToken cancellation)
     {
         static JsonObject Not(string why) => new() { ["why"] = why };
 
@@ -445,16 +481,13 @@ internal sealed partial class NotebookRunner(
 
         if (said["file"]?.GetValue<string>() is { } name)
         {
-            // The name was written by the process, so it is opened as what a tool wrote is: in this directory, through no link.
-            await using FileStream? sent = RunOutputs.OpenPlain(directory, name);
+            (byte[]? bytes, long length) = await kernel.TakeAsync(name, ToolRunner.LayerBytesLimit, cancellation).ConfigureAwait(false);
 
-            if (sent is null || sent.Length > ToolRunner.LayerBytesLimit)
+            if (bytes is null)
             {
-                return Not(sent is null ? $"'{name}' is not a file in the notebook's own folder." : $"'{name}' is larger than the {ToolRunner.LayerBytesLimit / (1024 * 1024)} MB a notebook sends.");
+                return Not(length < 0 ? $"'{name}' is not a file in the notebook's own folder." : $"'{name}' is larger than the {ToolRunner.LayerBytesLimit / (1024 * 1024)} MB a notebook sends.");
             }
 
-            byte[] bytes = new byte[sent.Length];
-            await sent.ReadExactlyAsync(bytes, cancellation).ConfigureAwait(false);
             file = new RestFile("file", name, "application/octet-stream", bytes);
         }
 
@@ -473,8 +506,7 @@ internal sealed partial class NotebookRunner(
 
         // A name nobody could have made a link at beforehand.
         string came = $"answer-{Guid.NewGuid():N}";
-        await using FileStream to = new(Path.Combine(directory, came), FileMode.CreateNew, FileAccess.Write);
-        await to.WriteAsync(answer.Body, cancellation).ConfigureAwait(false);
+        await kernel.PutAsync(came, answer.Body, cancellation).ConfigureAwait(false);
         return new JsonObject { ["file"] = came };
     }
 

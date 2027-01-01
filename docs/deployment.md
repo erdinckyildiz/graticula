@@ -498,7 +498,7 @@ fence of a node that is running (D-564). A node stopped on purpose (`docker stop
 stops, and the others take it off their witnesses as they hear it, so it no longer holds an automatic failover that
 follows it (D-497); one that is running and does not answer still does.
 
-### 1.7 Notebooks on a machine of their own (ADR-396)
+### 1.7 Notebooks on a machine of their own (ADR-396, ADR-397)
 
 A server on its own runs notebooks beside its maps. To keep a heavy notebook away from them, start a second machine for notebooks alone:
 
@@ -529,9 +529,36 @@ changes. Only wheels are installed. On a server with no internet, put the wheel 
 
 A server on its own can have added packages too: set `Graticula__Notebooks__Packages` on it and mount a folder there that the user 64198 may write.
 
-**On another computer.** The second machine is a machine of the site (§1.4). It needs the same store and `Graticula__SecretKey`, the same settings, `Graticula__Nodes=2`
+**On another computer.** It needs Docker and has to reach the address people open Studio at. Nothing else of the site's is given to it: no database, no secret key, no shared folder.
+
+1. Open **System › Machines › Add a machine for notebooks**, and name it.
+2. Run the command you are shown on the other computer. The code in it is good once, for an hour.
+
+The machine appears in the list when it has joined. It opens no port; it connects to the server and stays connected. From then on notebooks run only on machines like it, and not on
+the map server, also while it is down. Remove the last one and they run on the server again. A proxy in front of the server must pass WebSocket connections to
+`/notebook-machines/link`; Caddy does (§1.4).
+
+Settings go into that command as `-e` options, before the image's name:
+
+| | Default | |
+|---|---|---|
+| `Graticula__Notebooks__Sessions` | 3 | notebooks it runs at once |
+| `Graticula__Notebooks__MemoryMegabytes` | 2048 | megabytes for each |
+| `Graticula__ServerCertificate` | from the code | the SHA-256 fingerprint of the server's certificate, where nobody signed it and it was replaced |
+
+To add packages there, run on that computer:
+
+```text
+docker cp requirements.txt graticula-notebooks:/tmp/requirements.txt
+docker exec graticula-notebooks dotnet Graticula.Host.dll notebook-packages install /tmp/requirements.txt
+```
+
+The machine keeps its key and its packages in the volume `graticula-notebooks`. To upgrade it after the server, remove the container and run the command again with the new version; the volume is kept, so it needs no new code.
+`docker logs graticula-notebooks` says why one that does not appear in the list has not joined.
+
+A machine on another computer may also be a full machine of the site (§1.4). It then needs the same store and `Graticula__SecretKey`, the same settings, `Graticula__Nodes=2`
 on both, and `Graticula__ServerDirectories` naming one shared path. Give the first `Graticula__Role=server` and the second `Graticula__Role=notebooks`. Do not list the second
-in Caddy's `reverse_proxy`: it answers its health and nothing else. Keep its port closed to everybody but the site's own machines.
+in Caddy's `reverse_proxy`, and keep its port closed to everybody but the site's own machines.
 
 While no machine for notebooks is up, notebooks are refused with that reason, and scheduled ones wait.
 

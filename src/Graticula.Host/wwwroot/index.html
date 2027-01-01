@@ -1161,7 +1161,8 @@
         <p>The servers that share this site's database and serve its requests together. Each one says it is alive every
           ten seconds; one not heard from for thirty is shown down.</p>
       </div>
-      <div class="right"><span class="val" id="mcCount"></span></div>
+      <div class="right"><span class="val" id="mcCount"></span>
+        <button type="button" id="nmNew">Add a machine for notebooks&hellip;</button></div>
     </div>
 
     <p class="hint" id="mcSays" role="status" aria-live="polite"></p>
@@ -1180,6 +1181,51 @@
       </table>
     </div>
     <p class="hint" id="mcNote"></p>
+
+    <!-- ADR-397: a machine for notebooks is given this server's address and a code, and nothing else of the site's. -->
+    <dialog id="nmDialog" class="formdialog" aria-labelledby="nmDialogTitle" aria-describedby="nmDialogLede">
+      <header class="dialoghead" role="none">
+        <h3 id="nmDialogTitle">Add a machine for notebooks</h3>
+        <button type="button" class="tiny ghost" id="nmClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </header>
+      <div class="dialogbody">
+        <p id="nmDialogLede">Another computer runs the notebooks, so a heavy one does not slow the maps down. It needs this server's address and a
+          code, and no access to the database. Once one has joined, notebooks run only on machines like it.</p>
+        <div class="picker">
+          <label for="nmName">Name <span class="val">letters, digits, <code>.</code>, <code>_</code> and <code>-</code></span></label>
+          <input id="nmName" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+          <p class="bad-inline" id="nmFormSays" role="alert" hidden></p>
+        </div>
+      </div>
+      <footer class="dialogfoot" role="none">
+        <span class="fill"></span>
+        <button type="button" class="ghost" id="nmCancel">Cancel</button>
+        <button type="button" class="primary" id="nmSave">Make the code</button>
+      </footer>
+    </dialog>
+    <dialog id="nmIssued" class="formdialog" aria-labelledby="nmIssuedTitle" aria-describedby="nmOnce">
+      <header class="dialoghead" role="none">
+        <h3 id="nmIssuedTitle" tabindex="-1">Start the machine</h3>
+      </header>
+      <div class="dialogbody">
+        <p id="nmOnce"><b>The code is shown only now.</b> It is good once, for an hour. Run this on the other computer, which needs Docker and has
+          to reach this address:</p>
+        <label class="tnlabel" for="nmCommand">Command</label>
+        <textarea id="nmCommand" rows="6" readonly spellcheck="false" autocomplete="off" translate="no" dir="ltr"></textarea>
+        <div class="nmcopy"><button type="button" id="nmCommandCopy">Copy the command</button></div>
+        <label class="tnlabel" for="nmCode">The code alone</label>
+        <div class="copyrow">
+          <input id="nmCode" type="text" readonly spellcheck="false" autocomplete="off" translate="no" dir="ltr">
+          <button type="button" id="nmCodeCopy">Copy</button>
+        </div>
+        <p class="hint">It opens no port: it connects to this server and stays connected. It appears in the list when it has joined.</p>
+        <p class="hint" id="nmSays" role="status" aria-live="polite"></p>
+      </div>
+      <footer class="dialogfoot" role="none">
+        <span class="fill"></span>
+        <button type="button" class="primary" id="nmDone">I have copied it</button>
+      </footer>
+    </dialog>
   </section>
 
   <!-- System › Database — ADR-319 §5.10: the platform store's primary and standby, after ArcGIS Data Store's pair. -->
