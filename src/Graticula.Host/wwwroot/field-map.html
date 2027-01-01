@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Map · Graticula Field</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  The map inside the Graticula Field app — ADR-399: a web map drawn by Studio's engine and nothing else. Its bars, sheets and forms are
+  the app's own, which talks to this page through `GraticulaFieldApp` (field-map.js). Opened in a browser it says so.
+-->
+
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="field-map.css">
+</head>
+<body>
+<div id="map" role="application" aria-label="Map"></div>
+<p id="alone" hidden>This page is the map of the Graticula Field app. <a href="/studio/content">Open your maps in Studio</a>.</p>
+<script src="number-text.js"></script>
+<script src="arcade.js"></script>
+<script src="arcade-featureset.js"></script>
+<script src="form-info.js"></script>
+<script src="popup-arcade.js"></script>
+<script src="popup-card.js"></script>
+<script src="cim-symbols.js"></script>
+<script src="esri-symbols.js"></script>
+<script src="vector-tiles.js"></script>
+<script src="graticula.js"></script>
+<script src="field-core.js"></script>
+<script src="field-map.js"></script>
+</body>
+</html>

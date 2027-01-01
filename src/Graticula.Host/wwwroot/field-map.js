@@ -1,0 +1,229 @@
+/*
+  The map inside the Graticula Field app — ADR-399. It draws a web map with graticula.js, as Studio does, and answers the app: what is
+  under a finger, what may be added, a layer's form as the app's filler reads one. What a form's Arcade says is calculated here too.
+
+  The app calls `GraticulaFieldMap.call(id, name, arguments)` and is answered with `GraticulaFieldApp.answer(id, json)`; what happens on
+  the map it is told with `GraticulaFieldApp.tell(name, json)`. The token is the app's: asked for before each request and never kept.
+*/
+(function () {
+  "use strict";
+
+  const app = window.GraticulaFieldApp, $ = id => document.getElementById(id);
+  if (!app) { $("map").hidden = true; $("alone").hidden = false; return; }
+
+  const G = window.Graticula, C = window.GraticulaFieldCore, F = window.GraticulaFormInfo, origin = location.origin;
+  const tell = (name, body = {}) => app.tell(name, JSON.stringify(body));
+  const ESRI = new ol.format.EsriJSON(), WGS = "EPSG:4326", WEB = "EPSG:3857";
+
+  /** A request in the signed-in person's name to this server, and without it to any other. */
+  function ask(url, init = {}) {
+    const to = new URL(url, location.href), headers = { ...(init.headers || {}) };
+    if (to.origin === origin) { const token = app.token(); if (token) headers.Authorization = `Bearer ${token}`; }
+    return fetch(to, { ...init, headers, credentials: "omit" });
+  }
+  const readJson = G.jsonReader(ask);
+  const fetchTile = url => ask(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
+  const json = (url, q = {}) => readJson(`${url}${url.includes("?") ? "&" : "?"}${G.params({ f: "json", ...q })}`);
+
+  const map = new ol.Map({
+    target: "map", layers: [], controls: ol.control.defaults.defaults({ zoom: false, rotate: false, attribution: true }),
+    // The map stays north up: a cross in its middle and a list of corners are read more easily so.
+    interactions: ol.interaction.defaults.defaults({ altShiftDragRotate: false, pinchRotate: false }),
+    view: new ol.View({ projection: WEB, center: ol.proj.fromLonLat([35, 39]), zoom: 5, maxZoom: 22, constrainResolution: false }),
+  });
+  const over = (z, style) => { const layer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: z, style }); map.addLayer(layer); return layer.getSource(); };
+  const line = (color, width, lineDash) => new ol.style.Stroke({ color, width, lineDash }), fill = color => new ol.style.Fill({ color });
+  const dot = (radius, color, edge, width) => new ol.style.Circle({ radius, fill: fill(color), stroke: line(edge, width) });
+  const lit = over(1000, new ol.style.Style({ stroke: line("#00b7ff", 5), fill: fill("rgba(0,183,255,.15)"), image: new ol.style.Circle({ radius: 13, stroke: line("#00b7ff", 4) }) }));
+  const waiting = over(990, new ol.style.Style({ stroke: line("#b45309", 4, [8, 6]), fill: fill("rgba(180,83,9,.15)"), image: dot(8, "#f59e0b", "#7c2d12", 2) }));
+  const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, "#1565d8", "#fff", 3) })));
+  const sketch = over(1050, f => {
+    const at = f.get("corner");
+    if (at) return new ol.style.Style({ image: dot(at === "last" ? 8 : 6, at === "last" ? "#1565d8" : "#fff", at === "last" ? "#fff" : "#1565d8", 3) });
+    return [new ol.style.Style({ stroke: line("#fff", 7), fill: fill("rgba(21,101,216,.2)") }), new ol.style.Style({ stroke: line("#1565d8", 4, f.get("open") ? [6, 8] : undefined) })];
+  });
+
+  const state = { layers: new Map(), home: null, scale: 0, forms: new Map(), open: 0 };
+  const COLOURS = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
+  const base = url => String(url || "").replace(/\/+$/, "");
+
+  /** What the app is told of a layer. */
+  const about = l => ({ id: l.id, title: l.title, visible: l.visible, url: l.url || "", problem: l.problem || "", kind: l.kind, geometryType: (l.info && l.info.geometryType) || "",
+    create: !!l.info && l.kind === "features" && C.can(l.info, "Create") && !!C.PLACES[l.info.geometryType], update: !!l.info && C.can(l.info, "Update"), delete: !!l.info && C.can(l.info, "Delete"),
+    templates: l.info && l.kind === "features" ? C.templates(l.info).map(({ key, name }) => ({ key, name })) : [] });
+
+  /** One layer of the web map put on the map. Its refusal is kept beside it and keeps no other layer from being drawn. */
+  async function put(l, i) {
+    const op = l.op, url = base(op.url), z = 10 + i;
+    const on = layer => { if (Number.isFinite(op.opacity)) layer.setOpacity(op.opacity); layer.setVisible(l.visible); layer.setZIndex(z); l.parts.push(layer); map.addLayer(layer); };
+    if (op.featureCollection) {
+      l.kind = "notes";
+      for (const one of op.featureCollection.layers || []) {
+        const def = one.layerDefinition || {}, set = { ...(one.featureSet || {}), geometryType: (one.featureSet && one.featureSet.geometryType) || def.geometryType };
+        if (!set.features || !set.features.length || !set.geometryType) continue;
+        const source = new ol.source.Vector({ features: ESRI.readFeatures({ spatialReference: { wkid: 102100 }, ...set }, { featureProjection: WEB }) });
+        on(new ol.layer.Vector({ source, style: G.rendererStyle(ol, def, COLOURS[i % 6]).style }));
+      }
+      return;
+    }
+    if (op.layerType === "VectorTileLayer" || /\/VectorTileServer$/i.test(url)) {
+      l.kind = "tiles";
+      const [made] = window.GraticulaVectorTiles.basemapLayers(ol, [{ ...op, layerType: "VectorTileLayer", visibility: true }], { fetchJson: u => readJson(u), fetchTile, plainStyle: window.GraticulaEsriSymbols.plainStyle(ol, "#b8c2cc"), origin });
+      if (!made) throw new Error("its style names no tiles");
+      on(made.layer);
+      return;
+    }
+    if (/\/ImageServer$/i.test(url) || /\/MapServer$/i.test(url)) {
+      l.kind = "picture";
+      const imagery = /\/ImageServer$/i.test(url), { layer, source } = G.imageLayer(ol, { url, kind: imagery ? "imagery" : "image", renderingRule: op.renderingRule, fetchFn: ask });
+      if (!imagery && Array.isArray(op.visibleLayers)) source.updateParams({ LAYERS: `show:${op.visibleLayers.join(",")}` });
+      on(layer);
+      return;
+    }
+    if (!url) throw new Error("it has no address");
+    l.url = /\/(FeatureServer)$/i.test(url) ? `${url}/${op.layerId ?? 0}` : url;
+    const read = await json(l.url), def = op.layerDefinition || {};
+    if (!read.geometryType) { l.kind = "table"; return; }
+    l.kind = "features"; l.info = read;
+    l.where = def.definitionExpression || "";
+    const drawing = { ...(read.drawingInfo || {}), ...(def.drawingInfo || {}) }, doc = { ...read, drawingInfo: drawing, minScale: def.minScale ?? read.minScale, maxScale: def.maxScale ?? read.maxScale };
+    const look = G.rendererStyle(ol, doc, COLOURS[i % 6]), label = op.showLabels === false ? null : G.labelOf(drawing.labelingInfo), limit = Math.min(Number(read.maxRecordCount) || 2000, 2000);
+    l.source = G.featureSource(ol, { url: l.url, readJson, where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
+      onAnswer: a => { l.cut = a.truncated; l.failed = ""; cut(); }, onError: e => { l.failed = e.message; cut(); } });
+    on(new ol.layer.Vector({ source: l.source, style: look.style }));
+    if (label) on(new ol.layer.Vector({ source: l.source, style: G.labelStyle(ol, label), declutter: true, ...G.scaleRange(label) }));
+    const range = G.scaleRange(doc, 1.001);
+    for (const p of l.parts) { if (range.maxResolution) p.setMaxResolution(range.maxResolution); if (range.minResolution) p.setMinResolution(range.minResolution); }
+    const every = Number(op.refreshInterval);
+    if (every > 0) l.timer = setInterval(() => { if (!document.hidden && l.visible) again(l); }, Math.max(every, 0.1) * 60000);
+  }
+
+  /** Read again without the layer going blank meanwhile. */
+  function again(l) {
+    if (!l || !l.source) return;
+    const source = l.source, held = new Set(source.getFeatures());
+    const done = source.once("featuresloadend", () => { const now = new Set(source.getFeatures().map(f => f.getId())); for (const f of held) if (source.hasFeature(f) && !now.has(f.getId())) source.removeFeature(f); });
+    source.clear(true);
+    source.refresh();
+    return done;
+  }
+
+  let said = "";
+  /** Which layers the map shows only a part of, or could not read just now: told when it changes. */
+  function cut() {
+    const shown = [...state.layers.values()].filter(l => l.visible), now = JSON.stringify({ cut: shown.filter(l => l.cut).map(l => l.title), failed: shown.filter(l => l.failed).map(l => l.title) });
+    if (now !== said) { said = now; app.tell("partly", now); }
+  }
+
+  const point = (lon, lat) => ol.proj.fromLonLat([lon, lat]);
+  function shape(g, attributes = {}) {
+    const geometry = ESRI.readGeometry({ spatialReference: { wkid: 4326 }, ...g }, { dataProjection: WGS, featureProjection: WEB });
+    return new ol.Feature({ geometry, ...attributes });
+  }
+  const layerOf = id => { const l = state.layers.get(id); if (!l) throw new Error("The map has no such layer."); return l; };
+
+  async function rowOf(l, oid) {
+    const a = await json(`${l.url}/query`, { objectIds: oid, outFields: "*", returnGeometry: true, outSR: 4326 }), f = (a.features || [])[0];
+    if (!f) throw new Error("This feature is no longer there.");
+    return f;
+  }
+
+  const calls = {
+    /** The web map, drawn. Answers its layers; one that could not be read says why. */
+    async open({ id }) {
+      const turn = ++state.open;
+      const [item, data] = await Promise.all([json(`/sharing/rest/content/items/${encodeURIComponent(id)}`), json(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`)]);
+      for (const layer of G.basemapLayers(ol, data.baseMap, { fetchJson: u => readJson(u), fetchTile })) { layer.setZIndex(0); map.addLayer(layer); }
+      const listed = C.layersOf(data).map(({ op, visible }, i) => ({ id: String(op.id ?? i), title: op.title || "", op, visible, parts: [], kind: "", url: "" }));
+      for (const l of listed) state.layers.set(l.id, l);
+      const box = data.initialState && data.initialState.viewpoint && data.initialState.viewpoint.targetGeometry, mercator = box && G.mercatorExtent(ol, box);
+      state.home = mercator && mercator.every(Number.isFinite) ? mercator : null;
+      if (state.home) map.getView().fit(state.home);
+      await Promise.all(listed.map((l, i) => put(l, i).catch(e => { l.problem = e.message || String(e); })));
+      if (turn !== state.open) return {};
+      if (!state.home) {
+        const all = ol.extent.createEmpty();
+        for (const l of listed) { const e = l.info && G.mercatorExtent(ol, l.info.extent); if (e && e.every(Number.isFinite)) ol.extent.extend(all, e); }
+        if (!ol.extent.isEmpty(all)) { state.home = all; map.getView().fit(all, { padding: [40, 40, 40, 40], maxZoom: 16 }); }
+      }
+      return { title: item.title || "", layers: listed.map(about) };
+    },
+    show({ layer, on }) { const l = layerOf(layer); l.visible = !!on; for (const p of l.parts) p.setVisible(l.visible); cut(); return {}; },
+    refresh({ layer }) { again(layerOf(layer)); return {}; },
+    zoom({ by }) { map.getView().animate({ zoom: map.getView().getZoom() + by, duration: 200 }); return {}; },
+    home() { if (state.home) map.getView().fit(state.home, { duration: 300 }); return {}; },
+    go({ lon, lat, zoom }) { const v = map.getView(); v.animate({ center: point(lon, lat), ...(zoom && v.getZoom() < zoom ? { zoom } : {}), duration: 300 }); return {}; },
+    /** The place under the cross. */
+    centre() { const [lon, lat] = ol.proj.toLonLat(map.getView().getCenter()); return { lon, lat, zoom: map.getView().getZoom() }; },
+    me({ lon, lat, accuracy }) {
+      here.clear();
+      if (lon === undefined) return {};
+      if (accuracy > 0) here.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.fromCircle ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180))) : new ol.geom.Circle(point(lon, lat), accuracy / Math.cos(lat * Math.PI / 180)), ring: true }));
+      here.addFeature(new ol.Feature(new ol.geom.Point(point(lon, lat))));
+      return {};
+    },
+    /** What is being drawn: its corners so far, and for an area the side that would close it. */
+    sketch({ type, points }) {
+      sketch.clear();
+      const at = (points || []).map(p => point(p[0], p[1]));
+      if (type === "geoshape" && at.length > 2) sketch.addFeature(new ol.Feature(new ol.geom.Polygon([[...at, at[0]]])));
+      else if (type !== "geopoint" && at.length > 1) sketch.addFeature(new ol.Feature(new ol.geom.LineString(at)));
+      at.forEach((p, i) => sketch.addFeature(new ol.Feature({ geometry: new ol.geom.Point(p), corner: i === at.length - 1 ? "last" : "yes" })));
+      return {};
+    },
+    /** What was collected and has not been sent yet. */
+    waiting({ shapes }) { waiting.clear(); for (const g of shapes || []) { try { waiting.addFeature(shape(g)); } catch { /* without a place */ } } return {}; },
+    light({ layer, oid }) {
+      lit.clear();
+      const f = layer && state.layers.get(layer) && state.layers.get(layer).source && state.layers.get(layer).source.getFeatureById(oid);
+      if (f) lit.addFeature(new ol.Feature(f.getGeometry().clone()));
+      return {};
+    },
+    /** What may be changed of one feature: its row as it is now, and whether its place is one the app can change. */
+    async feature({ layer, oid }) {
+      const l = layerOf(layer), drawn = l.source && l.source.getFeatureById(oid);
+      // Without a connection the row is the one the map holds. Its shape may have been thinned for drawing, so only its answers may change.
+      const f = await rowOf(l, oid).catch(e => { if (!(e instanceof TypeError) || !drawn) throw e; const attributes = { ...drawn.getProperties() }; delete attributes[drawn.getGeometryName()]; return { attributes, geometry: null, held: true }; });
+      if (f.held) return { attributes: f.attributes, geometry: {}, place: false, oidField: l.info.objectIdField };
+      return { attributes: f.attributes, geometry: f.geometry || null, place: C.editablePlace(f.geometry), oidField: l.info.objectIdField };
+    },
+    /** A layer's own form, for a new feature of one of its templates or for changing one. */
+    form({ layer, template, editing, place, words }) {
+      const l = layerOf(layer), t = C.templates(l.info).find(x => x.key === template);
+      const made = C.formDoc({ id: `layer-${l.id}-${editing ? "edit" : template || "0"}`, title: (!editing && t && t.name) || l.title, url: l.url, info: l.info, formInfo: l.op.formInfo, attributes: editing ? {} : (t && t.attributes) || {}, editing, place, words });
+      return made;
+    },
+    rules({ layer, values, original, geometry, editing, before }) {
+      const l = layerOf(layer);
+      l.compiled = l.compiled || F.compile(l.op.formInfo);
+      return C.rules({ form: l.compiled, info: l.info, values, original, geometry, editing, before });
+    },
+  };
+
+  window.GraticulaFieldMap = { call(id, name, body) {
+    Promise.resolve().then(() => calls[name](body || {})).then(out => app.answer(id, JSON.stringify(out || {})),
+      e => app.answer(id, JSON.stringify({ error: { message: (e && e.message) || String(e), status: (e && e.status) || 0, offline: e instanceof TypeError } })));
+  } };
+
+  map.on("singleclick", event => {
+    const found = [], seen = new Set();
+    map.forEachFeatureAtPixel(event.pixel, (f, drawn) => {
+      const l = [...state.layers.values()].find(x => x.source && x.parts.includes(drawn));
+      if (!l || f.getId() === undefined || seen.has(`${l.id}:${f.getId()}`) || found.length >= 30) return;
+      seen.add(`${l.id}:${f.getId()}`);
+      const attributes = { ...f.getProperties() }, off = l.op.disablePopup === true;
+      delete attributes[f.getGeometryName()];
+      let card = { title: l.title, parts: [], left: 0 };
+      const geometry = ESRI.writeGeometryObject(f.getGeometry(), { featureProjection: WEB, dataProjection: WGS });
+      try { if (!off) card = C.card({ popup: l.op.popupInfo, attributes, info: l.info, title: l.title, geometry, scale: G.scaleOf(map.getView().getResolution()) }); } catch (e) { card.parts = [{ text: e.message }]; }
+      const box = f.getGeometry().getExtent(), middle = ol.proj.toLonLat(ol.extent.getCenter(box));
+      if (off && !C.can(l.info, "Update") && !C.can(l.info, "Delete")) return;
+      found.push({ layer: l.id, layerTitle: l.title, oid: f.getId(), ...card, attachments: !!l.info.hasAttachments, lon: middle[0], lat: middle[1] });
+    }, { hitTolerance: 12 });
+    const [lon, lat] = ol.proj.toLonLat(event.coordinate);
+    tell("tapped", { found, lon, lat });
+  });
+  map.on("pointerdrag", () => tell("dragged"));
+  window.addEventListener("error", e => tell("broke", { message: e.message }));
+  tell("ready");
+})();

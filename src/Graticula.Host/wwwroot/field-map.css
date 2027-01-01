@@ -1,0 +1,6 @@
+/* The map of the Graticula Field app (ADR-399): the whole page, its credit where the app's own buttons are not. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f1f4f8; font: 15px/1.4 "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari", system-ui, sans-serif; color: #101826; }
+#map { position: absolute; inset: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#map[hidden] { display: none; }
+#alone { margin: 24px; }
+.ol-attribution { left: 4px !important; right: auto !important; bottom: 4px !important; max-width: calc(100% - 90px); font-size: 11px; direction: ltr; }

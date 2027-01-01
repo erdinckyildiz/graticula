@@ -54,6 +54,8 @@ data class Layer(
     val location: String?,
     val columns: Map<String, String>,
     val attachments: List<String>,
+    /** The column its GlobalIDs are in, `globalid` in a form's own layer; empty for a layer that has none. */
+    val globalId: String = "globalid",
 )
 
 data class FormDoc(
@@ -104,6 +106,7 @@ data class FormDoc(
                             o.optStringOrNull("location"),
                             strings(o.optJSONObject("columns")),
                             o.optJSONArray("attachments").toStrings(),
+                            o.optString("globalId", "globalid"),
                         )
                     )
                 }

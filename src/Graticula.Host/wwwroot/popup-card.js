@@ -196,7 +196,7 @@
     return popup && popup.title ? parts(popup, { attributes, info, expressions }).title : "";
   }
 
-  const api = { NUMBER_TYPES, esc, formatValue, systemField, codedName, imageField, attributeRows, hasOwn, markup, titleText };
+  const api = { NUMBER_TYPES, esc, formatValue, systemField, codedName, imageField, attributeRows, hasOwn, parts, markup, titleText };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaPopupCard = api;

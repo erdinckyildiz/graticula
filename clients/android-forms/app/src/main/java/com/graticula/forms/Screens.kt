@@ -87,7 +87,7 @@ import java.time.format.FormatStyle
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormsScreen(app: MainActivity) {
-    var items by remember { mutableStateOf<List<Api.Item>?>(null) }
+    var items by remember { mutableStateOf<List<FormItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var confirmOut by remember { mutableStateOf(false) }
@@ -185,7 +185,7 @@ fun FormsScreen(app: MainActivity) {
 }
 
 @Composable
-fun FormCard(app: MainActivity, item: Api.Item) {
+fun FormCard(app: MainActivity, item: FormItem) {
     val waiting = remember(item.id) { app.store.outbox(item.id).size }
     Card(
         Modifier.fillMaxWidth().clickable { app.push(Screen.Home(item)) },
@@ -219,7 +219,7 @@ fun FormCard(app: MainActivity, item: Api.Item) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(app: MainActivity, item: Api.Item) {
+fun HomeScreen(app: MainActivity, item: FormItem) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var gaps by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -385,7 +385,7 @@ fun DoneScreen(app: MainActivity, s: Screen.Done) {
     }
 }
 
-private fun collectAgain(app: MainActivity, item: Api.Item) {
+private fun collectAgain(app: MainActivity, item: FormItem) {
     val json = app.store.form(item.id) ?: return
     app.replace(Screen.Fill(item, FormDoc.parse(json)))
 }

@@ -22,9 +22,9 @@ import com.graticula.mobile.*
 sealed class Screen {
     object Welcome : Screen()
     object Forms : Screen()
-    data class Home(val item: Api.Item) : Screen()
-    data class Fill(val item: Api.Item, val form: FormDoc, val draft: String? = null) : Screen()
-    data class Done(val item: Api.Item, val queued: Boolean, val message: String?) : Screen()
+    data class Home(val item: FormItem) : Screen()
+    data class Fill(val item: FormItem, val form: FormDoc, val draft: String? = null) : Screen()
+    data class Done(val item: FormItem, val queued: Boolean, val message: String?) : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                     )
                     is Screen.Forms -> FormsScreen(this)
                     is Screen.Home -> HomeScreen(this, s.item)
-                    is Screen.Fill -> key(s) { FillScreen(this, s.item, s.form, s.draft) }
+                    is Screen.Fill -> key(s) { FillScreen(filling(s.item), s.form, s.draft) }
                     is Screen.Done -> DoneScreen(this, s)
                 }
             }
@@ -93,6 +93,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun filling(item: FormItem) = Filling(
+        account, store, ::launch, send = { kept -> api.send(kept.json) { store.save(kept) } }, leave = ::pop,
+        finished = { queued, message -> replace(Screen.Done(item, queued, message)) },
+    )
 
     fun push(s: Screen) { stack = stack + s }
     fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }

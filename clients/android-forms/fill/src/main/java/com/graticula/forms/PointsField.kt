@@ -306,7 +306,7 @@ private fun drawMap(canvas: android.graphics.Canvas, v: MapView, type: String, p
  * The form's tiles, from the address the form names and nowhere else: held in memory, kept a week in the app's cache, and
  * asked for two at a time under the app's own name, as OpenStreetMap's tile policy asks of an app.
  */
-private class Tiles(context: Context, val ground: Ground, private val scope: CoroutineScope) {
+private class Tiles(private val context: Context, val ground: Ground, private val scope: CoroutineScope) {
     private val dir = File(context.cacheDir, "tiles/" + ground.name).apply { mkdirs() }
     private val memory = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
     private val asked = HashSet<String>()
@@ -342,7 +342,7 @@ private class Tiles(context: Context, val ground: Ground, private val scope: Cor
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 10_000; c.readTimeout = 15_000
-                c.setRequestProperty("User-Agent", "GraticulaForms/" + BuildInfo.VERSION + " Android (com.graticula.forms)")
+                c.setRequestProperty("User-Agent", context.packageName + " Android (Graticula)")
                 if (c.responseCode == 200) {
                     val part = File(dir, "$key.part")
                     c.inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }

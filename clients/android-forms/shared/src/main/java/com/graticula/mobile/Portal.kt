@@ -163,8 +163,27 @@ open class Portal(protected val account: Account, private val clientId: String, 
 
     protected suspend fun postJson(url: String, body: JSONObject): JSONObject = JSONObject(request("POST", url, body.toString(), true, json = true))
 
+    /** Whether an address is this organisation's: the person's token goes nowhere else. */
+    fun own(url: String) = url.startsWith("$portal/")
+
+    /** A file of this server's, a picture for one, in the person's name. */
+    suspend fun bytes(url: String): ByteArray = withContext(Dispatchers.IO) {
+        val token = if (own(url)) fresh() else null
+        val c = (URL(url).openConnection() as HttpURLConnection)
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 60_000
+            c.setRequestProperty("User-Agent", agent)
+            if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            if (c.responseCode >= 400) throw Refused(t("The server answered {0}.", c.responseCode), c.responseCode)
+            c.inputStream.use { it.readBytes() }
+        } catch (e: IOException) {
+            throw Offline(t("The server could not be reached."))
+        } finally { c.disconnect() }
+    }
+
     private suspend fun request(method: String, url: String, body: String?, auth: Boolean, json: Boolean = false): String = withContext(Dispatchers.IO) {
-        val token = if (auth) fresh() else null
+        val token = if (auth && own(url)) fresh() else null
         val c = (URL(url).openConnection() as HttpURLConnection)
         try {
             c.requestMethod = method

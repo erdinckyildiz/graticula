@@ -28,13 +28,13 @@ class Store(context: Context) {
     fun form(id: String): String? = File(forms, "$id.json").takeIf { it.exists() }?.readText()
 
     /** The list of forms as it last came from the server, so the forms opened before can be reached with no signal. */
-    fun keepList(items: List<Api.Item>) = File(root, "list.json").writeText(org.json.JSONArray(items.map {
-        JSONObject().put("id", it.id).put("title", it.title).put("owner", it.owner).put("access", it.access).put("modified", it.modified).put("snippet", it.snippet)
+    fun keepList(items: List<FormItem>) = File(root, "list.json").writeText(org.json.JSONArray(items.map {
+        JSONObject().put("id", it.id).put("title", it.title).put("owner", it.owner).put("access", it.access).put("modified", it.modified).put("snippet", it.snippet).put("url", it.url)
     }).toString())
-    fun list(): List<Api.Item> = runCatching {
+    fun list(): List<FormItem> = runCatching {
         val a = org.json.JSONArray(File(root, "list.json").readText())
         (0 until a.length()).map { a.getJSONObject(it) }.filter { File(forms, it.getString("id") + ".json").exists() }
-            .map { Api.Item(it.getString("id"), it.optString("title"), it.optString("owner"), it.optString("access"), it.optLong("modified"), it.optStringOrNull("snippet")) }
+            .map { FormItem(it.getString("id"), it.optString("title"), it.optString("owner"), it.optString("access"), it.optLong("modified"), it.optStringOrNull("snippet"), it.optStringOrNull("url")) }
     }.getOrDefault(emptyList())
 
     data class Kept(val file: File, val json: JSONObject) {
@@ -59,6 +59,7 @@ class Store(context: Context) {
 
     fun markSent(k: Kept) {
         k.json.put("sentAt", System.currentTimeMillis()).remove("message")
+        k.json.remove("answers")
         k.json.optJSONArray("attachments")?.let { a -> for (i in 0 until a.length()) File(a.getJSONObject(i).optString("path")).delete() }
         File(sent, k.file.name).writeText(k.json.toString())
         k.file.delete()
@@ -75,6 +76,21 @@ class Store(context: Context) {
     }
 
     fun discard(k: Kept) { k.file.delete() }
+
+    /** A submission the server refused, back among the drafts to be corrected; null when a part of it has arrived and it can only go on as it is. */
+    fun reopen(k: Kept): String? {
+        val answers = k.json.optJSONObject("answers") ?: return null
+        if (arrived(k)) return null
+        saveDraft(k.file.nameWithoutExtension, answers)
+        discard(k)
+        return k.file.nameWithoutExtension
+    }
+
+    /** Whether the server has taken a part of it. */
+    fun arrived(k: Kept): Boolean {
+        val editing = k.json.optJSONObject("answers")?.has("editing") == true
+        return (k.json.optJSONObject("attached")?.length() ?: 0) > 0 || (k.json.optJSONObject("done")?.length() ?: 0) > (if (editing) 1 else 0)
+    }
 
     fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } }; File(root, "list.json").delete() }
 }

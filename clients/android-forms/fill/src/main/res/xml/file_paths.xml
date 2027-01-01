@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="media" path="media/" />
+    <!-- A photo of a feature opened in the phone's own viewer (Graticula Field). -->
+    <cache-path name="seen" path="seen/" />
+</paths>

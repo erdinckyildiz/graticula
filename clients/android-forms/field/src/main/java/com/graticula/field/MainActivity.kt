@@ -80,6 +80,11 @@ class MainActivity : ComponentActivity() {
     private var signInError by mutableStateOf<String?>(null)
     /** Counts the times the screen came to the front: what the phone allows may have been changed in its settings meanwhile. */
     var front by mutableIntStateOf(0)
+    /** Counts sign-ins, so that what was refused is asked for again. */
+    var signIns by mutableIntStateOf(0)
+    var tab by mutableStateOf(Tab.MAPS)
+    /** The map on the screen, and the draft it is opened to finish. */
+    var open by mutableStateOf<OpenMap?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,9 +94,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             GraticulaTheme {
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !signedIn }
-                if (signedIn) ShareScreen(this, leave = { launch { app.signOut(); signedIn = false } }, signInAgain = { launch { openBrowser(app.api.authorizeUrl()) } })
+                val map = open
+                if (signedIn && map != null) androidx.compose.runtime.key(map) { MapScreen(this, map) }
+                else if (signedIn) HomeScreen(this, leave = { launch { app.signOut(); tab = Tab.MAPS; signedIn = false } })
                 else WelcomeScreen(
-                    app.account, app.api, "Field", t("Share where you are with your team while you work, and stop whenever you like."), signingIn, signInError,
+                    app.account, app.api, "Field", t("Open your organization's maps, collect data on them and share where you are."), signingIn, signInError,
                     clearError = { signInError = null }, launch = ::launch, openBrowser = ::openBrowser,
                 )
             }
@@ -111,23 +118,22 @@ class MainActivity : ComponentActivity() {
         signingIn = true
         signInError = null
         launch {
-            try { app.api.finishSignIn(uri); signedIn = true; front++; app.send() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
+            try { app.api.finishSignIn(uri); signedIn = true; front++; signIns++; app.send(); app.deliverAll() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
         }
     }
 
+    fun signInAgain() = openBrowser(app.api.authorizeUrl())
     fun openBrowser(uri: Uri) = startActivity(Intent(Intent.ACTION_VIEW, uri))
     fun launch(block: suspend () -> Unit) { lifecycleScope.launch { block() } }
 }
 
 private fun android.content.Context.may(p: String) = ContextCompat.checkSelfPermission(this, p) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Who sees the person, and sharing started and stopped: the Location tab (ADR-398 §5.2). */
 @Composable
-fun ShareScreen(at: MainActivity, leave: () -> Unit, signInAgain: () -> Unit) {
+fun ShareTab(at: MainActivity) {
     val app = at.app
     val s by app.state.collectAsStateWithLifecycle()
-    var menu by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val front = at.front
@@ -150,107 +156,76 @@ fun ShareScreen(at: MainActivity, leave: () -> Unit, signInAgain: () -> Unit) {
         if (wanted.all { at.may(it) }) ShareService.start(at) else ask.launch(wanted.toTypedArray())
     }
 
-    Scaffold(
-        containerColor = Page,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Graticula Field", fontWeight = FontWeight.SemiBold)
-                        Text(app.account.orgName ?: app.account.portal ?: "", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
-                    }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(t("Sign out")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) }, onClick = { menu = false; leaving = true })
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, actionIconContentColor = Color.White),
-            )
-        },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccountCard(app.account)
-            val about = s.about
-            Box1 {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (s.on) Icons.Outlined.LocationOn else Icons.Outlined.LocationOff, null, tint = if (s.on) Good else Muted, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                        Text(if (s.on) t("You are sharing your location") else t("You are not sharing your location"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.semantics { heading() })
-                        if (s.on) Text(t("Since {0}", hour(s.since)), color = Muted)
-                    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AccountCard(app.account)
+        val about = s.about
+        Box1 {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (s.on) Icons.Outlined.LocationOn else Icons.Outlined.LocationOff, null, tint = if (s.on) Good else Muted, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    Text(if (s.on) t("You are sharing your location") else t("You are not sharing your location"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.semantics { heading() })
+                    if (s.on) Text(t("Since {0}", hour(s.since)), color = Muted)
                 }
-                if (s.on) {
-                    val last = s.last
-                    Text(
-                        if (last == null) t("Looking for your position…")
-                        else if (last.accuracy == null) t("Last position at {0}", hour(last.at)) else t("Last position at {0}, accurate to {1} m", hour(last.at), Math.round(last.accuracy)),
-                        color = Ink,
-                    )
-                    if (s.sentAt > s.since) Text(t("Last sent at {0}", hour(s.sentAt)), color = Muted)
-                }
-                if (s.waiting > 0 && (!s.on || s.trouble != null)) Text(if (s.waiting == 1) t("1 position waits to be sent") else t("{0} positions wait to be sent", s.waiting), color = Muted)
-                s.trouble?.let { Note(it, if (s.offline) Muted else Bad) }
-                if (s.signInEnded) OutlinedButton(onClick = signInAgain) { Text(t("Sign in")) }
-                if (s.on) Button(
-                    onClick = { ShareService.stop(at) }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Bad),
-                ) { Text(t("Stop sharing"), fontSize = 16.sp) }
-                else if (about?.mayShare == true) Button(
-                    onClick = ::start, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(10.dp),
-                ) { Text(t("Start sharing"), fontSize = 16.sp) }
-                else if (about != null) Text(
-                    if (!about.enabled) t("Location sharing is turned off in this organization.") else t("No view shows your location, so there is nobody to share it with. An administrator of your organization can add you to one."),
+            }
+            if (s.on) {
+                val last = s.last
+                Text(
+                    if (last == null) t("Looking for your position…")
+                    else if (last.accuracy == null) t("Last position at {0}", hour(last.at)) else t("Last position at {0}, accurate to {1} m", hour(last.at), Math.round(last.accuracy)),
                     color = Ink,
                 )
-                problem?.let { Note(it) }
-                if (!located && (s.on || about?.mayShare == true)) {
-                    Note(t("Location is off on this phone."))
-                    OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text(t("Open the phone's location settings")) }
-                }
-                if (refused) {
-                    Note(t("Without the location permission nothing can be shared."))
-                    OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", at.packageName, null))) }) { Text(t("Open the app's settings")) }
-                } else if (coarse) Note(t("This phone gives the app an approximate location only."))
-                if (s.clockWrong) Note(t("This phone's clock is ahead, so positions were left out. Set its time to automatic."))
+                if (s.sentAt > s.since) Text(t("Last sent at {0}", hour(s.sentAt)), color = Muted)
             }
-            if (!s.on && s.interrupted > 0) Box1 {
-                Text(t("Sharing ended by itself at {0}", hour(s.interrupted)), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
-                Text(t("The phone ended the app or was turned off. Some phones end apps to save battery; the battery settings can except this app."), color = Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text(t("Battery settings")) }
-                    TextButton(onClick = { app.seen() }) { Text(t("Close")) }
-                }
+            if (s.waiting > 0 && (!s.on || s.trouble != null)) Text(if (s.waiting == 1) t("1 position waits to be sent") else t("{0} positions wait to be sent", s.waiting), color = Muted)
+            s.trouble?.let { Note(it, if (s.offline) Muted else Bad) }
+            if (s.signInEnded) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) }
+            if (s.on) Button(
+                onClick = { ShareService.stop(at) }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Bad),
+            ) { Text(t("Stop sharing"), fontSize = 16.sp) }
+            else if (about?.mayShare == true) Button(
+                onClick = ::start, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(10.dp),
+            ) { Text(t("Start sharing"), fontSize = 16.sp) }
+            else if (about != null) Text(
+                if (!about.enabled) t("Location sharing is turned off in this organization.") else t("No view shows your location, so there is nobody to share it with. An administrator of your organization can add you to one."),
+                color = Ink,
+            )
+            problem?.let { Note(it) }
+            if (!located && (s.on || about?.mayShare == true)) {
+                Note(t("Location is off on this phone."))
+                OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text(t("Open the phone's location settings")) }
             }
-            if (about != null && about.mayShare) Box1 {
-                Text(t("Who sees you while you share"), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
-                Text(if (about.seenBy.isEmpty()) t("No one else yet.") else about.seenBy.joinToString("\n"), color = Ink)
-                Text(if (about.days == 1) t("They see where you are and where you were. Positions are deleted after 1 day.") else t("They see where you are and where you were. Positions are deleted after {0} days.", about.days), color = Muted, fontSize = 14.sp)
-            }
-            if (about != null && about.enabled && (about.sees || about.mayShare)) OutlinedButton(onClick = { at.openBrowser(app.api.page()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(10.dp)) {
-                Text(if (about.sees) t("See your team on the map") else t("See your own positions on the map"))
-            }
-            Spacer(Modifier.height(8.dp))
+            if (refused) {
+                Note(t("Without the location permission nothing can be shared."))
+                OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", at.packageName, null))) }) { Text(t("Open the app's settings")) }
+            } else if (coarse) Note(t("This phone gives the app an approximate location only."))
+            if (s.clockWrong) Note(t("This phone's clock is ahead, so positions were left out. Set its time to automatic."))
         }
+        if (!s.on && s.interrupted > 0) Box1 {
+            Text(t("Sharing ended by itself at {0}", hour(s.interrupted)), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
+            Text(t("The phone ended the app or was turned off. Some phones end apps to save battery; the battery settings can except this app."), color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { at.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text(t("Battery settings")) }
+                TextButton(onClick = { app.seen() }) { Text(t("Close")) }
+            }
+        }
+        if (about != null && about.mayShare) Box1 {
+            Text(t("Who sees you while you share"), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
+            Text(if (about.seenBy.isEmpty()) t("No one else yet.") else about.seenBy.joinToString("\n"), color = Ink)
+            Text(if (about.days == 1) t("They see where you are and where you were. Positions are deleted after 1 day.") else t("They see where you are and where you were. Positions are deleted after {0} days.", about.days), color = Muted, fontSize = 14.sp)
+        }
+        if (about != null && about.enabled && (about.sees || about.mayShare)) OutlinedButton(onClick = { at.openBrowser(app.api.page()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(if (about.sees) t("See your team on the map") else t("See your own positions on the map"))
+        }
+        Spacer(Modifier.height(8.dp))
     }
-
-    if (leaving) AlertDialog(
-        onDismissRequest = { leaving = false },
-        title = { Text(t("Sign out?")) },
-        text = { Text(listOfNotNull(if (s.on) t("Sharing stops.") else null, if (s.waiting > 0) t("Positions that could not be sent are deleted from this phone.") else null).ifEmpty { listOf(t("You can sign in again at any time.")) }.joinToString(" ")) },
-        confirmButton = { TextButton(onClick = { leaving = false; if (s.on) ShareService.stop(at); leave() }) { Text(t("Sign out")) } },
-        dismissButton = { TextButton(onClick = { leaving = false }) { Text(t("Cancel")) } },
-    )
 }
 
 @Composable
-private fun Box1(content: @Composable () -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+internal fun Box1(content: @Composable () -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
 }
 
 @Composable
-private fun Note(words: String, color: Color = Bad) = Text(words, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+internal fun Note(words: String, color: Color = Bad) = Text(words, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

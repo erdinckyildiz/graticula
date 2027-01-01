@@ -8,9 +8,12 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import com.graticula.forms.FormsPortal
+import com.graticula.forms.Store
+import com.graticula.forms.optStringOrNull
+import com.graticula.forms.toStrings
 import com.graticula.mobile.Account
 import com.graticula.mobile.Offline
-import com.graticula.mobile.Portal
 import com.graticula.mobile.Refused
 import com.graticula.mobile.Words
 import kotlinx.coroutines.CoroutineScope
@@ -27,12 +30,36 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** The server as this app asks it (ADR-398 §5). */
-class FieldApi(account: Account) : Portal(account, "graticula-field", REDIRECT, "GraticulaField/0.1.0 Android") {
+class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIRECT, "GraticulaField/0.2.0 Android") {
     companion object { const val REDIRECT = "graticula-field://auth/" }
 
     suspend fun me(): JSONObject = get("$portal/field/me")
     suspend fun send(body: JSONObject): JSONObject = postJson("$portal/field/fixes", body)
     fun page(): Uri = Uri.parse("$portal/studio/field.html")
+
+    /** The page that draws a web map, in the app's own WebView (ADR-399 §5.1). */
+    fun mapPage(): String = "$portal/studio/field-map.html"
+    suspend fun token(): String? = fresh()
+
+    /** The web maps the person may open, but for those whose author kept them out of field apps, as ArcGIS's *Use in Field Maps* does. */
+    suspend fun maps(): List<MapItem> {
+        val a = get("$portal/sharing/rest/search?" + form("q" to "type:\"Web Map\"", "num" to "100", "sortField" to "modified", "sortOrder" to "desc", "f" to "json")).getJSONArray("results")
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .filter { o -> o.optString("type") == "Web Map" && o.optJSONArray("typeKeywords").toStrings().none { it == "CollectorDisabled" || it == "FieldMapsDisabled" } }.map(MapItem::of)
+    }
+
+    suspend fun thumbnail(item: MapItem): ByteArray? = item.thumbnail?.let { bytes("$portal/sharing/rest/content/items/${item.id}/info/" + it.split('/').joinToString("/") { p -> enc(p).replace("+", "%20") }) }
+
+    data class Attachment(val id: Long, val name: String, val type: String, val url: String) { val picture get() = type.startsWith("image/") }
+    suspend fun attachments(layer: String, oid: Long): List<Attachment> {
+        val a = get("${absolute(layer)}/$oid/attachments?f=json").optJSONArray("attachmentInfos") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(it.getLong("id"), it.optString("name"), it.optString("contentType"), "${absolute(layer)}/$oid/attachments/${it.getLong("id")}") }
+    }
+}
+
+data class MapItem(val id: String, val title: String, val owner: String, val snippet: String?, val thumbnail: String?) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("owner", owner).put("snippet", snippet).put("thumbnail", thumbnail)
+    companion object { fun of(o: JSONObject) = MapItem(o.getString("id"), o.optString("title"), o.optString("owner"), o.optStringOrNull("snippet"), o.optStringOrNull("thumbnail")) }
 }
 
 /** What the server said of the person: whether they may share, who sees them, for how long it is kept. */
@@ -65,6 +92,7 @@ class FieldApp : Application() {
     lateinit var account: Account
     lateinit var api: FieldApi
     lateinit var queue: FixQueue
+    lateinit var store: Store
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sending = Mutex()
     private val prefs by lazy { getSharedPreferences("sharing", Context.MODE_PRIVATE) }
@@ -73,10 +101,12 @@ class FieldApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        Words.app = Strings.languages
+        // The filler's words and the app's own, the app's first.
+        Words.app = Strings.languages.mapValues { (l, words) -> com.graticula.forms.Strings.languages[l].orEmpty() + words }
         account = Account(this)
         api = FieldApi(account)
         queue = StoredQueue(this)
+        store = Store(this)
         // Sharing that was on when the app was ended is over: it is never started again by itself.
         val cut = prefs.getBoolean("on", false)
         if (cut) prefs.edit().putBoolean("on", false).putLong("interrupted", prefs.getLong("alive", 0)).putLong("stopped", prefs.getLong("alive", 0)).putBoolean("tell", true).apply()
@@ -85,9 +115,53 @@ class FieldApp : Application() {
             about = prefs.getString("about", null)?.let { runCatching { About.of(JSONObject(it)) }.getOrNull() },
         )
         if (prefs.getBoolean("tell", false)) LateService.ask(this)
+        if (waiting().isNotEmpty()) LateService.ask(this, LateService.COLLECTED)
     }
 
-    private val who get() = "${account.portal}|${account.username}"
+    val who get() = "${account.portal}|${account.username}"
+
+    // --------------------------------------------------------------------------------------- what was collected (ADR-399 §5.4)
+
+    private val delivering = Mutex()
+    private val count = MutableStateFlow(0)
+    /** Changes whenever what was collected does, so that a screen reads it again. */
+    val collected: StateFlow<Int> get() = count
+    fun collectedChanged() = count.update { it + 1 }
+
+    /** What this person collected and has not been sent; another's stays for them. */
+    fun waiting() = store.outbox().filter { it.json.optString("who") == who }
+
+    private suspend fun deliver(k: Store.Kept) = api.send(k.json) { store.save(k) }
+    private fun ended(e: Refused) = e.code == 498 || e.code == 499 || e.code == 401 || !account.signedIn
+
+    /** Sends one that was just kept. Without a connection or a sign-in it waits, and [Offline] says so. */
+    suspend fun sendKept(k: Store.Kept) = delivering.withLock {
+        try {
+            // Sent meanwhile by the phone's own turn, or partly: gone on from there, and never twice.
+            val now = runCatching { JSONObject(k.file.readText()) }.getOrNull() ?: return@withLock
+            k.json.put("done", now.optJSONObject("done")).put("attached", now.optJSONObject("attached"))
+            deliver(k)
+        } catch (e: Offline) { LateService.ask(this, LateService.COLLECTED); throw e }
+        catch (e: Refused) { if (ended(e)) throw Offline(t("Your sign-in has ended. Sign in again.")) else throw e }
+        finally { collectedChanged() }
+    }
+
+    /** Sends what waits, oldest first. What the server refused is tried again only when the person asks ([all]). True when nothing is left that a connection would send. */
+    suspend fun deliverAll(all: Boolean = false): Boolean = delivering.withLock {
+        try {
+            for (k in waiting().sortedBy { it.created }.filter { all || it.message.isEmpty() }) {
+                try { deliver(k); store.markSent(k) }
+                catch (e: Refused) { if (ended(e)) return@withLock true; store.markFailed(k, e.message ?: "") }
+                collectedChanged()
+            }
+            true
+        } catch (e: Offline) { LateService.ask(this, LateService.COLLECTED); false }
+        finally { collectedChanged() }
+    }
+
+    private val mapsFile by lazy { java.io.File(filesDir, "maps.json") }
+    fun keepMaps(list: List<MapItem>) = mapsFile.writeText(org.json.JSONArray(list.map { it.json() }).toString())
+    fun keptMaps(): List<MapItem> = runCatching { org.json.JSONArray(mapsFile.readText()).let { a -> (0 until a.length()).map { MapItem.of(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
 
     /** Asks the server about the person again; what it last said stays when there is no connection. */
     suspend fun refresh() {
@@ -171,6 +245,7 @@ class FieldApp : Application() {
         queue.clear()
         prefs.edit().clear().apply()
         LateService.cancel(this)
+        mapsFile.delete(); store.keepList(emptyList()); java.io.File(cacheDir, "seen").deleteRecursively()
         account.signOut()
         now.value = Sharing()
     }
@@ -178,22 +253,23 @@ class FieldApp : Application() {
     fun seen() { prefs.edit().remove("interrupted").apply(); now.update { it.copy(interrupted = 0) } }
 }
 
-/** Sends, once there is a connection, what was on the phone when sharing ended, and that it ended. */
+/** Sends, once there is a connection, what was on the phone when sharing ended, and that it ended; and, as its other job, what was collected. */
 class LateService : JobService() {
     private var work: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as FieldApp
-        work = app.scope.launch { val done = app.send(); jobFinished(params, !done) }
+        work = app.scope.launch { val done = if (params.jobId == COLLECTED) app.deliverAll() else app.send(); jobFinished(params, !done) }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean { work?.cancel(); return true }
 
     companion object {
-        private const val ID = 1
+        const val SHARED = 1
+        const val COLLECTED = 2
         private fun jobs(c: Context) = c.getSystemService(JobScheduler::class.java)
-        fun ask(c: Context) { jobs(c).schedule(JobInfo.Builder(ID, ComponentName(c, LateService::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) }
-        fun cancel(c: Context) = jobs(c).cancel(ID)
+        fun ask(c: Context, id: Int = SHARED) { jobs(c).schedule(JobInfo.Builder(id, ComponentName(c, LateService::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) }
+        fun cancel(c: Context) = jobs(c).cancel(SHARED)
     }
 }

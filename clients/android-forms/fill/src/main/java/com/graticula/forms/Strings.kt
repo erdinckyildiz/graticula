@@ -10,6 +10,11 @@ import com.graticula.mobile.Words
  */
 object Strings {
     private val tr = mapOf(
+        "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "Bu formun kuralları okunamadı, bu yüzden henüz gönderilemez. Yanıtlarınız saklandı.",
+        "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nYanıtlarınız duruyor: düzeltip yeniden gönderin.",
+        "Choose" to "Seçin",
+        "Find" to "Bul",
+        "Nothing matches." to "Eşleşen yok.",
         "Back" to "Geri",
         "Camera" to "Kamera",
         "Cancel" to "Vazgeç",
@@ -189,6 +194,11 @@ object Strings {
     )
 
     private val de = mapOf(
+        "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "Die Regeln dieses Formulars konnten nicht gelesen werden, daher kann es noch nicht gesendet werden. Ihre Antworten bleiben erhalten.",
+        "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nIhre Antworten sind noch da: Korrigieren Sie sie und senden Sie erneut.",
+        "Choose" to "Auswählen",
+        "Find" to "Suchen",
+        "Nothing matches." to "Keine Treffer.",
         "Back" to "Zurück",
         "Camera" to "Kamera",
         "Cancel" to "Abbrechen",
@@ -368,6 +378,11 @@ object Strings {
     )
 
     private val es = mapOf(
+        "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "No se pudieron leer las reglas de este formulario, así que aún no se puede enviar. Sus respuestas se conservan.",
+        "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nSus respuestas siguen aquí: corríjalas y envíelas de nuevo.",
+        "Choose" to "Elegir",
+        "Find" to "Buscar",
+        "Nothing matches." to "No hay coincidencias.",
         "Back" to "Atrás",
         "Camera" to "Cámara",
         "Cancel" to "Cancelar",
@@ -547,6 +562,11 @@ object Strings {
     )
 
     private val ar = mapOf(
+        "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "تعذّرت قراءة قواعد هذا النموذج، لذا لا يمكن إرساله بعد. إجاباتك محفوظة.",
+        "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nإجاباتك ما زالت هنا: صحّحها وأرسلها مرة أخرى.",
+        "Choose" to "اختر",
+        "Find" to "بحث",
+        "Nothing matches." to "لا توجد نتائج مطابقة.",
         "Back" to "رجوع",
         "Camera" to "الكاميرا",
         "Cancel" to "إلغاء",
@@ -726,6 +746,11 @@ object Strings {
     )
 
     private val hi = mapOf(
+        "This form's rules could not be read, so it cannot be sent yet. Your answers are kept." to "इस फ़ॉर्म के नियम नहीं पढ़े जा सके, इसलिए इसे अभी नहीं भेजा जा सकता। आपके उत्तर सुरक्षित हैं।",
+        "{0}\n\nYour answers are still here: correct them and send again." to "{0}\n\nआपके उत्तर यहीं हैं: उन्हें ठीक करके फिर भेजें।",
+        "Choose" to "चुनें",
+        "Find" to "खोजें",
+        "Nothing matches." to "कुछ मेल नहीं खाता।",
         "Back" to "वापस",
         "Camera" to "कैमरा",
         "Cancel" to "रद्द करें",
@@ -905,12 +930,11 @@ object Strings {
     )
 
     /** Every language's words, for the test that each has every key and keeps each key's `{n}`. */
-    internal val languages: Map<String, Map<String, String>> = mapOf("tr" to tr, "de" to de, "es" to es, "ar" to ar, "hi" to hi)
+    val languages: Map<String, Map<String, String>> = mapOf("tr" to tr, "de" to de, "es" to es, "ar" to ar, "hi" to hi)
 
-    fun t(english: String, vararg args: Any?): String {
-        Words.app = languages
-        return Words.t(english, *args)
-    }
 }
 
-fun t(english: String, vararg args: Any?) = Strings.t(english, *args)
+fun t(english: String, vararg args: Any?): String {
+    if (Words.app.isEmpty()) Words.app = Strings.languages
+    return Words.t(english, *args)
+}

@@ -102,6 +102,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -123,13 +124,29 @@ class Ctx(
     val positions: MutableMap<String, Float>,
 )
 
+/**
+ * What the screen needs of the app it is in. [send] sends one kept submission; [leave] goes back; [finished] is told how it ended, `queued`
+ * when it waits for a connection. [rules] calculates a web map form's Arcade where there is any (ADR-399 §5.3).
+ */
+class Filling(
+    val account: Account, val store: Store, val launch: (suspend () -> Unit) -> Unit, val send: suspend (Store.Kept) -> Unit, val leave: () -> Unit,
+    val finished: (queued: Boolean, message: String?) -> Unit, val rules: (suspend (FormState) -> Calculated)? = null, val submit: String? = null,
+    /** What is written into a submission and a draft beside the answers: whose it is, and which map it was made in. */
+    val mark: (JSONObject) -> Unit = {},
+)
+
+/** What a form's own rules answered: the state of its parts, the answers they gave, and what could not be calculated. */
+class Calculated(val rules: Map<String, Rule>, val values: JSONObject, val problem: String?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? = null) {
+fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormState) -> Unit = {}) {
     // The draft's name: a new submission gets one at once, so every change from the first is kept (ux review 54, #4).
     val draftName = remember(form) { draft ?: UUID.randomUUID().toString() }
     val state = remember(form) {
         FormState(form, FormLanguage.pick(form, Locale.getDefault().language), app.account.username ?: "").also { st ->
+            if (draft == null) begin(st)
+            st.ruled = app.rules != null
             draft?.let { d -> app.store.drafts(form.id).firstOrNull { it.file.nameWithoutExtension == d }?.let { st.load(it.json) } }
         }
     }
@@ -138,43 +155,67 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
     var sending by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<String?>(null) }
+    var stays by remember { mutableStateOf(false) }
+    var unread by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     val positions = remember { HashMap<String, Float>() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var working by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    fun dirty() = state.root.answered()
-    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save()) }
+    fun dirty() = state.changed()
+    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save().also(app.mark)) }
     fun dropDraft() { app.store.drafts(form.id).filter { it.file.nameWithoutExtension == draftName }.forEach { app.store.discard(it) } }
-    fun changed() { version++; keepDraft() }
+    /** The form's own rules, over the answers as they are now. */
+    suspend fun calculate(): Boolean {
+        val of = app.rules ?: return true
+        val said = runCatching { of(state) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; unread = t("This form's rules could not be read, so it cannot be sent yet. Your answers are kept."); return false }
+        state.take(said.values); state.rules = said.rules; unread = said.problem; version++
+        return true
+    }
+    fun changed() {
+        version++; keepDraft()
+        if (app.rules != null) { working?.cancel(); working = scope.launch { delay(120); calculate(); keepDraft() } }
+    }
+    LaunchedEffect(form) { calculate() }
 
     // A recording still running is part of the answers: it is stopped and kept before they are sent or left.
-    fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.pop() else leave = true }
+    fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.leave() else leave = true }
 
     fun submit() {
         Recorder.current?.stop(Ended.DONE)
-        showProblems = true
-        version++
-        val first = state.problems().firstOrNull()
-        if (first != null) {
-            // To the first question that needs attention, as Survey123 does.
-            positions[first.first.id + "/" + first.second.name]?.let { y ->
-                scope.launch { scroll.animateScrollTo((scroll.value + y - 400f).toInt().coerceAtLeast(0)) }
-            }
-            return
-        }
+        // Shown as sending from here, so that it cannot be pressed twice while the rules are read a last time.
         sending = true
         app.launch {
-            val kept = app.store.queue(state.record())
-            dropDraft()
             try {
-                app.api.send(kept.json) { app.store.save(kept) }
-                app.store.markSent(kept)
-                app.replace(Screen.Done(item, queued = false, message = form.thankYou?.let { plain(it) }))
-            } catch (e: Offline) {
-                app.replace(Screen.Done(item, queued = true, message = null))
-            } catch (e: Exception) {
-                app.store.markFailed(kept, e.message ?: t("Refused."))
-                refused = e.message
+                working?.cancel()
+                // Sent without its rules, an answer they ask for could be missing.
+                if (!calculate()) { keepDraft(); scope.launch { scroll.animateScrollTo(0) }; return@launch }
+                showProblems = true
+                version++
+                val first = state.problems().firstOrNull()
+                if (first != null) {
+                    // To the first question that needs attention, as Survey123 does.
+                    positions[first.first.id + "/" + first.second.name]?.let { y ->
+                        scope.launch { scroll.animateScrollTo((scroll.value + y - 400f).toInt().coerceAtLeast(0)) }
+                    }
+                    return@launch
+                }
+                if (state.editing != null && !dirty()) { app.leave(); return@launch }
+                val kept = app.store.queue(state.record().put("answers", state.save().also(app.mark)).also(app.mark))
+                dropDraft()
+                try {
+                    app.send(kept)
+                    app.store.markSent(kept)
+                    app.finished(false, form.thankYou?.let { plain(it) })
+                } catch (e: Offline) {
+                    app.finished(true, null)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    // Nothing of it arrived: the form stays open with its answers, to be corrected. What arrived in part waits in the Outbox.
+                    val whole = !app.store.arrived(kept)
+                    if (whole) { app.store.discard(kept); keepDraft() } else app.store.markFailed(kept, e.message ?: t("Refused."))
+                    stays = whole; refused = e.message ?: t("Refused.")
+                }
             } finally { sending = false }
         }
     }
@@ -205,7 +246,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
                     }
                     Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp)) {
                         if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(t("Submit"), fontSize = 16.sp)
+                        else Text(app.submit ?: t("Submit"), fontSize = 16.sp)
                     }
                 }
             }
@@ -218,6 +259,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
             if (app.account.signedIn) {
                 Text(t("Signed in as {0}", app.account.username) + (app.account.role?.let { " · " + t(it) } ?: ""), color = Muted, fontSize = 13.sp)
             }
+            unread?.let { Text(it, color = Bad, fontSize = 14.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             Nodes(ctx, state.root, form.root.body)
             Spacer(Modifier.height(24.dp))
         }
@@ -228,10 +270,10 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
             onDismissRequest = { leave = false },
             title = { Text(t("Leave this form?")) },
             text = { Text(t("Keep it as a draft to finish later, or discard your answers.")) },
-            confirmButton = { TextButton(onClick = { leave = false; keepDraft(); app.pop() }) { Text(t("Keep as draft")) } },
+            confirmButton = { TextButton(onClick = { leave = false; keepDraft(); app.leave() }) { Text(t("Keep as draft")) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { leave = false; dropDraft(); app.pop() }) { Text(t("Discard"), color = Bad) }
+                    TextButton(onClick = { leave = false; dropDraft(); app.leave() }) { Text(t("Discard"), color = Bad) }
                     TextButton(onClick = { leave = false }) { Text(t("Keep filling in")) }
                 }
             },
@@ -239,10 +281,10 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? 
     }
     refused?.let { msg ->
         AlertDialog(
-            onDismissRequest = { refused = null },
+            onDismissRequest = { refused = null; if (!stays) app.leave() },
             title = { Text(t("Not sent")) },
-            text = { Text(t("{0}\n\nIt is kept in the Outbox.", msg)) },
-            confirmButton = { TextButton(onClick = { refused = null; app.pop() }) { Text(t("OK")) } },
+            text = { Text(if (stays) t("{0}\n\nYour answers are still here: correct them and send again.", msg) else t("{0}\n\nIt is kept in the Outbox.", msg)) },
+            confirmButton = { TextButton(onClick = { refused = null; if (!stays) app.leave() }) { Text(t("OK")) } },
         )
     }
 }
@@ -253,7 +295,7 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
         if (!c.state.shown(inst, n)) return@forEach
         when (n) {
             is Group -> if (n.repeat) RepeatBlock(c, inst, n) else {
-                val label = plain(c.state.text(inst, n.labels))
+                val label = plain(c.state.text(inst, n))
                 if (label.isNotEmpty()) Text(
                     label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp, color = Ink,
                     modifier = Modifier.padding(top = 8.dp).semantics { heading() },
@@ -316,7 +358,7 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
     val problem = if (c.showProblems || q.name in inst.touched) state.problem(inst, q).also { c.version } else null
     val readOnly = state.readOnly(inst, q)
     val required = state.required(inst, q)
-    val label = plain(state.text(inst, q.labels))
+    val label = plain(state.text(inst, q))
     // What TalkBack says for the control: its question, and that it is required (ux review 54, #1 and #3).
     val spoken = label + if (required) ", " + t("required") else ""
     fun set(v: String) { state.set(inst, q.name, v); c.changed() }
@@ -351,7 +393,8 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                 "select_one" -> {
                     val choices = state.choices(inst, q)
                     Column(group.selectableGroup()) {
-                        if ("likert" in q.appearance) Likert(choices.map { it.name to plain(state.label(it.labels)) }, value, !readOnly) { set(it) }
+                        if ("minimal" in q.appearance && choices.size > 1) PickField(choices.map { it.name to plain(state.label(it.labels)) }, value, spoken, !readOnly, clear = !required) { set(it) }
+                        else if ("likert" in q.appearance) Likert(choices.map { it.name to plain(state.label(it.labels)) }, value, !readOnly) { set(it) }
                         else choices.forEach { ch ->
                             ChoiceRow(plain(state.label(ch.labels)), selected = value == ch.name, multi = false, enabled = !readOnly) {
                                 set(if (value == ch.name && !required) "" else ch.name)
@@ -404,6 +447,37 @@ private fun ChoiceRow(label: String, selected: Boolean, multi: Boolean, enabled:
         else RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         Text(label, fontSize = 16.sp, color = Ink)
     }
+}
+
+/** `minimal`: the chosen answer in one line, and the list, with a box to find in it, once it is pressed. */
+@Composable
+private fun PickField(choices: List<Pair<String, String>>, value: String, spoken: String, enabled: Boolean, clear: Boolean, set: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    val chosen = choices.firstOrNull { it.first == value }?.second ?: value
+    OutlinedButton(
+        onClick = { text = ""; open = true }, enabled = enabled, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Outline),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = spoken + ", " + chosen.ifEmpty { t("Not answered") } },
+    ) {
+        Text(chosen.ifEmpty { t("Choose") }, color = if (chosen.isEmpty()) Muted else Ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Muted)
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(spoken, fontSize = 18.sp, maxLines = 3) },
+        text = {
+            Column {
+                if (choices.size > 10) OutlinedTextField(text, { text = it }, label = { Text(t("Find")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                val found = choices.filter { text.isBlank() || it.second.contains(text.trim(), ignoreCase = true) }
+                if (found.isEmpty()) Text(t("Nothing matches."), color = Muted)
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.selectableGroup()) {
+                    items(found.size) { i -> ChoiceRow(found[i].second, selected = found[i].first == value, multi = false, enabled = true) { set(found[i].first); open = false } }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(t("Cancel")) } },
+        dismissButton = if (clear && value.isNotEmpty()) ({ TextButton(onClick = { set(""); open = false }) { Text(t("Clear")) } }) else null,
+    )
 }
 
 /**
