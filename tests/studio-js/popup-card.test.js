@@ -84,3 +84,10 @@ test("what the author wrote and what the feature holds is kept from the page's t
   assert.match(none, /<th scope="row" translate="no">status<\/th>\s*<td translate="no">Open<\/td>/);
   assert.match(PC.markup(null, { attributes: {}, info }), /<td>No attributes besides its identifiers.<\/td>/, "the page's own words are still translated");
 });
+
+test("a type's number is read as the type's name, as ArcGIS reads it", () => {
+  const info = { typeIdField: "kind", fields: [{ name: "kind" }, { name: "n" }], types: [{ id: 1, name: "Wood" }, { id: 2, name: "Steel" }] };
+  assert.equal(PC.codedName(info, "KIND", 2, { kind: 2 }), "Steel");
+  assert.equal(PC.codedName(info, "kind", 9, { kind: 9 }), 9);
+  assert.equal(PC.codedName(info, "n", 1, { kind: 1 }), 1);
+});

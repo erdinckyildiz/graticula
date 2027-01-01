@@ -62,6 +62,13 @@ object Collecting {
 
     fun place(points: List<Vertex>) = com.graticula.forms.Vertices.text(points)
 
+    /** A point put elsewhere, kept and sent as a submission is. */
+    fun move(title: String, url: String, oidField: String, oid: Long, to: Vertex): JSONObject {
+        val feature = JSONObject().put("attributes", JSONObject().put(oidField, oid)).put("geometry", JSONObject().put("x", to.lon).put("y", to.lat).put("spatialReference", JSONObject().put("wkid", 4326)))
+        return JSONObject().put("formId", "").put("title", title).put("created", System.currentTimeMillis())
+            .put("layers", JSONArray().put(JSONObject().put("url", url).put("submitUrl", url).put("updates", JSONArray().put(feature)))).put("attachments", JSONArray()).put("done", JSONObject()).put("attached", JSONObject())
+    }
+
     /** A feature's deletion, kept and sent as a submission is. */
     fun deletion(title: String, url: String, oid: Long): JSONObject = JSONObject().put("formId", "").put("title", title).put("deletes", true).put("created", System.currentTimeMillis())
         .put("layers", JSONArray().put(JSONObject().put("url", url).put("submitUrl", url).put("deletes", JSONArray().put(oid)))).put("attachments", JSONArray()).put("done", JSONObject()).put("attached", JSONObject())

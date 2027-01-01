@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,7 +83,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** What is being placed on the map before its form opens: its corners so far. */
-private class Placing(val offer: Offer, val points: List<Vertex> = emptyList()) { val area get() = offer.place == "geoshape"; val point get() = offer.place == "geopoint" }
+private class Placing(val offer: Offer, val points: List<Vertex> = emptyList(), /** The point that is being put elsewhere. */ val moving: Found? = null) { val area get() = offer.place == "geoshape"; val point get() = offer.place == "geopoint" }
 
 private fun Context.located() = allowed(Manifest.permission.ACCESS_FINE_LOCATION) || allowed(Manifest.permission.ACCESS_COARSE_LOCATION)
 
@@ -181,21 +182,35 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         val doc: FormDoc; var arcade = false
         if (own != null) doc = own else {
             val o = host.call("form", JSONObject().put("layer", f.layer).put("editing", true).put("place", place != null || noGeometry).put("words", formWords()))
-            doc = kept(app, open.item.id, o); arcade = o.optBoolean("arcade")
+            doc = kept(app, open.item.id, o, f.title); arcade = o.optBoolean("arcade")
         }
         filled = Filled(doc, layer.id, arcade, attributes, null) { it.edit(attributes, place ?: if (noGeometry) "" else null, f.oid, row.getString("oidField")) }
         host.found = emptyList()
     }
 
+    /** A change that needs no form, kept and sent as one that has: without a connection it waits. */
+    suspend fun send(record: JSONObject, layer: LayerInfo, sent: String, later: String) {
+        val kept = app.store.queue(record.put("who", app.who).put("map", open.item.json()).put("layer", layer.id))
+        try { app.sendKept(kept); app.store.markSent(kept); say(sent) }
+        catch (e: Offline) { say(later) }
+        catch (e: Refused) { app.store.discard(kept); throw e }
+        finally { app.collectedChanged() }
+        host.call("refresh", JSONObject().put("layer", layer.id))
+    }
     fun delete(f: Found) = work {
         val layer = host.layers.first { it.id == f.layer }
         host.found = emptyList()
-        val record = app.store.queue(Collecting.deletion(f.title, layer.url, f.oid).put("who", app.who).put("map", open.item.json()).put("layer", layer.id))
-        try { app.sendKept(record); app.store.markSent(record); say(t("Deleted.")) }
-        catch (e: Offline) { say(t("No connection. It is deleted when there is one.")) }
-        catch (e: Refused) { app.store.discard(record); throw e }
-        finally { app.collectedChanged() }
-        host.call("refresh", JSONObject().put("layer", layer.id))
+        send(Collecting.deletion(f.title, layer.url, f.oid), layer, t("Deleted."), t("No connection. It is deleted when there is one."))
+    }
+    fun move(f: Found) {
+        val layer = host.layers.first { it.id == f.layer }
+        host.found = emptyList(); placing = Placing(Offer(layer, f.title, null, null), moving = f)
+        quietly("go", JSONObject().put("lon", f.lon).put("lat", f.lat).put("zoom", 17))
+    }
+    /** The place of a point is known: its form opens, or the point that was there moves to it. */
+    fun placed(p: Placing, v: Vertex) {
+        val f = p.moving ?: return fill(p.offer, listOf(v))
+        work { placing = null; send(Collecting.move(f.title, p.offer.layer.url, p.offer.layer.oidField, f.oid, v), p.offer.layer, t("Moved."), t("Kept on this phone. It is sent when there is a connection.")) }
     }
 
     // The draft this map was opened to finish. Its form is on the phone, so it does not wait for the map.
@@ -224,6 +239,13 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             modifier = if (filled != null) Modifier.clearAndSetSemantics {} else Modifier,
             containerColor = Page,
             snackbarHost = { SnackbarHost(snack) },
+            // This button hides its words from a screen reader and leaves the saying to its icon.
+            floatingActionButton = {
+                if (host.state == MapHost.State.Ready && placing == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
+                    onClick = { if (offers.size == 1) choose(offers[0]) else adding = true }, containerColor = Accent, contentColor = Color.White,
+                    icon = { Icon(Icons.Filled.Add, t("Add")) }, text = { Text(t("Add")) },
+                )
+            },
             topBar = {
                 TopAppBar(
                     title = { Text(placing?.offer?.name ?: open.item.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
@@ -236,9 +258,9 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                 placing?.let { p ->
                     PlacingBar(
                         p, position, working,
-                        here = { l -> val v = Vertices.fix(l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else 0.0, l.accuracy.toDouble()); if (p.point) fill(p.offer, listOf(v)) else { placing = Placing(p.offer, p.points + v); quietly("go", JSONObject().put("lon", l.longitude).put("lat", l.latitude)) } },
+                        here = { l -> val v = Vertices.fix(l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else 0.0, l.accuracy.toDouble()); if (p.point) placed(p, v) else { placing = Placing(p.offer, p.points + v); quietly("go", JSONObject().put("lon", l.longitude).put("lat", l.latitude)) } },
                         locate = { mine() },
-                        add = { work { val c = host.call("centre"); val v = Vertices.fix(c.getDouble("lat"), c.getDouble("lon"), 0.0, 0.0); if (p.point) { working = false; fill(p.offer, listOf(v)) } else if (p.points.lastOrNull() != v) placing = Placing(p.offer, p.points + v) } },
+                        add = { work { val c = host.call("centre"); val v = Vertices.fix(c.getDouble("lat"), c.getDouble("lon"), 0.0, 0.0); if (p.point) { working = false; placed(p, v) } else if (p.points.lastOrNull() != v) placing = Placing(p.offer, p.points + v) } },
                         undo = { placing = Placing(p.offer, p.points.dropLast(1)) }, done = { fill(p.offer, p.points) },
                     )
                 }
@@ -264,7 +286,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                         if (placing != null) Cross(Modifier.align(Alignment.Center))
                         Column(Modifier.align(Alignment.TopCenter).padding(12.dp).padding(end = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (placing == null) {
-                                if (host.failed.isNotEmpty()) Banner(t("Could not be read just now: {0}", host.failed.joinToString(", ")))
+                                if (host.failed.isNotEmpty()) Banner(if (host.away) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")))
                                 if (host.partly.isNotEmpty()) Banner(t("Zoom in to see all of: {0}", host.partly.joinToString(", ")))
                             }
                         }
@@ -274,10 +296,6 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                             MapButton(Icons.Outlined.Home, t("The map's own view")) { following = false; quietly("home") }
                             MapButton(if (position == null) Icons.Outlined.LocationSearching else Icons.Outlined.MyLocation, t("My location"), if (following) Accent else Ink) { mine() }
                         }
-                        if (placing == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
-                            onClick = { if (offers.size == 1) choose(offers[0]) else adding = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = 20.dp),
-                            containerColor = Accent, contentColor = Color.White, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(t("Add")) },
-                        )
                     }
                 }
             }
@@ -311,7 +329,8 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     if (adding) ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             SheetTitle(t("What do you want to add?"))
-            offers.groupBy { it.layer.id }.values.forEach { of ->
+            offers.groupBy { it.layer.id }.values.forEachIndexed { i, of ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = Line)
                 val title = of[0].layer.title
                 if (of.size > 1 || of[0].name != title) Text(title, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp))
                 of.forEach { o -> Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button) { choose(o) }.padding(horizontal = 20.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) { Text(o.name, color = Ink, fontSize = 17.sp) } }
@@ -337,7 +356,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     }
 
     if (host.found.isNotEmpty() && placing == null && filled == null) ModalBottomSheet(onDismissRequest = { host.found = emptyList(); quietly("light") }, containerColor = Color.White) {
-        FeatureSheet(app, host, forms, working, { quietly("light", JSONObject().put("layer", it.layer).put("oid", it.oid)) }, ::say, edit = { quietly("light"); edit(it) }, delete = { deleting = it })
+        FeatureSheet(app, host, forms, working, { quietly("light", JSONObject().put("layer", it.layer).put("oid", it.oid)) }, ::say, edit = { quietly("light"); edit(it) }, move = { quietly("light"); move(it) }, delete = { deleting = it })
     }
 
     deleting?.let { f ->
@@ -354,9 +373,10 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
 private fun formWords() = JSONObject().put("location", t("Location")).put("photo", t("Photo")).put("between", t("Between {0} and {1}.")).put("length", t("Between {0} and {1} characters."))
 
 /** A layer's form as the page made it, kept on the phone so that its draft opens without the map. */
-private fun kept(app: FieldApp, map: String, answer: JSONObject): FormDoc {
+private fun kept(app: FieldApp, map: String, answer: JSONObject, title: String? = null): FormDoc {
     val doc = answer.getJSONObject("doc"); val id = Collecting.fileName(map, doc.getString("id"))
     doc.put("id", id)
+    title?.let { doc.put("title", it) }
     val text = doc.toString()
     app.store.keepForm(id, text)
     return FormDoc.parse(text)
@@ -389,7 +409,7 @@ private fun PlacingBar(p: Placing, position: Location?, busy: Boolean, here: (Lo
             else if (p.points.size < need) t("Corners: {0}. At least {1} are needed.", p.points.size, need) else t("Corners: {0}. Add more, or finish.", p.points.size),
             color = Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Button(onClick = add, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(if (p.point) t("Add it here") else t("Add a corner here"), fontSize = 16.sp) }
+        Button(onClick = add, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(if (p.moving != null) t("Move it here") else if (p.point) t("Add it here") else t("Add a corner here"), fontSize = 16.sp) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(onClick = { if (position == null) locate() else here(position) }, enabled = !busy) {
                 Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
@@ -405,7 +425,7 @@ private fun PlacingBar(p: Placing, position: Location?, busy: Boolean, here: (Lo
 
 /** What is under a finger: one feature at a time, with what its pop-up says and what may be done with it. */
 @Composable
-private fun FeatureSheet(app: FieldApp, host: MapHost, forms: Map<String, List<FormDoc>>, busy: Boolean, light: (Found) -> Unit, say: (String) -> Unit, edit: (Found) -> Unit, delete: (Found) -> Unit) {
+private fun FeatureSheet(app: FieldApp, host: MapHost, forms: Map<String, List<FormDoc>>, busy: Boolean, light: (Found) -> Unit, say: (String) -> Unit, edit: (Found) -> Unit, move: (Found) -> Unit, delete: (Found) -> Unit) {
     val all = host.found
     var i by remember(all) { mutableIntStateOf(0) }
     val f = all[i.coerceIn(0, all.size - 1)]
@@ -428,6 +448,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, forms: Map<String, List<F
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (layer?.update == true) Button(onClick = { edit(f) }, enabled = !busy) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Edit")) }
+            if (layer?.update == true && layer.geometryType == "esriGeometryPoint") OutlinedButton(onClick = { move(f) }, enabled = !busy) { Icon(Icons.Outlined.OpenWith, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Move")) }
             OutlinedButton(onClick = { go(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${f.lat},${f.lon}?q=${f.lat},${f.lon}(${Uri.encode(f.title)})")), t("No app on this phone gives directions.")) }) { Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Directions")) }
             if (layer?.delete == true) OutlinedButton(onClick = { delete(f) }, enabled = !busy) { Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp), tint = Bad); Spacer(Modifier.width(8.dp)); Text(t("Delete"), color = Bad) }
         }

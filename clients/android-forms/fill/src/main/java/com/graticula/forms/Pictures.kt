@@ -257,7 +257,7 @@ private fun PhotoButtons(c: Ctx, q: Question, others: @Composable () -> Unit = {
     var pending by remember { mutableStateOf<File?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = pending; pending = null
-        if (ok && f != null && f.length() > 0) taken(Chosen(f, "${q.name}.jpg", "image/jpeg")) else f?.delete()
+        if (ok && f != null && f.length() > 0) taken(Chosen(f, "${q.name.trimStart('_')}.jpg", "image/jpeg")) else f?.delete()
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) copyIn(context, uri, c.media)?.let(taken) ?: said(t("The file could not be read."))

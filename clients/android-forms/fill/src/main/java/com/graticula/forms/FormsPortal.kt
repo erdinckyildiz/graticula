@@ -118,7 +118,8 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
             if (oid == -1L) throw Refused(t("The record reached the server on an earlier attempt, but this device could not learn which row it became, so {0} could not be attached.", f.getString("name")), 400)
             val answer = upload(
                 absolute(f.getString("submitUrl")) + "/" + oid + "/addAttachment" + (if (f.optBoolean("global", true)) "?parentGlobalId=" + URLEncoder.encode(f.getString("globalid"), "UTF-8") else ""),
-                f.getString("question"), java.io.File(f.getString("path")), f.getString("name"), f.getString("type"),
+                // A layer's own photo (`__photo`) belongs to no question of a form, so none is named.
+                f.getString("question").takeUnless { it.startsWith("__") }, java.io.File(f.getString("path")), f.getString("name"), f.getString("type"),
             )
             val r = answer.optJSONObject("addAttachmentResult")
             if (r != null && !r.optBoolean("success", true)) {
@@ -132,7 +133,7 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
     fun absolute(url: String) = if (url.startsWith("http")) url else portal + url
 
     /** `multipart/form-data`: `f`, then `keywords` (the question, before the file, as fill.js sends it), then the file. */
-    private suspend fun upload(url: String, keywords: String, file: java.io.File, name: String, type: String): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun upload(url: String, keywords: String?, file: java.io.File, name: String, type: String): JSONObject = withContext(Dispatchers.IO) {
         val token = if (own(url)) fresh() else null
         val boundary = "----graticula" + System.nanoTime()
         val c = URL(url).openConnection() as HttpURLConnection
@@ -148,7 +149,7 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
             c.outputStream.use { out ->
                 fun field(n: String, v: String) = out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$n\"\r\n\r\n$v\r\n".toByteArray())
                 field("f", "json")
-                field("keywords", keywords)
+                if (keywords != null) field("keywords", keywords)
                 if (token != null) field("token", token)
                 out.write("--$boundary\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
                 file.inputStream().use { it.copyTo(out) }

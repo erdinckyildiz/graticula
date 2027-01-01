@@ -90,7 +90,7 @@ test("the form's Arcade is answered from the values as they are", () => {
 
 test("a card says what the pop-up says, and every field where there is none", () => {
   const attributes = { objectid: 4, name: "Oak", kind: 1, state: "a", height: 3.14159 };
-  assert.deepEqual(C.card({ attributes, info: { ...INFO, displayField: "name" }, title: "Trees" }).parts[0].rows.map(r => r.value), ["Oak", "1", "Acorns", "3.14159"]);
+  assert.deepEqual(C.card({ attributes, info: { ...INFO, displayField: "name" }, title: "Trees" }).parts[0].rows.map(r => r.value), ["Oak", "Oak", "Acorns", "3.14159"]);
   const card = C.card({ attributes, info: INFO, title: "Trees", popup: { title: "{name}, {expression/e}", fieldInfos: [{ fieldName: "height", label: "High", format: { places: 1 } }, { fieldName: "kind", visible: false }], expressionInfos: [{ name: "e", expression: "$feature.kind + 1" }], mediaInfos: [{ type: "image" }] } });
   assert.equal(card.title, "Oak, 2");
   assert.deepEqual(card.parts, [{ rows: [{ label: "High", value: "3.1", link: undefined }] }]);

@@ -6,6 +6,10 @@ import com.graticula.mobile.Words
 object Strings {
     internal val languages: Map<String, Map<String, String>> = mapOf(
         "tr" to mapOf(
+            "Moved." to "Taşındı.",
+            "Move it here" to "Buraya taşı",
+            "Move" to "Taşı",
+            "No connection. You see what was already read and can go on collecting." to "Bağlantı yok. Daha önce okunanları görüyorsunuz; toplamaya devam edebilirsiniz.",
             "“{0}” is deleted from {1} for everyone." to "“{0}”, {1} katmanından herkes için silinir.",
             "“{0}” is deleted from this phone and is not sent." to "“{0}” bu telefondan silinir ve gönderilmez.",
             "{0} of {1} here" to "Burada {1} detaydan {0}. gösteriliyor",
@@ -124,6 +128,10 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Oturumunuz sona erdi. Yeniden oturum açana kadar konumlar bu telefonda bekler.",
         ),
         "de" to mapOf(
+            "Moved." to "Verschoben.",
+            "Move it here" to "Hierhin verschieben",
+            "Move" to "Verschieben",
+            "No connection. You see what was already read and can go on collecting." to "Keine Verbindung. Sie sehen, was schon gelesen wurde, und können weiter erfassen.",
             "“{0}” is deleted from {1} for everyone." to "„{0}“ wird für alle aus {1} gelöscht.",
             "“{0}” is deleted from this phone and is not sent." to "„{0}“ wird von diesem Telefon gelöscht und nicht gesendet.",
             "{0} of {1} here" to "{0} von {1} hier",
@@ -242,6 +250,10 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Ihre Anmeldung ist abgelaufen. Die Positionen warten auf diesem Telefon, bis Sie sich wieder anmelden.",
         ),
         "es" to mapOf(
+            "Moved." to "Movido.",
+            "Move it here" to "Mover aquí",
+            "Move" to "Mover",
+            "No connection. You see what was already read and can go on collecting." to "Sin conexión. Ve lo que ya se había leído y puede seguir recopilando.",
             "“{0}” is deleted from {1} for everyone." to "“{0}” se elimina de {1} para todos.",
             "“{0}” is deleted from this phone and is not sent." to "“{0}” se elimina de este teléfono y no se envía.",
             "{0} of {1} here" to "{0} de {1} aquí",
@@ -360,6 +372,10 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Su sesión ha terminado. Las posiciones esperan en este teléfono hasta que vuelva a iniciar sesión.",
         ),
         "ar" to mapOf(
+            "Moved." to "نُقل.",
+            "Move it here" to "انقله إلى هنا",
+            "Move" to "نقل",
+            "No connection. You see what was already read and can go on collecting." to "لا يوجد اتصال. ترى ما قُرئ من قبل ويمكنك متابعة الجمع.",
             "“{0}” is deleted from {1} for everyone." to "يُحذف «{0}» من {1} للجميع.",
             "“{0}” is deleted from this phone and is not sent." to "يُحذف «{0}» من هذا الهاتف ولا يُرسل.",
             "{0} of {1} here" to "{0} من {1} هنا",
@@ -478,6 +494,10 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "انتهى تسجيل دخولك. تنتظر المواقع على هذا الهاتف إلى أن تسجل الدخول مجددًا.",
         ),
         "hi" to mapOf(
+            "Moved." to "खिसका दिया गया।",
+            "Move it here" to "यहाँ ले आएँ",
+            "Move" to "खिसकाएँ",
+            "No connection. You see what was already read and can go on collecting." to "कनेक्शन नहीं है। आप पहले पढ़ा गया डेटा देख रहे हैं और एकत्र करना जारी रख सकते हैं।",
             "“{0}” is deleted from {1} for everyone." to "“{0}” {1} से सबके लिए हटा दिया जाएगा।",
             "“{0}” is deleted from this phone and is not sent." to "“{0}” इस फ़ोन से हटा दिया जाएगा और नहीं भेजा जाएगा।",
             "{0} of {1} here" to "यहाँ {1} में से {0}",

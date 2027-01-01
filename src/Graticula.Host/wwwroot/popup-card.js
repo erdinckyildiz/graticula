@@ -99,6 +99,11 @@
     if (!field) return value;
     let domain = field.domain;
     const typeField = info.subtypeField || info.typeIdField;
+    // The field that says which type a feature is holds the type's number; what is read is its name.
+    if (typeField && field.name.toLowerCase() === String(typeField).toLowerCase()) {
+      const type = (info.types || []).find(t => String(t.id) === String(value));
+      if (type && type.name) return type.name;
+    }
     const typeCode = typeField && attributes ? attributes[typeField] : null;
     if (typeCode !== null && typeCode !== undefined) {
       const kind = (info.types || []).find(t => String(t.id) === String(typeCode));

@@ -583,7 +583,8 @@ private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Uni
     Column {
         if (p.size >= 2) {
             Text(coordinates(p[0], p[1], 6), fontSize = 16.sp, color = Ink, fontWeight = FontWeight.Medium)
-            if (p.size >= 4) Text(t("Accuracy ±{0} m", p[3].roundToInt()), color = Muted, fontSize = 13.sp)
+            // A place pointed at on a map has no accuracy to speak of.
+            if (p.size >= 4 && p[3] > 0) Text(t("Accuracy ±{0} m", p[3].roundToInt()), color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
         }
         if (!readOnly) Buttons {

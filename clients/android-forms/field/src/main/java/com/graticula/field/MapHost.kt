@@ -36,7 +36,7 @@ data class Template(val key: String, val name: String)
 
 data class LayerInfo(
     val id: String, val title: String, val visible: Boolean, val url: String, val problem: String, val kind: String, val geometryType: String,
-    val create: Boolean, val update: Boolean, val delete: Boolean, val templates: List<Template>,
+    val create: Boolean, val update: Boolean, val delete: Boolean, val templates: List<Template>, val oidField: String = "objectid",
 )
 
 data class Row(val label: String, val value: String, val link: String?)
@@ -59,6 +59,8 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
     /** The layers drawn in part, because there are too many in view, and those that could not be read just now. */
     var partly by mutableStateOf<List<String>>(emptyList())
     var failed by mutableStateOf<List<String>>(emptyList())
+    /** Whether what could not be read was out of reach, rather than refused. */
+    var away by mutableStateOf(false)
     var dragged: () -> Unit = {}
 
     private val main = Handler(Looper.getMainLooper())
@@ -123,7 +125,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 // What another server holds is looked at and not written: the person's sign-in is this organisation's.
                 val own = l.optString("url").let { it.startsWith("/") || app.api.own(it) }
                 LayerInfo(l.getString("id"), l.optString("title"), l.optBoolean("visible"), l.optString("url"), l.optString("problem"), l.optString("kind"), l.optString("geometryType"),
-                own && l.optBoolean("create"), own && l.optBoolean("update"), own && l.optBoolean("delete"), l.optJSONArray("templates").each { Template(it.getString("key"), it.optString("name")) }) }
+                own && l.optBoolean("create"), own && l.optBoolean("update"), own && l.optBoolean("delete"), l.optJSONArray("templates").each { Template(it.getString("key"), it.optString("name")) }, l.optString("oidField", "objectid")) }
             state = State.Ready
             ready.complete(Unit)
         } catch (e: Offline) { fail(t("No connection. Maps open when you are connected.")) }
@@ -146,7 +148,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 Found(f.getString("layer"), f.optString("layerTitle"), f.getLong("oid"), f.optString("title"), f.optJSONArray("parts").each { p -> Part(p.optStringOrNull("title"), p.optStringOrNull("text"), p.optJSONArray("rows").each { Row(it.optString("label"), it.optString("value"), it.optStringOrNull("link")) }) },
                     f.optInt("left"), f.optBoolean("attachments"), f.getDouble("lon"), f.getDouble("lat"))
             }
-            "partly" -> { partly = o.getJSONArray("cut").let { a -> (0 until a.length()).map { a.getString(it) } }; failed = o.getJSONArray("failed").let { a -> (0 until a.length()).map { a.getString(it) } } }
+            "partly" -> { away = o.optBoolean("offline"); partly = o.getJSONArray("cut").let { a -> (0 until a.length()).map { a.getString(it) } }; failed = o.getJSONArray("failed").let { a -> (0 until a.length()).map { a.getString(it) } } }
             "dragged" -> dragged()
             "broke" -> android.util.Log.w("GraticulaField", o.optString("message"))
         }

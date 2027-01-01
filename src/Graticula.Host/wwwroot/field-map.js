@@ -48,7 +48,7 @@
   const base = url => String(url || "").replace(/\/+$/, "");
 
   /** What the app is told of a layer. */
-  const about = l => ({ id: l.id, title: l.title, visible: l.visible, url: l.url || "", problem: l.problem || "", kind: l.kind, geometryType: (l.info && l.info.geometryType) || "",
+  const about = l => ({ id: l.id, title: l.title, visible: l.visible, url: l.url || "", problem: l.problem || "", kind: l.kind, geometryType: (l.info && l.info.geometryType) || "", oidField: (l.info && l.info.objectIdField) || "objectid",
     create: !!l.info && l.kind === "features" && C.can(l.info, "Create") && !!C.PLACES[l.info.geometryType], update: !!l.info && C.can(l.info, "Update"), delete: !!l.info && C.can(l.info, "Delete"),
     templates: l.info && l.kind === "features" ? C.templates(l.info).map(({ key, name }) => ({ key, name })) : [] });
 
@@ -89,7 +89,7 @@
     const drawing = { ...(read.drawingInfo || {}), ...(def.drawingInfo || {}) }, doc = { ...read, drawingInfo: drawing, minScale: def.minScale ?? read.minScale, maxScale: def.maxScale ?? read.maxScale };
     const look = G.rendererStyle(ol, doc, COLOURS[i % 6]), label = op.showLabels === false ? null : G.labelOf(drawing.labelingInfo), limit = Math.min(Number(read.maxRecordCount) || 2000, 2000);
     l.source = G.featureSource(ol, { url: l.url, readJson, where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
-      onAnswer: a => { l.cut = a.truncated; l.failed = ""; cut(); }, onError: e => { l.failed = e.message; cut(); } });
+      onAnswer: a => { l.cut = a.truncated; l.failed = ""; cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
     on(new ol.layer.Vector({ source: l.source, style: look.style }));
     if (label) on(new ol.layer.Vector({ source: l.source, style: G.labelStyle(ol, label), declutter: true, ...G.scaleRange(label) }));
     const range = G.scaleRange(doc, 1.001);
@@ -111,7 +111,7 @@
   let said = "";
   /** Which layers the map shows only a part of, or could not read just now: told when it changes. */
   function cut() {
-    const shown = [...state.layers.values()].filter(l => l.visible), now = JSON.stringify({ cut: shown.filter(l => l.cut).map(l => l.title), failed: shown.filter(l => l.failed).map(l => l.title) });
+    const shown = [...state.layers.values()].filter(l => l.visible), now = JSON.stringify({ cut: shown.filter(l => l.cut).map(l => l.title), failed: shown.filter(l => l.failed).map(l => l.title), offline: shown.some(l => l.failed && l.away) });
     if (now !== said) { said = now; app.tell("partly", now); }
   }
 
