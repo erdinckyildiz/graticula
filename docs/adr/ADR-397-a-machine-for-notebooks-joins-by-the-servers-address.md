@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2027-01-01 |
 | **Supersedes** | — |
@@ -86,7 +86,7 @@ The number at once, the memory, the times and the added packages are set on the 
 
 Maintenance and removal are on the Machines page. Under maintenance it keeps what it has and takes no more. Removed, its key is worth nothing and its connection is closed.
 
-### 5.5 Choices that were ours — `INFERRED`, for the owner to confirm
+### 5.5 Choices that were ours, confirmed by the owner on 2027-01-01
 
 (a) Notebooks do not fall back to the map server when the joined machine is down.
 
@@ -130,3 +130,4 @@ ADR-012 (the site's machines), ADR-016 (the server's certificate), ADR-223 (the 
 2. The network is cut while a notebook is open: the member is told, the server goes on answering, and the machine joins again by itself.
    **DISCHARGED 2027-01-01.** Cut twice; see §4.
 3. The owner confirms §5.5.
+   **DISCHARGED 2027-01-01.** The owner confirmed all four.
