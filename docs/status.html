@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>746970f8</code> · 2027-01-01 13:38</p>
+<p class="stamp">Generated from commit <code>d57bf566</code> · 2027-01-01 14:09</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">369</div><div class="kpi-l">ADRs</div><div class="kpi-n">110 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">953/1001</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">36 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">955/1001</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">34 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">38</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,13 +126,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">78 items</span></div><p><b>36 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">76 items</span></div><p><b>34 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>38 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
-<div class="bar"><div class="bar-l">ADR-397 · A machine for notebooks joins by t</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -161,6 +160,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-386 · Studio runs and builds sites</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-389 · A class of an enterprise geodataba</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-395 · A registered Python function is a </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-397 · A machine for notebooks joins by t</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -547,7 +547,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">394</td><td>What a service reads is said from the catalogue</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH on the answers, which are a reading of what the catalogue holds · MEDIUM on §5.6</td><td class="num"></td></tr>
 <tr><td class="id">395</td><td>A registered Python function is a raster function</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH on how a function is called (measured in ArcGIS Pro, §4) · MEDIUM on what it costs a…</td><td class="num">1/2</td></tr>
 <tr><td class="id">396</td><td>Notebooks may run on a machine of their own, with packages an administrator adds</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
-<tr><td class="id">397</td><td>A machine for notebooks joins by the server&#x27;s address</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/3</td></tr>
+<tr><td class="id">397</td><td>A machine for notebooks joins by the server&#x27;s address</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/3</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -780,6 +780,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>d57bf566</code><time>2027-01-01</time><span>A machine for notebooks joins with the server&#x27;s address and a code (ADR-397)</span></li>
 <li><code>746970f8</code><time>2027-01-01</time><span>ADR-396: the owner confirmed its four choices; accepted, no condition left</span></li>
 <li><code>1a757330</code><time>2027-01-01</time><span>ADR-396: conditions 1 and 3 discharged on Linux, two containers behind the fence</span></li>
 <li><code>574e2481</code><time>2027-01-01</time><span>A machine started before its site had an administrator learns that one was made at another machine (ADR-396)</span></li>
@@ -793,7 +794,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>186ed396</code><time>2026-12-31</time><span>ArcGIS Pro signs in to a portal here with a certificate from the Windows store (ADR-315 condition 3)</span></li>
 <li><code>a8e3a2d7</code><time>2026-12-31</time><span>A member&#x27;s own profile gives their full name, and a refused sign-in asks for the password (ADR-201 c1)</span></li>
 <li><code>2cd60ba1</code><time>2026-12-31</time><span>ArcGIS Pro signs in to a portal as arcgispro, a built-in app too (ADR-076 c3)</span></li>
-<li><code>8442b244</code><time>2026-12-31</time><span>A point can be added anywhere in an offline area, not only among its rows (ADR-288)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

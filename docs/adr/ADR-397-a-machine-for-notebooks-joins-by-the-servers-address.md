@@ -45,6 +45,9 @@ a network, and a lost connection ends the notebooks that are open.
 | It starts as quickly as on the server | ready in 0.6 to 0.8 s | the same |
 | A wrong or used code is refused with its reason | said in the machine's log in 0.7 s | the same |
 | A machine that disappears ends its notebooks at once, and comes back without a code | the open cell ended as the process was killed; back 0.7 s after it was started again | the same |
+| On Linux, behind the fence, the address and a code are enough, and the site's secrets are not there | A container on a network of its own joined a new site in 1.7 s. The store's password, the secret key and the administrator's password were in neither its settings, its processes' environments nor its files, and it listened on no port. A cell imported an added package; reading `/etc/passwd`, the machine's state and its key, writing into a package, and opening a connection were each refused | measured 2027-01-01, arm64 Linux, the branch's build; the joined machine held to 1.5 processors and 1.1 GB, the server to 1 and 900 MB |
+| The connection costs a small cell little, and a large layer is not slower | A cell of one line 0.28 s on the server, 0.32 s on the joined machine. 20,000 features published in 7.0 s and 4.8 s, read back in 3.7 s and 2.3 s: the joined machine no longer shares the server's processor. Both were on one computer, so a real network adds its own time | the same |
+| A cut network ends the notebook with its reason, and nothing else | The member was told after 63 s. 588 feature queries meanwhile, none wrong. The machine was back 1 to 2 s after the network was, without a code | the same |
 | Two notebooks on one connection do not hear each other, a file arrives whole, and one that writes without end is ended alone | [AMachineJoinsByTheServersAddressTests](../../tests/Graticula.Host.Tests/AMachineJoinsByTheServersAddressTests.cs) | unit tests over a real socket |
 
 ## 5. Decision
@@ -68,7 +71,7 @@ The address must be `https`. Plain `http` is accepted for the same computer only
 ### 5.3 The connection
 
 The machine opens one WebSocket to the server and keeps it. Every message has a kind, a session and a payload: a line of JSON, or a piece of a file, 256 KB at most, so that a large file does not hold up the other notebooks.
-The machine says every ten seconds what it offers. Both ends give up on a silent connection after 45 s. The machine then tries again, at most 30 s apart.
+The machine says every ten seconds what it offers. Both ends give up on a connection that has been silent for about a minute, so a shorter break costs nothing. The machine then tries again, at most 30 s apart.
 
 The messages have a version. A machine and a server that speak different ones refuse each other and say so.
 
@@ -123,5 +126,7 @@ ADR-012 (the site's machines), ADR-016 (the server's certificate), ADR-223 (the 
 ## 10. Conditions
 
 1. A container on Linux, on a network of its own and given only the address and a code, runs a notebook behind the fence, with an added package, and holds neither the store's password nor the secret key.
+   **DISCHARGED 2027-01-01.** See §4.
 2. The network is cut while a notebook is open: the member is told, the server goes on answering, and the machine joins again by itself.
+   **DISCHARGED 2027-01-01.** Cut twice; see §4.
 3. The owner confirms §5.5.
