@@ -148,16 +148,16 @@ fun PointsField(q: Question, value: String, ground: Ground?, readOnly: Boolean, 
                 }) { Icon(Icons.Outlined.Delete, t("Remove point {0}", i + 1), tint = Muted) }
             }
         }
-        val need = Vertices.needed(q.type)
-        if (points.isNotEmpty()) Text(
-            when {
-                points.size < need -> t("At least {0} points are needed.", need)
-                q.type == "geoshape" -> t("{0} points; the area is closed.", points.size)
-                else -> t("A line of {0} points.", points.size)
-            }, color = Muted, fontSize = 14.sp,
-        )
+        if (points.isNotEmpty()) Text(pointsSaid(q.type, points.size), color = Muted, fontSize = 14.sp)
         Said(said, bad)
     }
+}
+
+/** What so many points are: a line, a closed area, or not enough yet. */
+fun pointsSaid(type: String, count: Int): String = when {
+    count < Vertices.needed(type) -> t("At least {0} points are needed.", Vertices.needed(type))
+    type == "geoshape" -> t("{0} points; the area is closed.", count)
+    else -> t("A line of {0} points.", count)
 }
 
 /** `41.01230, 28.97840`, kept left to right inside a right-to-left sentence, where the pair would otherwise swap. */

@@ -128,11 +128,17 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     var adding by remember { mutableStateOf(false) }
     var layers by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Found?>(null) }
+    var dropping by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(false) }
     var may by remember(at.front) { mutableStateOf(context.located()) }
     val position = rememberPosition(may)
     val tick by app.collected.collectAsStateWithLifecycle()
+
+    /** What is being placed from now on; its corners are on the phone from the first. */
+    fun place(p: Placing?) { placing = p; app.sketch = p?.takeIf { it.points.isNotEmpty() }?.let { Collecting.sketch(app.who, open.item.id, it.offer, it.points) } }
+    /** Out of placing: corners are not thrown away without a word. */
+    fun stopPlacing() { if (placing?.points.isNullOrEmpty()) place(null) else dropping = true }
 
     /** Something asked of the page or the server, whose refusal is said. */
     fun work(block: suspend () -> Unit) {
@@ -143,10 +149,11 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     fun quietly(name: String, body: JSONObject = JSONObject()) { scope.launch { runCatching { host.call(name, body) } } }
 
     val offers = remember(host.layers, forms) { Collecting.offers(host.layers, forms) }
+    LaunchedEffect(offers) { if (placing == null && filled == null) app.sketch?.let { Collecting.resume(it, app.who, open.item.id, offers) }?.let { (offer, points) -> placing = Placing(offer, points); points.last().let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) } } }
     host.dragged = { following = false }
 
     LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready) runCatching { Collecting.forms(app, host.layers) }.onSuccess { forms = it } }
-    LaunchedEffect(tick, host.state) { if (host.state == MapHost.State.Ready) runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(app.waiting().map { it.json }, open.item.id))) } }
+    LaunchedEffect(tick, host.state) { if (host.state == MapHost.State.Ready) runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(app.waiting().map { it.json }, open.item.id)).put("gone", Collecting.gone(app.waiting().map { it.json }, open.item.id))) } }
     LaunchedEffect(position, host.state) {
         val p = position ?: return@LaunchedEffect
         if (host.state != MapHost.State.Ready) return@LaunchedEffect
@@ -168,9 +175,9 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             val start = o.optJSONObject("start") ?: JSONObject()
             filled = Filled(kept(app, open.item.id, o), offer.layer.id, o.optBoolean("arcade"), null, null) { it.begin(start, place) }
         }
-        placing = null
+        place(null)
     }
-    fun choose(offer: Offer) { adding = false; if (offer.place == null) fill(offer, emptyList()) else placing = Placing(offer) }
+    fun choose(offer: Offer) { adding = false; if (offer.place == null) fill(offer, emptyList()) else place(Placing(offer)) }
 
     fun edit(f: Found) = work {
         val layer = host.layers.first { it.id == f.layer }
@@ -204,13 +211,13 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     }
     fun move(f: Found) {
         val layer = host.layers.first { it.id == f.layer }
-        host.found = emptyList(); placing = Placing(Offer(layer, f.title, null, null), moving = f)
+        host.found = emptyList(); place(Placing(Offer(layer, f.title, null, null), moving = f))
         quietly("go", JSONObject().put("lon", f.lon).put("lat", f.lat).put("zoom", 17))
     }
     /** The place of a point is known: its form opens, or the point that was there moves to it. */
     fun placed(p: Placing, v: Vertex) {
         val f = p.moving ?: return fill(p.offer, listOf(v))
-        work { placing = null; send(Collecting.move(f.title, p.offer.layer.url, p.offer.layer.oidField, f.oid, v), p.offer.layer, t("Moved."), t("Kept on this phone. It is sent when there is a connection.")) }
+        work { place(null); send(Collecting.move(f.title, p.offer.layer.url, p.offer.layer.oidField, f.oid, v), p.offer.layer, t("Moved."), t("Kept on this phone. It is sent when there is a connection.")) }
     }
 
     // The draft this map was opened to finish. Its form is on the phone, so it does not wait for the map.
@@ -232,7 +239,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         if (p == null) say(t("Looking for your position…")) else quietly("go", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("zoom", 16))
     }
 
-    BackHandler { if (placing != null) placing = null else at.open = null }
+    BackHandler { if (placing != null) stopPlacing() else at.open = null }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -249,7 +256,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             topBar = {
                 TopAppBar(
                     title = { Text(placing?.offer?.name ?: open.item.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
-                    navigationIcon = { if (placing != null) IconButton(onClick = { placing = null }) { Icon(Icons.Filled.Close, t("Cancel")) } else IconButton(onClick = { at.open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+                    navigationIcon = { if (placing != null) IconButton(onClick = { stopPlacing() }) { Icon(Icons.Filled.Close, t("Cancel")) } else IconButton(onClick = { at.open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
                     actions = { if (host.state == MapHost.State.Ready && placing == null) IconButton(onClick = { layers = true }) { Icon(Icons.Outlined.Layers, t("Layers")) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
                 )
@@ -258,10 +265,10 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                 placing?.let { p ->
                     PlacingBar(
                         p, position, working,
-                        here = { l -> val v = Vertices.fix(l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else 0.0, l.accuracy.toDouble()); if (p.point) placed(p, v) else { placing = Placing(p.offer, p.points + v); quietly("go", JSONObject().put("lon", l.longitude).put("lat", l.latitude)) } },
+                        here = { l -> val v = Vertices.fix(l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else 0.0, l.accuracy.toDouble()); if (p.point) placed(p, v) else { place(Placing(p.offer, p.points + v)); quietly("go", JSONObject().put("lon", l.longitude).put("lat", l.latitude)) } },
                         locate = { mine() },
-                        add = { work { val c = host.call("centre"); val v = Vertices.fix(c.getDouble("lat"), c.getDouble("lon"), 0.0, 0.0); if (p.point) { working = false; placed(p, v) } else if (p.points.lastOrNull() != v) placing = Placing(p.offer, p.points + v) } },
-                        undo = { placing = Placing(p.offer, p.points.dropLast(1)) }, done = { fill(p.offer, p.points) },
+                        add = { work { val c = host.call("centre"); val v = Vertices.fix(c.getDouble("lat"), c.getDouble("lon"), 0.0, 0.0); if (p.point) { working = false; placed(p, v) } else if (p.points.lastOrNull() != v) place(Placing(p.offer, p.points + v)) } },
+                        undo = { place(Placing(p.offer, p.points.dropLast(1))) }, done = { fill(p.offer, p.points) },
                     )
                 }
             },
@@ -318,7 +325,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                             before = o.optJSONObject("shown") ?: JSONObject()
                             Collecting.calculated(o)
                         },
-                        submit = if (f.original != null) t("Save changes") else null, mark = mark,
+                        submit = if (f.original != null) t("Save changes") else null, mark = mark, fromMap = true,
                     ),
                     f.doc, f.draft, f.begin,
                 )
@@ -359,6 +366,12 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         FeatureSheet(app, host, forms, working, { quietly("light", JSONObject().put("layer", it.layer).put("oid", it.oid)) }, ::say, edit = { quietly("light"); edit(it) }, move = { quietly("light"); move(it) }, delete = { deleting = it })
     }
 
+    if (dropping) AlertDialog(
+        onDismissRequest = { dropping = false }, title = { Text(t("Discard these corners?")) },
+        text = { Text(t("What you have placed so far is not kept.")) },
+        confirmButton = { TextButton(onClick = { dropping = false; place(null) }) { Text(t("Discard"), color = Bad) } },
+        dismissButton = { TextButton(onClick = { dropping = false }) { Text(t("Keep placing")) } },
+    )
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null }, title = { Text(t("Delete this feature?")) },

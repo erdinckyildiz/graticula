@@ -160,6 +160,12 @@ class FieldApp : Application() {
     }
 
     private val mapsFile by lazy { java.io.File(filesDir, "maps.json") }
+
+    /** The corners that are being placed, while they are. */
+    private val sketchFile by lazy { java.io.File(filesDir, "sketch.json") }
+    var sketch: JSONObject?
+        get() = runCatching { JSONObject(sketchFile.readText()) }.getOrNull()
+        set(v) { if (v == null) sketchFile.delete() else sketchFile.writeText(v.toString()) }
     fun keepMaps(list: List<MapItem>) = mapsFile.writeText(org.json.JSONArray(list.map { it.json() }).toString())
     fun keptMaps(): List<MapItem> = runCatching { org.json.JSONArray(mapsFile.readText()).let { a -> (0 until a.length()).map { MapItem.of(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
 

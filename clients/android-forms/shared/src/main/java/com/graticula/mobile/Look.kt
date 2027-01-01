@@ -102,7 +102,8 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
             secondaryContainer = AccentSoft, onSecondaryContainer = Ink,
             background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
             surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
-            error = Bad,
+            // Sheets, dialogs and menus are white, as the cards are.
+            surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, error = Bad,
         ),
         content = content,
     )

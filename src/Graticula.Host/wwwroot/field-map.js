@@ -43,7 +43,7 @@
     return [new ol.style.Style({ stroke: line("#fff", 7), fill: fill("rgba(21,101,216,.2)") }), new ol.style.Style({ stroke: line("#1565d8", 4, f.get("open") ? [6, 8] : undefined) })];
   });
 
-  const state = { layers: new Map(), home: null, scale: 0, forms: new Map(), open: 0 };
+  const state = { layers: new Map(), home: null, gone: new Set(), open: 0 };
   const COLOURS = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
   const base = url => String(url || "").replace(/\/+$/, "");
 
@@ -88,8 +88,8 @@
     l.where = def.definitionExpression || "";
     const drawing = { ...(read.drawingInfo || {}), ...(def.drawingInfo || {}) }, doc = { ...read, drawingInfo: drawing, minScale: def.minScale ?? read.minScale, maxScale: def.maxScale ?? read.maxScale };
     const look = G.rendererStyle(ol, doc, COLOURS[i % 6]), label = op.showLabels === false ? null : G.labelOf(drawing.labelingInfo), limit = Math.min(Number(read.maxRecordCount) || 2000, 2000);
-    l.source = G.featureSource(ol, { url: l.url, readJson, where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
-      onAnswer: a => { l.cut = a.truncated; l.failed = ""; cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
+    l.source = G.featureSource(ol, { url: l.url, readJson: u => readNow(l, u), where: l.where, idField: read.objectIdField || "objectid", limit, fields: ["*"],
+      onAnswer: a => { l.cut = a.truncated; l.failed = ""; hide(l); cut(); }, onError: e => { l.failed = e.message || "?"; l.away = e instanceof TypeError; cut(); } });
     on(new ol.layer.Vector({ source: l.source, style: look.style }));
     if (label) on(new ol.layer.Vector({ source: l.source, style: G.labelStyle(ol, label), declutter: true, ...G.scaleRange(label) }));
     const range = G.scaleRange(doc, 1.001);
@@ -98,14 +98,30 @@
     if (every > 0) l.timer = setInterval(() => { if (!document.hidden && l.visible) again(l); }, Math.max(every, 0.1) * 60000);
   }
 
-  /** Read again without the layer going blank meanwhile. */
+  /** Read again. What is drawn stays until the answer is there, and for good without a connection: the phone may have nothing else to show. */
   function again(l) {
     if (!l || !l.source) return;
-    const source = l.source, held = new Set(source.getFeatures());
-    const done = source.once("featuresloadend", () => { const now = new Set(source.getFeatures().map(f => f.getId())); for (const f of held) if (source.hasFeature(f) && !now.has(f.getId())) source.removeFeature(f); });
-    source.clear(true);
-    source.refresh();
-    return done;
+    const held = l.source.getFeatures();
+    l.turn = (l.turn || 0) + 1;
+    l.source.refresh();
+    l.source.addFeatures(held);
+    l.stale = held;
+  }
+
+  /** One view of a layer read. The first answer after `again` takes the place of what was drawn, and one asked for before it says nothing. */
+  async function readNow(l, url) {
+    const turn = l.turn, a = await readJson(url);
+    if (turn !== l.turn) return { ...a, features: [] };
+    if (l.stale) { for (const f of l.stale) if (l.source.hasFeature(f)) l.source.removeFeature(f); l.stale = null; l.hidden = new Map(); }
+    return a;
+  }
+
+  /** What waits to be deleted or moved is not drawn where it was; what waits no longer is drawn again. */
+  function hide(l) {
+    if (!l.source) return;
+    l.hidden = l.hidden || new Map();
+    for (const [oid, f] of l.hidden) if (!state.gone.has(`${l.id}:${oid}`)) { l.hidden.delete(oid); if (!l.source.getFeatureById(oid)) l.source.addFeature(f); }
+    for (const f of l.source.getFeatures()) if (state.gone.has(`${l.id}:${f.getId()}`)) { l.hidden.set(f.getId(), f); l.source.removeFeature(f); }
   }
 
   let said = "";
@@ -172,7 +188,12 @@
       return {};
     },
     /** What was collected and has not been sent yet. */
-    waiting({ shapes }) { waiting.clear(); for (const g of shapes || []) { try { waiting.addFeature(shape(g)); } catch { /* without a place */ } } return {}; },
+    waiting({ shapes, gone }) {
+      state.gone = new Set((gone || []).map(g => `${g.layer}:${g.oid}`));
+      for (const l of state.layers.values()) hide(l);
+      waiting.clear(); for (const g of shapes || []) { try { waiting.addFeature(shape(g)); } catch { /* without a place */ } }
+      return {};
+    },
     light({ layer, oid }) {
       lit.clear();
       const f = layer && state.layers.get(layer) && state.layers.get(layer).source && state.layers.get(layer).source.getFeatureById(oid);

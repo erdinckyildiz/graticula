@@ -6,6 +6,9 @@ import com.graticula.mobile.Words
 object Strings {
     internal val languages: Map<String, Map<String, String>> = mapOf(
         "tr" to mapOf(
+            "Keep placing" to "Çizmeye devam et",
+            "What you have placed so far is not kept." to "Şimdiye kadar koyduklarınız saklanmaz.",
+            "Discard these corners?" to "Bu köşelerden vazgeçilsin mi?",
             "Moved." to "Taşındı.",
             "Move it here" to "Buraya taşı",
             "Move" to "Taşı",
@@ -128,6 +131,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Oturumunuz sona erdi. Yeniden oturum açana kadar konumlar bu telefonda bekler.",
         ),
         "de" to mapOf(
+            "Keep placing" to "Weiter setzen",
+            "What you have placed so far is not kept." to "Was Sie bisher gesetzt haben, wird nicht behalten.",
+            "Discard these corners?" to "Diese Ecken verwerfen?",
             "Moved." to "Verschoben.",
             "Move it here" to "Hierhin verschieben",
             "Move" to "Verschieben",
@@ -250,6 +256,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Ihre Anmeldung ist abgelaufen. Die Positionen warten auf diesem Telefon, bis Sie sich wieder anmelden.",
         ),
         "es" to mapOf(
+            "Keep placing" to "Seguir colocando",
+            "What you have placed so far is not kept." to "Lo que ha colocado hasta ahora no se conserva.",
+            "Discard these corners?" to "¿Descartar estos vértices?",
             "Moved." to "Movido.",
             "Move it here" to "Mover aquí",
             "Move" to "Mover",
@@ -372,6 +381,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "Su sesión ha terminado. Las posiciones esperan en este teléfono hasta que vuelva a iniciar sesión.",
         ),
         "ar" to mapOf(
+            "Keep placing" to "متابعة الوضع",
+            "What you have placed so far is not kept." to "لن يُحفظ ما وضعته حتى الآن.",
+            "Discard these corners?" to "هل تريد تجاهل هذه الزوايا؟",
             "Moved." to "نُقل.",
             "Move it here" to "انقله إلى هنا",
             "Move" to "نقل",
@@ -494,6 +506,9 @@ object Strings {
             "Your sign-in has ended. Positions wait on this phone until you sign in again." to "انتهى تسجيل دخولك. تنتظر المواقع على هذا الهاتف إلى أن تسجل الدخول مجددًا.",
         ),
         "hi" to mapOf(
+            "Keep placing" to "रखना जारी रखें",
+            "What you have placed so far is not kept." to "अब तक आपने जो रखा है वह सहेजा नहीं जाएगा।",
+            "Discard these corners?" to "ये कोने छोड़ दें?",
             "Moved." to "खिसका दिया गया।",
             "Move it here" to "यहाँ ले आएँ",
             "Move" to "खिसकाएँ",

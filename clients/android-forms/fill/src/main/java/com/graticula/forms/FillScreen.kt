@@ -122,6 +122,8 @@ fun plain(s: String) = s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), 
 class Ctx(
     val state: FormState, val version: Int, val showProblems: Boolean, val changed: () -> Unit, val media: File,
     val positions: MutableMap<String, Float>,
+    /** The question whose place was given on the map the form was opened from. */
+    val onMap: String? = null,
 )
 
 /**
@@ -133,6 +135,8 @@ class Filling(
     val finished: (queued: Boolean, message: String?) -> Unit, val rules: (suspend (FormState) -> Calculated)? = null, val submit: String? = null,
     /** What is written into a submission and a draft beside the answers: whose it is, and which map it was made in. */
     val mark: (JSONObject) -> Unit = {},
+    /** Opened from a map, where the place of the record was given: it is shown in a line, and its points when they are to be changed. */
+    val fromMap: Boolean = false,
 )
 
 /** What a form's own rules answered: the state of its parts, the answers they gave, and what could not be calculated. */
@@ -176,7 +180,8 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         version++; keepDraft()
         if (app.rules != null) { working?.cancel(); working = scope.launch { delay(120); calculate(); keepDraft() } }
     }
-    LaunchedEffect(form) { calculate() }
+    // A place given on the map before the form opened is already an answer: it is kept at once, not at the first word typed.
+    LaunchedEffect(form) { if (draft == null && dirty()) keepDraft(); calculate() }
 
     // A recording still running is part of the answers: it is stopped and kept before they are sent or left.
     fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.leave() else leave = true }
@@ -222,7 +227,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
 
     androidx.activity.compose.BackHandler { leaving() }
 
-    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions)
+    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions, if (app.fromMap) form.layers.firstOrNull { it.repeat.isEmpty() }?.location else null)
 
     Scaffold(
         containerColor = Page,
@@ -283,7 +288,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         AlertDialog(
             onDismissRequest = { refused = null; if (!stays) app.leave() },
             title = { Text(t("Not sent")) },
-            text = { Text(if (stays) t("{0}\n\nYour answers are still here: correct them and send again.", msg) else t("{0}\n\nIt is kept in the Outbox.", msg)) },
+            text = { Text(if (msg == t("It is no longer on the server, so your changes cannot be sent. Someone has deleted it.")) msg else if (stays) t("{0}\n\nYour answers are still here: correct them and send again.", msg) else t("{0}\n\nIt is kept in the Outbox.", msg)) },
             confirmButton = { TextButton(onClick = { refused = null; if (!stays) app.leave() }) { Text(t("OK")) } },
         )
     }
@@ -419,7 +424,13 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                 "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
                 "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
                 "geopoint" -> Box(group) { GeopointField(value, readOnly) { set(it) } }
-                "geotrace", "geoshape" -> Box(group) { PointsField(q, value, Ground.of(state.form.basemap), readOnly) { set(it) } }
+                "geotrace", "geoshape" -> {
+                    var folded by remember { mutableStateOf(c.onMap == q.name && inst.parent == null && Vertices.parse(value).size >= Vertices.needed(q.type)) }
+                    if (folded) Column(group) {
+                        Text(pointsSaid(q.type, Vertices.parse(value).size), color = Ink, fontSize = 16.sp)
+                        if (!readOnly) { Spacer(Modifier.height(8.dp)); OutlinedButton(onClick = { folded = false }, shape = RoundedCornerShape(10.dp)) { Text(t("Change the points")) } }
+                    } else Box(group) { PointsField(q, value, Ground.of(state.form.basemap), readOnly) { set(it) } }
+                }
                 "barcode" -> Box(group) { BarcodeField(q, value, spoken, problem, readOnly) { set(it) } }
                 "image" -> Box(group) {
                     when {

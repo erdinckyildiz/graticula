@@ -62,6 +62,18 @@ object Collecting {
 
     fun place(points: List<Vertex>) = com.graticula.forms.Vertices.text(points)
 
+    /** Corners placed and not finished, as the phone keeps them: a shape that was walked outlives the screen it was drawn on. */
+    fun sketch(who: String, map: String, offer: Offer, points: List<Vertex>): JSONObject = JSONObject().put("who", who).put("map", map).put("layer", offer.layer.id).put("template", offer.template ?: "").put("form", offer.form?.id ?: "")
+        .put("points", JSONArray(points.map { JSONArray(listOf(it.lat, it.lon, it.alt, it.accuracy)) }))
+
+    /** The offer and the corners a kept sketch goes on with, or null where it is another person's, another map's, or nothing offers it now. */
+    fun resume(kept: JSONObject, who: String, map: String, offers: List<Offer>): Pair<Offer, List<Vertex>>? {
+        if (kept.optString("who") != who || kept.optString("map") != map) return null
+        val offer = offers.firstOrNull { it.layer.id == kept.optString("layer") && (it.template ?: "") == kept.optString("template") && (it.form?.id ?: "") == kept.optString("form") } ?: return null
+        val a = kept.optJSONArray("points") ?: return null
+        return offer to (0 until a.length()).map { i -> a.getJSONArray(i).let { p -> Vertex(p.getDouble(0), p.getDouble(1), p.getDouble(2), p.getDouble(3)) } }
+    }
+
     /** A point put elsewhere, kept and sent as a submission is. */
     fun move(title: String, url: String, oidField: String, oid: Long, to: Vertex): JSONObject {
         val feature = JSONObject().put("attributes", JSONObject().put(oidField, oid)).put("geometry", JSONObject().put("x", to.lon).put("y", to.lat).put("spatialReference", JSONObject().put("wkid", 4326)))
@@ -72,6 +84,22 @@ object Collecting {
     /** A feature's deletion, kept and sent as a submission is. */
     fun deletion(title: String, url: String, oid: Long): JSONObject = JSONObject().put("formId", "").put("title", title).put("deletes", true).put("created", System.currentTimeMillis())
         .put("layers", JSONArray().put(JSONObject().put("url", url).put("submitUrl", url).put("deletes", JSONArray().put(oid)))).put("attachments", JSONArray()).put("done", JSONObject()).put("attached", JSONObject())
+
+    /** The features of a map that are not where the map has them any more, by what waits: to be deleted, or put elsewhere. */
+    fun gone(waiting: List<JSONObject>, map: String): JSONArray {
+        val out = JSONArray()
+        for (r in waiting) {
+            if (r.optJSONObject("map")?.optString("id") != map) continue
+            val layers = r.optJSONArray("layers") ?: continue
+            fun add(oid: Long) { out.put(JSONObject().put("layer", r.optString("layer")).put("oid", oid)) }
+            for (i in 0 until layers.length()) {
+                val l = layers.getJSONObject(i)
+                l.optJSONArray("deletes")?.let { d -> for (j in 0 until d.length()) add(d.getLong(j)) }
+                l.optJSONArray("updates")?.let { u -> for (j in 0 until u.length()) u.getJSONObject(j).let { f -> if (f.has("geometry")) f.getJSONObject("attributes").let { a -> add(a.getLong(r.optJSONObject("answers")?.optJSONObject("editing")?.optString("oidField") ?: a.keys().next())) } } }
+            }
+        }
+        return out
+    }
 
     /** Where what waits is, to be drawn on the map: the new and the moved. */
     fun shapes(waiting: List<JSONObject>, map: String): JSONArray {

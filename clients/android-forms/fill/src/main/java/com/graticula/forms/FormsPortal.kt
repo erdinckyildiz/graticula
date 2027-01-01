@@ -101,9 +101,11 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
                 if (global.isNotEmpty() && Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(msg)) done.put(idOf(i), -1) else refusals.add(msg)
             }
             if (first && updates.length() + deletes.length() > 0) {
-                val answers = listOf("updateResults" to updates.length(), "deleteResults" to deletes.length()).flatMap { (name, n) -> (0 until n).map { result.optJSONArray(name)?.optJSONObject(it) } }
-                val bad = answers.filter { it?.optBoolean("success") != true }
-                if (bad.isEmpty()) done.put(changed, true) else bad.forEach { refusals.add(why(it)) }
+                fun bad(name: String, n: Int) = (0 until n).map { result.optJSONArray(name)?.optJSONObject(it) }.filter { it?.optBoolean("success") != true }
+                // A row that is no longer there: its deletion has nothing left to do, and its change is said as that rather than by its number.
+                for (b in bad("updateResults", updates.length())) refusals.add(if (gone(layer.getString("url"), b)) t("It is no longer on the server, so your changes cannot be sent. Someone has deleted it.") else why(b))
+                for (b in bad("deleteResults", deletes.length())) if (!gone(layer.getString("url"), b)) refusals.add(why(b))
+                if (refusals.isEmpty()) done.put(changed, true)
             }
             save()
             if (refusals.isNotEmpty()) throw Refused(refusals.distinct().joinToString(" "), 400)
@@ -128,6 +130,13 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
             attached.put(key, true)
             save()
         }
+    }
+
+    /** Whether the row a change was refused for is not there any more, asked of the layer and not read out of the refusal's words. */
+    private suspend fun gone(url: String, refusal: JSONObject?): Boolean {
+        val oid = refusal?.optLong("objectId", -1) ?: -1
+        if (oid < 0) return false
+        return try { get(absolute(url) + "/query?f=json&returnCountOnly=true&where=1%3D1&objectIds=$oid").optInt("count", -1) == 0 } catch (e: Refused) { false }
     }
 
     fun absolute(url: String) = if (url.startsWith("http")) url else portal + url
