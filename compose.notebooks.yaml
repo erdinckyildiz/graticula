@@ -1,0 +1,70 @@
+# ADR-396: notebooks on a machine of their own -- Graticula Notebooks.
+#
+#   docker compose -f compose.yaml -f compose.notebooks.yaml up -d
+#
+# The same image as the server, started for notebooks alone: `server` stops running them, and `notebooks` runs nothing
+# else. It has no port: readers and members go on using the server's address. Set COMPOSE_FILE=compose.yaml:compose.notebooks.yaml
+# in .env (`;` between the two on Windows) so that every later command sees both files.
+#
+# As written the two are on one Docker host, which keeps a heavy notebook inside GIS_NOTEBOOKS_MEMORY and leaves the map
+# server's own memory alone. On a computer of its own, docs/deployment.md §1.7 says what the two have to share.
+
+services:
+  server:
+    environment:
+      Graticula__Role: server
+      Graticula__Nodes: "2"
+      Graticula__NodeName: server
+      # Where this server's files already are, so nothing moves: the other machine mounts the same volume at the same path.
+      Graticula__ServerDirectories: /var/lib/graticula
+
+  notebooks:
+    image: ghcr.io/erdinckyildiz/graticula:${GIS_TAG:-latest}
+    depends_on:
+      datastore:
+        condition: service_healthy
+    environment:
+      Graticula__Role: notebooks
+      Graticula__Nodes: "2"
+      Graticula__NodeName: notebooks
+      Graticula__ServerDirectories: /var/lib/graticula
+      Graticula__StatePath: /var/lib/graticula-notebooks
+      # Every other setting is the server's: a machine that differs is refused at start, with the setting named. What
+      # compose.yaml or your own override gives `server` beyond these belongs here too.
+      Graticula__PlatformStore: >-
+        Host=datastore;Port=5432;Database=gis;Username=${GIS_SERVING_ROLE:-gis};
+        Password=${GIS_SERVING_PASSWORD:-${GIS_DATASTORE_PASSWORD:-gis}};Search Path=gisserver,public
+      Graticula__MaintenanceStore: >-
+        Host=datastore;Port=5432;Database=gis;Username=gis;
+        Password=${GIS_DATASTORE_PASSWORD:-gis}
+      Graticula__SecretKey: ${GIS_SECRET_KEY:-}
+      Graticula__HostName: ${GIS_HOSTNAME:-localhost}
+      Graticula__GeoParquetRoot: /data/geoparquet
+      Graticula__RemoteDataAllowPrivate: ${GIS_REMOTE_DATA_ALLOW_PRIVATE:-false}
+      Graticula__MotherDuck: ${GIS_MOTHERDUCK:-false}
+      GRATICULA_TELEMETRY: ${GIS_TELEMETRY:-on}
+
+      # How many notebooks at once, and what each may use.
+      Graticula__Notebooks__Sessions: ${GIS_NOTEBOOKS_SESSIONS:-3}
+      Graticula__Notebooks__MemoryMegabytes: ${GIS_NOTEBOOKS_MEMORY_EACH:-2048}
+      # Packages beside the server's own. Write them in notebooks/requirements.txt, then:
+      #   docker compose run --rm notebooks notebook-packages install /notebooks/requirements.txt
+      Graticula__Notebooks__Packages: /var/lib/graticula-notebooks/packages
+    volumes:
+      - server-state:/var/lib/graticula
+      - notebooks-state:/var/lib/graticula-notebooks
+      - ${GIS_NOTEBOOKS_DIR:-./notebooks}:/notebooks:ro
+      - ${GIS_GEOPARQUET_DIR:-./geoparquet}:/data/geoparquet:ro
+    # The ceiling over all of them and the server beside them.
+    mem_limit: ${GIS_NOTEBOOKS_MEMORY:-8g}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:8443/healthz/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    init: true
+
+volumes:
+  notebooks-state:

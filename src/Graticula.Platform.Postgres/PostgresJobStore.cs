@@ -56,17 +56,20 @@ public sealed class PostgresJobStore : IJobStore
         .ToArray();
 
     private readonly NpgsqlDataSource _root;
+    private readonly Func<JobKind, bool>? _takes;
 
     /// <summary>The tenant's connections where the deployment holds several (ADR-204), otherwise the store's own.</summary>
     private TenantSource _dataSource => TenantDataSources.Route(_root);
 
     /// <summary>Creates the store over a data source.</summary>
     /// <param name="dataSource">The platform store.</param>
-    public PostgresJobStore(NpgsqlDataSource dataSource)
+    /// <param name="takes">The kinds this machine works on, where its role leaves some to others (ADR-396); null for all.</param>
+    public PostgresJobStore(NpgsqlDataSource dataSource, Func<JobKind, bool>? takes = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
 
         _root = dataSource;
+        _takes = takes;
     }
 
     /// <inheritdoc/>
@@ -202,6 +205,11 @@ public sealed class PostgresJobStore : IJobStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(worker);
         ArgumentOutOfRangeException.ThrowIfLessThan(speaks, 1);
+
+        if (_takes?.Invoke(kind) == false)
+        {
+            return null;
+        }
 
         // <b>ADR-011 §3.2's statement, and `skip locked` is the whole reason it has this shape.</b>
         // Without it a second worker blocks on the first one's row lock, so a pool of four serialises

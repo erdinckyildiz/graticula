@@ -411,8 +411,8 @@ RUN test -n "$(find /opt/graticula/report-fonts/.fonts -name 'Carlito-Regular.tt
 
 RUN groupadd --gid 64198 gisserver \
  && useradd --uid 64198 --gid 64198 --create-home --home-dir /home/gisserver --shell /usr/sbin/nologin gisserver \
- && mkdir -p /var/lib/graticula \
- && chown 64198:64198 /var/lib/graticula
+ && mkdir -p /var/lib/graticula /var/lib/graticula-notebooks \
+ && chown 64198:64198 /var/lib/graticula /var/lib/graticula-notebooks
 
 # <b>The two things the server writes that are not state, somewhere it may write them.</b> Both
 # defaulted to directories beside the binary, under /app, which root owns -- so from the first

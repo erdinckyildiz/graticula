@@ -156,7 +156,7 @@ internal static partial class PortalEndpoints
             return PortalError(403, "A task runs with what its member may do, so only they change it. You may pause it or remove it.");
         }
 
-        if (state is not ("PAUSED" or "INACTIVE") && NotebookEndpoints.MayNot(context) is { } not)
+        if (state is not ("PAUSED" or "INACTIVE") && await NotebookEndpoints.MayNotAsync(context, cancellation).ConfigureAwait(false) is { } not)
         {
             return PortalError(403, not);
         }
@@ -359,7 +359,7 @@ internal static partial class PortalEndpoints
             return PortalError(403, "A task runs with what its member may do, so only they run it.");
         }
 
-        if (NotebookEndpoints.MayNot(context) is { } not)
+        if (await NotebookEndpoints.MayNotAsync(context, cancellation).ConfigureAwait(false) is { } not)
         {
             return PortalError(403, not);
         }

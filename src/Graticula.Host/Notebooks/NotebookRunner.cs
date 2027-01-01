@@ -27,12 +27,15 @@ namespace Graticula.Host.Notebooks;
 /// </remarks>
 internal sealed partial class NotebookRunner(
     IJobStore jobs, INotebookStore notebooks, JobSignal signal, NotebookSettings settings, ToolSettings tools, HostSettings host, TimeProvider clock,
-    ILogger<NotebookRunner> log, IServiceProvider services, SiteSingletons? site = null) : BackgroundService
+    ILogger<NotebookRunner> log, IServiceProvider services, NotebookMachines machines, MachineRole role = MachineRole.Everything, SiteSingletons? site = null) : BackgroundService
 {
     private const int Speaks = 1;
     private static readonly TimeSpan Look = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan LookIdle = TimeSpan.FromMilliseconds(1200);
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+
+    /// <summary>A machine for notebooks is not woken by the one that was asked, so it looks more often.</summary>
+    private static readonly TimeSpan PatienceApart = TimeSpan.FromSeconds(1);
     private static readonly string Who = "graticula/notebooks " + Environment.MachineName + "#" + Environment.ProcessId;
 
     private readonly LeaseSweep _leases = new();
@@ -68,7 +71,18 @@ internal sealed partial class NotebookRunner(
 
             try
             {
-                job = await jobs.ClaimAsync(JobKind.Notebook, Who, Speaks, stoppingToken).ConfigureAwait(false);
+                SiteNode? node = services.GetService<SiteNode>();
+
+                // Said at once: until its row has it, the site's other machines answer that no machine runs notebooks.
+                if (await machines.RefreshAsync(stoppingToken).ConfigureAwait(false) && node is not null)
+                {
+                    await node.SayAsync(stoppingToken).ConfigureAwait(false);
+                }
+
+                // A machine under maintenance holds the notebooks it has and takes no other.
+                job = node is { Draining: true }
+                    ? null
+                    : await jobs.ClaimAsync(JobKind.Notebook, Who, Speaks, stoppingToken).ConfigureAwait(false);
 
                 if (job is null)
                 {
@@ -89,7 +103,7 @@ internal sealed partial class NotebookRunner(
             if (job is null)
             {
                 places.Release();
-                await signal.WaitAsync(JobKind.Notebook, Patience, stoppingToken).ConfigureAwait(false);
+                await signal.WaitAsync(JobKind.Notebook, role == MachineRole.Notebooks ? PatienceApart : Patience, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -170,7 +184,9 @@ internal sealed partial class NotebookRunner(
     /// <summary>One session, from its process's start to its end: why it ended when nobody closed it, and whether a run failed.</summary>
     private async Task<(string? Why, bool Failed)> RunAsync(NotebookSession session, string directory, CancellationToken cancellation)
     {
-        if (tools.Refusal is { } cannot)
+        ToolSettings given = settings.For(tools, machines.Python);
+
+        if ((tools.Refusal ?? machines.Offer?.Refusal) is { } cannot)
         {
             return (cannot, true);
         }
@@ -189,7 +205,7 @@ internal sealed partial class NotebookRunner(
             return ($"The notebook is gone, or '{session.OwnerName}' may no longer open it.", true);
         }
 
-        await using NotebookKernel kernel = await NotebookKernel.StartAsync(directory, tools, settings, cancellation).ConfigureAwait(false);
+        await using NotebookKernel kernel = await NotebookKernel.StartAsync(directory, given, settings, cancellation).ConfigureAwait(false);
         JsonObject? ready;
 
         using (CancellationTokenSource slow = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
@@ -303,8 +319,8 @@ internal sealed partial class NotebookRunner(
                     // The process ended in the middle of the cell: its memory or its time ran out, or it ended itself.
                     held.Add(Failure("The notebook's Python ended",
                         kernel.Errors.Contains("MemoryError", StringComparison.Ordinal)
-                            ? $"The cell needed more memory than the {tools.MemoryBytes / (1024 * 1024)} MB a notebook is given."
-                            : $"Python ended while this cell ran. A notebook is given {tools.MemoryBytes / (1024 * 1024)} MB of memory and {settings.CpuSeconds / 60} minutes of processor time."));
+                            ? $"The cell needed more memory than the {settings.For(tools, null).MemoryBytes / (1024 * 1024)} MB a notebook is given."
+                            : $"Python ended while this cell ran. A notebook is given {settings.For(tools, null).MemoryBytes / (1024 * 1024)} MB of memory and {settings.CpuSeconds / 60} minutes of processor time."));
                     await notebooks.AddAsync(session.Id, cell.Sequence, held.ToJsonString(), "error", null, cancellation).ConfigureAwait(false);
                     return ("error", "Python ended while a cell ran, and what the cells had named went with it. Start it again to go on.");
                 }

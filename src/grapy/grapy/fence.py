@@ -183,7 +183,10 @@ def up(run_directory: str, memory_bytes: int, cpu_seconds: int, file_bytes: int,
 
     readable = sorted({sys.prefix, sys.base_prefix, sys.exec_prefix, os.path.dirname(os.path.dirname(__file__)),
                        "/usr/lib", "/usr/lib64", "/lib", "/lib64", "/usr/share/proj", "/usr/share/zoneinfo",
-                       "/etc/ld.so.cache", "/etc/localtime", "/dev/null", "/dev/urandom"} | set(_site_paths()))
+                       "/etc/ld.so.cache", "/etc/localtime", "/dev/null", "/dev/urandom"} | set(_site_paths())
+                      # Where this interpreter imports from, which a run's own code has not touched yet: an environment of added
+                      # packages (ADR-396) reads the server's own through a .pth, and those are beneath neither prefix.
+                      | {path for path in sys.path if path and os.path.isdir(path)})
     limit(memory_bytes, cpu_seconds, file_bytes, processes)
     no_new_privileges()
     abi = landlock(readable, [run_directory])

@@ -498,6 +498,43 @@ fence of a node that is running (D-564). A node stopped on purpose (`docker stop
 stops, and the others take it off their witnesses as they hear it, so it no longer holds an automatic failover that
 follows it (D-497); one that is running and does not answer still does.
 
+### 1.7 Notebooks on a machine of their own (ADR-396)
+
+A server on its own runs notebooks beside its maps. To keep a heavy notebook away from them, start a second machine for notebooks alone:
+
+```text
+docker compose -f compose.yaml -f compose.notebooks.yaml up -d
+```
+
+Set `COMPOSE_FILE=compose.yaml:compose.notebooks.yaml` in `.env` (`;` between the two on Windows) so that later commands see both files. It is the
+server's own image with `Graticula__Role=notebooks`. It has no port, and members go on using the server's address. **System › Machines** lists both.
+
+| In `.env` | Default | |
+|---|---|---|
+| `GIS_NOTEBOOKS_SESSIONS` | 3 | notebooks it runs at once |
+| `GIS_NOTEBOOKS_MEMORY_EACH` | 2048 | megabytes for each |
+| `GIS_NOTEBOOKS_MEMORY` | 8g | the container's ceiling: the number at once times the memory of each, and 2 GB for the server |
+| `GIS_NOTEBOOKS_DIR` | `./notebooks` | where your requirements file is |
+
+**Packages.** Notebooks have the server's packages. To add others, write them in `notebooks/requirements.txt`, one to a line, and run:
+
+```text
+docker compose run --rm --no-deps notebooks notebook-packages install /notebooks/requirements.txt
+docker compose run --rm --no-deps notebooks notebook-packages list
+```
+
+Notebooks started after that have them, and nothing has to be restarted. A package that needs another version of one the server has is refused, and nothing
+changes. Only wheels are installed. On a server with no internet, put the wheel files in the same folder and begin the requirements file with
+`--no-index` and `--find-links /notebooks`. After an upgrade, Machines says when to run the command again.
+
+A server on its own can have added packages too: set `Graticula__Notebooks__Packages` on it and mount a folder there that the user 64198 may write.
+
+**On another computer.** The second machine is a machine of the site (§1.4). It needs the same store and `Graticula__SecretKey`, the same settings, `Graticula__Nodes=2`
+on both, and `Graticula__ServerDirectories` naming one shared path. Give the first `Graticula__Role=server` and the second `Graticula__Role=notebooks`. Do not list the second
+in Caddy's `reverse_proxy`: it answers its health and nothing else. Keep its port closed to everybody but the site's own machines.
+
+While no machine for notebooks is up, notebooks are refused with that reason, and scheduled ones wait.
+
 ---
 
 ## 2. Backup and restore

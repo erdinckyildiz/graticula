@@ -823,6 +823,11 @@ SERVER_SAYS = [
     "Python ended while a cell ran, and what the cells had named went with it. Start it again to go on.",
     "Sign in to run a notebook.",
     "A cell here cannot ask for input. Write the value in the cell, or in a cell whose values a run may set.",
+    # ADR-396: what a site says of the machines its notebooks run on.
+    "The packages added for notebooks were installed for another version of this server. An administrator installs them again with “graticula notebook-packages install”.",
+    "The server's own packages have changed since packages were added for notebooks; install them again with “graticula notebook-packages install”.",
+    "No machine that runs notebooks is up. An administrator sees the site's machines under Machines.",
+    "The server's Python, '{0}', does not answer.",
     "Running a notebook takes the privilege “Publish geoprocessing tools”, which lets a member run Python on this server. Ask an administrator for it.",
     "The cell did not stop when it was asked to, so its Python was ended.",
     "The cell needed more memory than the {0} MB a notebook is given.",

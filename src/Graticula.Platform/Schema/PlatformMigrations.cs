@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(176);
+    public static SchemaVersion ComponentSchemaVersion => new(177);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -204,7 +204,21 @@ public static class PlatformMigrations
         ALayerMayBeAGeodatabaseClassV174,
         ARasterFunctionMayBeRegisteredV175,
         ArcGisProSignsInToAPortalV176,
+        AMachineSaysWhatItRunsV177,
     ]);
+
+    /// <summary>
+    /// A machine of a site says what it is for, and what it offers notebooks — ADR-396: its role where it has one, and the packages,
+    /// the memory and the number of notebooks it runs at once.
+    /// </summary>
+    /// <remarks><b>Expand</b>: two nullable columns, written with the heartbeat; a node older than this neither writes nor reads them.</remarks>
+    private static Migration AMachineSaysWhatItRunsV177 => Migration.Expand(
+        new SchemaVersion(177),
+        "A machine of a site says its role and what it offers notebooks (ADR-396).",
+
+        "alter table site_node add column if not exists role text",
+
+        "alter table site_node add column if not exists notebooks text");
 
     /// <summary>
     /// ArcGIS Pro signs in to an Enterprise portal as <c>arcgispro</c>, which is a built-in app too — ADR-076 condition 3.

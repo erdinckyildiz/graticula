@@ -46817,7 +46817,7 @@ async function loadMachines() {
     throw e;
   }
   const all = machinesNow.machines || [];
-  const serving = all.filter(m => machineEffective(m).serving).length;
+  const serving = all.filter(m => m.role !== "notebooks" && machineEffective(m).serving).length;
 
   $("mcCount").textContent = all.length === 1
     ? (serving ? "1 machine, serving" : "1 machine, not serving")
@@ -46852,7 +46852,12 @@ async function loadMachines() {
       // Each separator inside the item before it, so a line breaks only after a dot, never before one.
       // ADR-012 phase 4: the schema its build reads, which is what decides whether a migration may remove anything.
       const reads = m.schema == null ? "older build" : `schema ${num(m.schema)}`;
-      const meta = [m.self ? "this machine" : "", `<code>${h(m.address)}</code>`, `version ${h(m.version)}`, reads]
+      // ADR-396: what it is for, where it does not do everything, and how many notebooks of what size it runs.
+      const notebooks = m.notebooks && m.status === "up"
+        ? `<div class="rowmeta">${GraticulaI18n.t("Notebooks: {0} at once, {1} MB each", num(m.notebooks.sessions), num(m.notebooks.memoryMegabytes))}</div>${
+          m.notebooks.note ? `<div class="rowmeta bad-inline">${h(m.notebooks.note)}</div>` : ""}` : "";
+      const meta = [m.self ? "this machine" : "", `<code>${h(m.address)}</code>`, `version ${h(m.version)}`, reads,
+        m.role === "notebooks" ? "for notebooks only" : m.role === "server" ? "runs no notebooks" : ""]
         .filter(Boolean)
         .map((x, i, a) => `<span class="mcmeta">${x}${i < a.length - 1 ? `<span class="sep" aria-hidden="true">·</span>` : ""}</span>`)
         .join(" ");
@@ -46860,7 +46865,7 @@ async function loadMachines() {
       return `<tr data-mc="${h(m.name)}">
         <td class="name" translate="no"><b translate="no">${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
         <td data-l="Status"><span>${status}</span></td>
-        <td data-l="Runs"><span class="rowmeta">${runs.length ? h(runs.join(", ")) : "None of the site's jobs"}</span></td>
+        <td data-l="Runs"><span class="rowmeta">${runs.length ? h(runs.join(", ")) : m.role === "notebooks" ? "" : "None of the site's jobs"}</span>${notebooks}</td>
         <td class="act mcacts">${acts}</td>
       </tr>`;
     }).join("");
@@ -46890,8 +46895,8 @@ async function loadMachines() {
     // warned above the table, where it is read before anything else (design review, third pass).
     const dirs = machinesNow.directories;
     if (dirs?.shared && !(dirs.unseen || []).length) {
-      note.innerHTML += ` Uploads, exports, backups and the tile cache are in the site's server directories at
-        <code>${h(dirs.path)}</code>, shared by every machine that is up.`;
+      note.innerHTML += ` Every machine that is up shares one place for uploads, exports, backups and the tile cache:
+        <code>${h(dirs.path)}</code>`;
     }
   }
 

@@ -45,21 +45,20 @@ internal static class NotebookEndpoints
         Results.Json(new { error = new { code = status, message, details = Array.Empty<string>() } }, statusCode: status);
 
     /// <summary>Whether the caller may run Python here, and if not, why.</summary>
-    internal static string? MayNot(HttpContext context)
-    {
-        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+    internal static async Task<string?> MayNotAsync(HttpContext context, CancellationToken cancellation) =>
+        MayNot(context.Features.Get<RequestPrincipal>()!)
+            ?? (await context.RequestServices.GetRequiredService<NotebookMachines>().SiteAsync(cancellation).ConfigureAwait(false)).Why;
 
-        return current.Principal.IsAnonymous ? "Sign in to run a notebook."
+    private static string? MayNot(RequestPrincipal current) =>
+        current.Principal.IsAnonymous ? "Sign in to run a notebook."
             : !current.Authorization.Allows(Privilege.ContentPublishTools)
                 ? "Running a notebook takes the privilege “Publish geoprocessing tools”, which lets a member run Python on this server. Ask an administrator for it."
-            : context.RequestServices.GetRequiredService<ToolSettings>().Refusal is { } cannot ? cannot
             : null;
-    }
 
     private static async Task<IResult> AboutAsync(HttpContext context, INotebookStore notebooks, CancellationToken cancellation)
     {
-        NotebookSettings settings = context.RequestServices.GetRequiredService<NotebookSettings>();
-        ToolSettings tools = context.RequestServices.GetRequiredService<ToolSettings>();
+        (NotebookOffer? offer, string? cannot) = await context.RequestServices.GetRequiredService<NotebookMachines>().SiteAsync(cancellation).ConfigureAwait(false);
+        string? why = MayNot(context.Features.Get<RequestPrincipal>()!) ?? cannot;
         Principal me = context.Features.Get<RequestPrincipal>()!.Principal;
         List<object> open = [];
 
@@ -77,12 +76,15 @@ internal static class NotebookEndpoints
 
         return Results.Json(new
         {
-            mayRun = MayNot(context) is null,
-            why = MayNot(context),
-            idleMinutes = settings.Idle.TotalMinutes,
-            runMinutes = settings.Longest.TotalMinutes,
-            memoryMegabytes = tools.MemoryBytes / (1024 * 1024),
-            sessions = settings.Sessions,
+            mayRun = why is null,
+            why,
+            idleMinutes = offer?.IdleMinutes,
+            runMinutes = offer?.RunMinutes,
+            memoryMegabytes = offer?.MemoryMegabytes,
+            sessions = offer?.Sessions,
+            // ADR-396 §5.4: what a cell may import, to whoever may run one.
+            python = why is null ? offer?.Python : null,
+            packages = why is null ? offer?.Packages.Select(p => new { name = p.Name, version = p.Version }) : null,
             perMember = NotebookSettings.PerMember,
             open,
         });
@@ -150,7 +152,7 @@ internal static class NotebookEndpoints
 
     private static async Task<IResult> OpenAsync(HttpContext context, string id, INotebookStore notebooks, JobSignal signal, CancellationToken cancellation)
     {
-        if (MayNot(context) is { } not)
+        if (await MayNotAsync(context, cancellation).ConfigureAwait(false) is { } not)
         {
             return Refuse(403, not);
         }
@@ -236,7 +238,8 @@ internal static class NotebookEndpoints
 
     private static async Task<IResult> RunCellsAsync(HttpContext context, string id, INotebookStore notebooks, CancellationToken cancellation)
     {
-        if (MayNot(context) is { } not)
+        // Not whether a machine would take another notebook: this one is open, and a machine under maintenance keeps the ones it has.
+        if (MayNot(context.Features.Get<RequestPrincipal>()!) is { } not)
         {
             return Refuse(403, not);
         }
@@ -343,7 +346,7 @@ internal static class NotebookEndpoints
 
     private static async Task<IResult> RunAsync(HttpContext context, string id, INotebookStore notebooks, IAuditLog audit, CancellationToken cancellation)
     {
-        if (MayNot(context) is { } not)
+        if (await MayNotAsync(context, cancellation).ConfigureAwait(false) is { } not)
         {
             return Refuse(403, not);
         }

@@ -6,7 +6,7 @@
 | **Confidence** | `HIGH` on running cells (measured on a local server) · `MEDIUM` on the ArcGIS side of it, which no ArcGIS client has used · `MEDIUM` on §5.9 |
 | **Decided** | 2026-12-29, under the owner's instruction to close every capability missing against ArcGIS Enterprise 12.2 (*"Hepsini sırayla yap"*). The choices of §5.9 are ours; the owner confirmed them on 2026-12-30. |
 | **Supersedes** | — |
-| **Superseded by** | — |
+| **Superseded by** | — (amended by [ADR-396](ADR-396-notebooks-may-run-on-a-machine-of-their-own.md): a machine for notebooks, and packages an administrator adds) |
 
 ---
 

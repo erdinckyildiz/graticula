@@ -617,8 +617,26 @@
       ["Restart", () => restart(false), { off: off || !mayRun() }],
       ["Restart and run all", () => restart(true), { off: !mayRun() }],
       ["Shut down", shutDown, { off }],
+      state.about && state.about.packages && state.about.packages.length ? ["Packages", packagesDialog] : null,
     ];
   };
+  /** What a cell may import where notebooks run (ADR-396): the server's own packages and the ones an administrator added. */
+  function packagesDialog() {
+    const all = state.about.packages, count = el("p.nbHint", { role: "status" }), list = el("ul.nbPackages", { tabindex: "0", "aria-label": "Packages" });
+    const find = el("input", { type: "search", id: "nbPackageFind", autocomplete: "off", spellcheck: "false" });
+    const draw = () => {
+      const words = find.value.trim().toLowerCase(), some = all.filter(p => p.name.toLowerCase().includes(words));
+      list.replaceChildren(...some.map(p => el("li", { translate: "no" }, el("b", {}, p.name), el("span", { dir: "ltr" }, p.version))));
+      list.hidden = !some.length;
+      count.textContent = some.length ? t("{0} of {1} packages", some.length, all.length) : t("No package here has that in its name.");
+    };
+    find.addEventListener("input", draw);
+    draw();
+    dialog(t("Packages of Python {0}", state.about.python), [
+      el("p.nbHint", {}, "A cell may import any of these. An administrator can add others."),
+      el("div.nbField", {}, el("label", { for: "nbPackageFind" }, "Find a package"), find), count, list], []);
+    find.focus();
+  }
 
   function insert(type, source = "", where = state.chosen) {
     const c = N.insert(state.doc, type, where ?? undefined, source);

@@ -60,6 +60,9 @@ internal sealed partial class SiteNode : BackgroundService
         "Port", "Listen", "HostName", "NodeName", "StatePath", "CertificatePath", "CertificatePassword", "PlatformStore",
         "MaintenanceStore", "SecretKey", "SecretKeyVersion", "TileCachePath", "ImportScratchPath", "TileExportPath",
         "GeoParquetRoot", "ServerDirectories", "ProPublishCaptureDirectory", "CommonPasswordFile",
+
+        // ADR-396: what a machine is for, and how many notebooks of what size it runs.
+        "Role", "Notebooks",
     };
 
     private readonly NpgsqlDataSource _store;
@@ -72,6 +75,7 @@ internal sealed partial class SiteNode : BackgroundService
     private readonly ILogger<SiteNode> _log;
     private readonly IReadOnlyDictionary<string, string> _settings;
     private readonly string _keyCheck;
+    private readonly MachineRole _role;
     private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
     private volatile string _state = "started";
     private volatile bool _warm;
@@ -110,6 +114,7 @@ internal sealed partial class SiteNode : BackgroundService
         _pinned = pinned;
         _log = log;
         Name = NameOf(configuration, settings);
+        _role = MachineRoles.Read(configuration);
         string host = settings.ListenAddress.Equals(System.Net.IPAddress.Any) ? settings.HostName : settings.ListenAddress.ToString();
         Address = string.Create(CultureInfo.InvariantCulture, $"{(settings.RequireHttps ? "https" : "http")}://{host}:{settings.Port}");
         _settings = AgreedSettings(configuration);
@@ -306,7 +311,7 @@ internal sealed partial class SiteNode : BackgroundService
             }
 
             _registered = true;
-            _singletons.Paused = Draining;
+            _singletons.Paused = Draining || _role == MachineRole.Notebooks;
             Joined(_log, Name, _state);
             return null;
         }
@@ -423,7 +428,7 @@ internal sealed partial class SiteNode : BackgroundService
     {
         bool was = Draining;
         _state = state;
-        _singletons.Paused = Draining;
+        _singletons.Paused = Draining || _role == MachineRole.Notebooks;
 
         if (Draining && !was)
         {
@@ -599,6 +604,12 @@ internal sealed partial class SiteNode : BackgroundService
         }
     }
 
+    /// <summary>What this machine offers notebooks now — ADR-396 §5.4, set in <c>Program</c>; kept in its row with each heartbeat.</summary>
+    public Func<string?>? Notebooks { get; set; }
+
+    /// <summary>Writes this machine's row now, out of turn, because what it says of itself changed; nothing before it has joined.</summary>
+    public Task SayAsync(CancellationToken cancellation) => _registered ? BeatAsync(cancellation) : Task.CompletedTask;
+
     private async Task BeatAsync(CancellationToken cancellation)
     {
         string state;
@@ -608,12 +619,14 @@ internal sealed partial class SiteNode : BackgroundService
         // the announcement closes at its next heartbeat — and, since the restore waits for every node's heartbeat after
         // its marker, before the restore goes on. No query of its own: one primary-key lookup inside this one.
         await using (NpgsqlCommand beat = _store.CreateCommand(
-            "update site_node set last_seen = now(), leads = @leads, ready = @ready where name = @name "
+            "update site_node set last_seen = now(), leads = @leads, ready = @ready, role = @role, notebooks = @notebooks where name = @name "
             + "returning configured_state, " + RestoreGate.LiveMarkerSql))
         {
             beat.Parameters.AddWithValue("name", Name);
             beat.Parameters.AddWithValue("leads", _singletons.Held.ToArray());
             beat.Parameters.AddWithValue("ready", _warm && !Draining);
+            beat.Parameters.Add(new NpgsqlParameter("role", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)MachineRoles.Word(_role) ?? DBNull.Value });
+            beat.Parameters.Add(new NpgsqlParameter("notebooks", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)Notebooks?.Invoke() ?? DBNull.Value });
             await using NpgsqlDataReader read = await beat.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
 
             bool found = await read.ReadAsync(cancellation).ConfigureAwait(false);

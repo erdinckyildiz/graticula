@@ -60,6 +60,8 @@ internal static class SiteEndpoints
             machines = [];
         }
 
+        IReadOnlyDictionary<string, MachinePart> parts = await SiteNodes.PartsAsync(store, cancellation).ConfigureAwait(false);
+
         IReadOnlyList<(string Node, bool Seen)> checkedDirectories = node.Registered
             ? await node.CheckDirectoriesAsync(cancellation).ConfigureAwait(false)
             : [];
@@ -107,6 +109,11 @@ internal static class SiteEndpoints
                 leads = m.Leads,
                 schema = m.Schema,
                 self = m.Name == node.Name,
+                // ADR-396: null for a machine that does everything.
+                role = parts.GetValueOrDefault(m.Name)?.Role,
+                notebooks = parts.GetValueOrDefault(m.Name)?.Notebooks is { } offer
+                    ? new { sessions = offer.Sessions, memoryMegabytes = offer.MemoryMegabytes, packages = offer.Packages.Count, note = offer.Refusal ?? offer.Note }
+                    : null,
             }),
         });
     }
@@ -203,6 +210,9 @@ internal sealed record Machine(
     string Name, string Address, string Version, DateTimeOffset StartedAt, DateTimeOffset LastSeen, bool Up,
     string ConfiguredState, bool Ready, IReadOnlyList<string> Leads, int? Schema = null);
 
+/// <summary>What a machine is for, and what it offers notebooks, as its row says — ADR-396.</summary>
+internal sealed record MachinePart(string? Role, Notebooks.NotebookOffer? Notebooks);
+
 /// <summary>Reading the site's machines — ADR-012.</summary>
 internal static class SiteNodes
 {
@@ -212,6 +222,25 @@ internal static class SiteNodes
         && n > 0
             ? n
             : 1;
+
+    /// <summary>
+    /// Each machine's role and what it offers notebooks, by name — ADR-396. Apart from <see cref="ReadAsync(NpgsqlDataSource, CancellationToken)"/>,
+    /// which the migrate command of a newer build runs over a store that has neither column yet.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, MachinePart>> PartsAsync(NpgsqlDataSource store, CancellationToken cancellation)
+    {
+        Dictionary<string, MachinePart> parts = new(StringComparer.Ordinal);
+        await using NpgsqlCommand read = store.CreateCommand("select name, role, notebooks from site_node");
+        await using NpgsqlDataReader row = await read.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+
+        while (await row.ReadAsync(cancellation).ConfigureAwait(false))
+        {
+            parts[row.GetString(0)] = new MachinePart(
+                row.IsDBNull(1) ? null : row.GetString(1), row.IsDBNull(2) ? null : Notebooks.NotebookOffer.From(row.GetString(2)));
+        }
+
+        return parts;
+    }
 
     /// <summary>Every machine, the ones that are up first.</summary>
     public static async Task<IReadOnlyList<Machine>> ReadAsync(NpgsqlDataSource store, CancellationToken cancellation)

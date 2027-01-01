@@ -81,6 +81,14 @@ public static class Program
                                           makePrimary). Refuses while a primary is
                                           reachable.
 
+          graticula notebook-packages install <requirements file>
+          graticula notebook-packages list
+                                          Add Python packages to the ones notebooks
+                                          come with, into the folder that
+                                          Graticula:Notebooks:Packages names (ADR-396),
+                                          and list what a notebook may import. Needs no
+                                          other configuration.
+
           graticula tools symbology-migrate [--apply]
                                          Rewrite every stored MapLibre symbology
                                          document as CIM (ADR-052 §3.9). Reports
@@ -191,9 +199,19 @@ public static class Program
             return await Tools.MigrationPlan.RunAsync(args, Console.Out, CancellationToken.None).ConfigureAwait(false);
         }
 
+        // <b>The packages notebooks may import beside the server's own — ADR-396 §5.3.</b> It needs neither the store nor the key: it makes a
+        // folder, which the machine that runs notebooks reads.
+        if (args is ["notebook-packages", ..])
+        {
+            return await Notebooks.NotebookPackages.RunAsync(
+                args, new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory).AddJsonFile("appsettings.json", optional: true).AddEnvironmentVariables().Build(),
+                Console.Out, CancellationToken.None).ConfigureAwait(false);
+        }
+
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
         HostSettings settings;
+        MachineRole role;
         Graticula.Host.Geocoding.GeocoderSettings? geocoding;
         Graticula.Host.Routing.RoutingSettings? routing;
         Graticula.Host.Geocoding.LocatorSettings locators;
@@ -218,6 +236,9 @@ public static class Program
         try
         {
             settings = HostSettings.Read(builder.Configuration);
+
+            // ADR-396: what this machine of a site is for.
+            role = MachineRoles.Read(builder.Configuration);
 
             // ADR-319 §5.3: the newest timeline this node has seen of a primary-and-standby store, remembered across a
             // restart, before any pool opens a connection.
@@ -642,9 +663,13 @@ public static class Program
         builder.Services.AddSingleton(services => Notebooks.NotebookSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddSingleton<Graticula.Platform.Catalog.INotebookStore>(services =>
             new PostgresNotebookStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(services => new Notebooks.NotebookMachines(
+            role, services.GetRequiredService<ToolSettings>(), services.GetRequiredService<Notebooks.NotebookSettings>(),
+            services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<ILogger<Notebooks.NotebookMachines>>()));
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<Notebooks.NotebookRunner>(
                 services,
+                role,
                 services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
 
         // ADR-388: the entities and relationships of knowledge graphs.
@@ -882,7 +907,7 @@ public static class Program
         builder.Services.AddKeyedSingleton<Graticula.Platform.Jobs.IJobStore>(
             JobPool,
             (services, _) => new PostgresJobStore(
-                services.GetRequiredKeyedService<NpgsqlDataSource>(JobPool)));
+                services.GetRequiredKeyedService<NpgsqlDataSource>(JobPool), kind => MachineRoles.Takes(role, kind)));
 
         // <b>A second port over the same store, and the split is deliberate</b> — see
         // IMemberDirectory. Every request touches IIdentityStore to authenticate; only
@@ -1057,14 +1082,18 @@ public static class Program
                     MaxPoolSize = 2,
                     ApplicationName = PoolNames.Of(PoolNames.Webhooks),
                 }.ConnectionString)));
-        builder.Services.AddHostedService(services => new WebhookDeliverer(
-            new PostgresWebhookStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)),
-            services.GetRequiredService<WebhookSignal>(),
-            services.GetRequiredService<SecretProtector>(),
-            services.GetRequiredService<IRoleGrants>(),
-            services.GetRequiredService<HostSettings>(),
-            services.GetRequiredService<TimeProvider>(),
-            services.GetRequiredService<ILogger<WebhookDeliverer>>()));
+        // ADR-396: a machine for notebooks leaves the site's other work to the others.
+        if (role != MachineRole.Notebooks)
+        {
+            builder.Services.AddHostedService(services => new WebhookDeliverer(
+                new PostgresWebhookStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)),
+                services.GetRequiredService<WebhookSignal>(),
+                services.GetRequiredService<SecretProtector>(),
+                services.GetRequiredService<IRoleGrants>(),
+                services.GetRequiredService<HostSettings>(),
+                services.GetRequiredService<TimeProvider>(),
+                services.GetRequiredService<ILogger<WebhookDeliverer>>()));
+        }
 
         // ADR-341 §5.8: outermost, so a row written during an MCP tool call says so to the store and to the webhook alike.
         builder.Services.AddSingleton<Graticula.Host.Mcp.McpPipeline>();
@@ -1310,6 +1339,15 @@ public static class Program
         // the host was disposed left the critical line in that queue. An operator would have seen the exit code and not
         // the reason. Disposing flushes every logger provider.
         await using WebApplication app = builder.Build();
+
+        // ADR-396: a machine for notebooks answers its health and nothing else. Before the capture below, so what its notebooks ask of the
+        // server in this process is still answered.
+        if (role == MachineRole.Notebooks)
+        {
+            app.Use((context, next) => MachineRoles.NotebooksOnlyAsync(context, () => next(context)));
+        }
+
+        app.Services.GetRequiredService<SiteNode>().Notebooks = () => app.Services.GetRequiredService<Notebooks.NotebookMachines>().Offer?.Json();
 
         // <b>ADR-341: the whole pipeline, captured before anything else is added to it</b>, so an MCP tool's request runs
         // through exactly what the listener's requests run through. First, or a middleware registered before it is skipped.
