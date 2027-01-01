@@ -171,8 +171,9 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     var working by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     fun dirty() = state.changed()
-    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save().also(app.mark)) }
     fun dropDraft() { app.store.drafts(form.id).filter { it.file.nameWithoutExtension == draftName }.forEach { app.store.discard(it) } }
+    /** What was taken back leaves no draft behind: it would be sent later as the answer. */
+    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save().also(app.mark)) else dropDraft() }
     /** The form's own rules, over the answers as they are now. */
     suspend fun calculate(): Boolean {
         val of = app.rules ?: return true
@@ -265,7 +266,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (app.account.signedIn) {
-                Text(t("Signed in as {0}", app.account.username) + (app.account.role?.let { " · " + t(it) } ?: ""), color = Muted, fontSize = 13.sp)
+                Text(com.graticula.mobile.joined(t("Signed in as {0}", app.account.username), app.account.role?.let { t(it) }), color = Muted, fontSize = 13.sp)
             }
             unread?.let { Text(it, color = Bad, fontSize = 14.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             Nodes(ctx, state.root, form.root.body)

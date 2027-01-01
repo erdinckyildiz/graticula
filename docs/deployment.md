@@ -1317,7 +1317,19 @@ that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-run
   concerns their version. System › General turns off only this; `GRATICULA_ANNOUNCEMENTS_URL` names a copy of the file
   inside a closed network.
 
-## 11. Graticula Field: where people in the field are
+## 11. Graticula Field: the app for people in the field
+
+### Maps and collecting
+
+[ADR-399](adr/ADR-399-graticula-field-opens-maps-and-collects-on-them.md). There is nothing to turn on. A member who signs in to the app sees the
+web maps they may open, and may add, change or delete on a map whatever the server lets them in Studio.
+
+1. Make the web map in Map Viewer and share it with the people who are to collect on it. The layer must allow editing.
+2. Give the layer a form there if its plain fields are not enough. Where a Graticula Form publishes to the layer, the app offers that form.
+3. Install the app (step 4 below). The phone needs a current *Android System WebView*, and a connection to open a map. An open map goes on
+   without one, and what was collected is sent when the connection is back.
+
+### Where people are
 
 [ADR-398](adr/ADR-398-graticula-field-starts-with-location-sharing.md). Where somebody is at work is personal data. Find out what the
 law requires of your organization, and tell the people concerned, before you turn this on.

@@ -88,7 +88,11 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
                             else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.semantics { contentDescription = t("You are sharing your location") })
                         }) { Icon(tab.icon, null) }
                     },
-                    label = { Text(t(tab.word), textAlign = TextAlign.Center) },
+                    label = {
+                        // Three words share the width: with very large letters they stop growing before one of them breaks.
+                        val large = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        Text(t(tab.word), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = (12f * minOf(1f, 1.5f / large)).sp)
+                    },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = AccentSoft, unselectedIconColor = Muted, unselectedTextColor = Muted),
                 )
             }
@@ -135,8 +139,11 @@ private fun MapsTab(at: MainActivity) {
     }
     val shown = list.filter { m -> find.isBlank() || listOf(m.title, m.owner, m.snippet ?: "").any { it.contains(find.trim(), ignoreCase = true) } }
 
+    // What is said above the list comes into view, and not above its first map.
+    val lines = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(problem) { if (problem != null && lines.firstVisibleItemIndex <= 2) lines.scrollToItem(0) }
     Pulled(busy, { turn++ }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = lines, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.size > 7) item(key = "find") { OutlinedTextField(find, { find = it }, label = { Text(t("Find a map")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
             problem?.let { item(key = "problem") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, if (ended) Bad else Muted); if (ended) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } else OutlinedButton(onClick = { turn++ }) { Text(t("Try again")) } } } }
             if (!busy && problem == null && list.isEmpty()) item(key = "none") { Box1 { Text(t("No maps yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("The web maps you may open appear here. They are made in Studio."), color = Muted) } }
@@ -212,7 +219,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (k.message.isNotEmpty() && k.json.has("answers") && !app.store.arrived(k) && mapOf(k) != null) TextButton(onClick = { app.store.reopen(k)?.let { open(k, it); app.collectedChanged() } }) { Text(t("Correct")) }
-                        TextButton(onClick = { discarding = k }, enabled = !busy) { Text(if (k.json.optBoolean("deletes")) t("Cancel deletion") else t("Delete record"), color = Bad) }
+                        TextButton(onClick = { discarding = k }, enabled = !busy) { Text(if (k.json.optBoolean("deletes")) t("Cancel deletion") else t("Delete record"), color = if (k.json.optBoolean("deletes")) Accent else Bad) }
                     }
                 }
             }
@@ -260,7 +267,7 @@ private fun Record(k: Store.Kept, at: Long, more: @Composable ColumnScope.() -> 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         val what = if (k.json.optBoolean("deletes")) t("Deleted") else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) t("Changed") else if (k.json.has("layers")) t("Added") else null
         Text(k.json.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
-        Text(listOfNotNull(what, mapOf(k)?.title, moment(at)).joinToString(" · "), color = Muted, fontSize = 14.sp)
+        Text(joined(what, mapOf(k)?.title, moment(at)), color = Muted, fontSize = 14.sp)
         more()
     }
 }

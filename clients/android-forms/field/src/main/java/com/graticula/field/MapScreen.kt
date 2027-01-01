@@ -129,6 +129,7 @@ private fun rememberPosition(may: Boolean): Seen {
 fun MapScreen(at: MainActivity, open: OpenMap) {
     val app = at.app
     val context = LocalContext.current
+    val keys = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val host = remember { MapHost(at, app, open.item) }
     DisposableEffect(Unit) { onDispose { host.end() } }
@@ -255,6 +256,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     fun replace(layer: String, title: String, now: String, answer: (String) -> Unit) {
         val l = host.layers.firstOrNull { it.id == layer }
         if (l == null) { say(t("The map is not open yet.")); return }
+        keys.clearFocus()
         place(Placing(Offer(l, title, null, null), answer = answer))
         com.graticula.forms.Vertices.parse(now).firstOrNull()?.let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) }
     }

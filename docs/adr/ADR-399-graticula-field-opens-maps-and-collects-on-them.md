@@ -44,8 +44,8 @@ Measured 2027-01-01 on the Android emulator (Android 15) against the dev server,
 |---|---|
 | A map's symbols, types and pop-ups are Studio's | the map opened on the phone; a pole's type is read as *Ahşap direk*, not as its number |
 | A point with a form whose Arcade asks a question only for a damaged pole | the question appeared and was required; the pole was stored at the place under the cross |
-| What is collected without a connection arrives by itself, once each | an edit, a line of three corners and a Graticula Form kept in aeroplane mode, drawn on the map as waiting; connected again, all three were there within 10 s, each once |
-| The work survives the app | killed with three corners placed: the map opened again with the three corners; killed with the form just open: the record was among the drafts, and was sent from there |
+| What is collected without a connection arrives by itself, once each | an edit, a line of three points and a Graticula Form kept in aeroplane mode, drawn on the map as waiting; connected again, all three were there within 10 s, each once |
+| The work survives the app | killed with three points of an area placed: the map opened again with the three points; killed with the form just open: the record was among the drafts, and was sent from there |
 | A point is moved without a form | the pole's stored place is the one under the cross and its other columns are as they were |
 | A refusal is read and can be answered | a feature changed without a connection and deleted by somebody else meanwhile: the app says it is no longer there; its deletion, asked for twice, is counted as done |
 | A lost connection does not empty the map | deleting without a connection hides that feature only; given up before it was sent, the feature is drawn again |
@@ -71,7 +71,11 @@ Tapping shows each feature found under the finger in a sheet, as the map's pop-u
 
 Both kinds open in the same filler, which is now a module of its own (`:fill`) beside the one the two apps already shared. A layer's own form is the one the web map carries, or, without one, its editable fields. The page writes either as a Graticula Form and the app reads it as it reads any other.
 
-The place is given first, on the map: the map is moved until the cross in its middle is on it, or the phone's own position is used. A line or an area is placed corner by corner. The form then opens with the place in it.
+The place is given first, on the map: the map is moved until the cross in its middle is on it, or the phone's own position is used. A tap moves the map so that the cross is where the finger was. A line or an area is placed point by point. The form then opens with the place in it, and a point can be given again from there: the form waits behind the map with its answers.
+
+A position of the phone older than 15 s is where the phone was, not where it is. It is drawn grey and nothing can be placed at it, and after the phone was put away the app waits for a new one. A wrong place is the one mistake nobody at a desk would notice.
+
+Moving a point takes one press, so it can be undone with one.
 
 ### 5.3 A form's rules are calculated in one place
 
@@ -85,11 +89,11 @@ A change sends only what the person changed, so two people who change different 
 
 What the server refuses whole stays open with its answers, or goes back to the drafts with *Correct*. What arrived in part goes on from where it stopped. A change to a feature that is gone says so; the deletion of one that is gone has nothing left to do and counts as done.
 
-Corners placed and not finished are kept too. They are given up only when the person says so.
+Points placed and not finished are kept too. They are given up only when the person says so.
 
 ### 5.5 Without a connection
 
-What the map has read stays drawn. Tapping, adding, changing, moving and deleting go on. A change then starts from the row the map holds, and the place of a line or an area cannot be changed in it, because what is drawn may be thinner than what is stored. What waits is drawn dashed in orange where it will be, and a feature that waits to be moved or deleted is not drawn where it was.
+What the map has read stays drawn. Tapping, adding, changing, moving and deleting go on. A change then starts from the row the map holds, and the place of a line or an area cannot be changed in it, because what is drawn may be thinner than what is stored. What waits is drawn dashed in orange where it will be, and a feature that waits to be moved or deleted is not drawn where it was. A feature whose answers wait to be changed is drawn and read with the new ones, and its sheet says that they wait. Tapping what waits opens its record. Changing it again goes on with that record, so that one feature never has two.
 
 ### 5.6 Choices that were ours — `INFERRED`, for the owner to confirm
 
@@ -103,7 +107,7 @@ What the map has read stays drawn. Tapping, adding, changing, moving and deletin
 
 (e) A form whose rules cannot be calculated is not sent.
 
-(f) A place is given by moving the map under a cross, and not by tapping it.
+(f) A place is given by moving the map under a cross. A tap brings the map there and a button confirms it; a tap alone places nothing.
 
 ### 5.7 Not done
 
@@ -111,8 +115,8 @@ What the map has read stays drawn. Tapping, adding, changing, moving and deletin
 - Related records, and the charts and pictures of a pop-up. The sheet says how many it leaves out.
 - A form's rule that reads another layer. The form says which it could not read.
 - More than one photo in one saving; a second is added by changing the feature again.
-- Changing the shape of a line or an area with more than one part or more than 60 corners. Its answers can be changed.
-- Recording corners by walking, without pressing for each.
+- Changing the shape of a line or an area with more than one part or more than 60 points. Its answers can be changed.
+- Recording points by walking, without pressing for each.
 - Tables, which have no place on the map.
 - A position from an external receiver.
 - iOS, and distribution in a store (ADR-398 §5.7).

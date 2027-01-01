@@ -100,7 +100,7 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
             primary = Accent, onPrimary = Color.White, primaryContainer = AccentSoft, onPrimaryContainer = Ink,
             secondaryContainer = AccentSoft, onSecondaryContainer = Ink,
             background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
-            surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
+            surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line, inversePrimary = Color(0xFF9CC3FF),
             // Sheets, dialogs and menus are white, as the cards are.
             surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, error = Bad,
         ),
@@ -116,6 +116,9 @@ fun OutlinedButton(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) = androidx.compose.material3.OutlinedButton(onClick, modifier, enabled, shape, androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Ink), border = border, contentPadding = contentPadding, content = content)
+
+/** Short facts on one line, each kept whole: beside a name in the other writing direction a date would otherwise fall apart. */
+fun joined(vararg parts: String?): String = parts.filterNotNull().joinToString(" · ") { "\u2068$it\u2069" }
 
 /** What a button says, with a turning circle beside it while it works: a screen reader still has words to read. */
 @Composable

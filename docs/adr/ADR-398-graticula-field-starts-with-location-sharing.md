@@ -15,7 +15,7 @@
 The owner asked on 2027-01-01 for something like ArcGIS Field Maps, for instance a *Graticula Field Tracker*. They accepted this answer the same day: one Android app, **Graticula Field**, in three steps, and not one app for each.
 
 1. People in the field share where they are, and whoever is meant to see it does. **This record.**
-2. The app shows a map and collects data, with the forms of [ADR-363](ADR-363-graticula-forms-has-a-native-android-app.md).
+2. The app shows a map and collects data, with the forms of [ADR-363](ADR-363-graticula-forms-has-a-native-android-app.md). *(Since 2027-01-01, [ADR-399](ADR-399-graticula-field-opens-maps-and-collects-on-them.md).)*
 3. It takes tasks ([ADR-286](ADR-286-field-maps-tasks-are-turned-on-in-studio.md)) and offline areas ([ADR-288](ADR-288-offline-sync-is-in.md)).
 
 ArcGIS Field Maps works against this server already, and stays supported. Where somebody was is personal data about an employee. That decides more of this record than the map does.
