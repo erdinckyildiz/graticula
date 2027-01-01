@@ -41540,7 +41540,7 @@
 "webmap.js:6756"
 ],
 "The map has no such layer.": [
-"field-map.js:147"
+"field-map.js:154"
 ],
 "The map image is one picture, drawn by this server, so it has no features to read here. Features reads them.": [
 "view.js:1338"
@@ -44824,7 +44824,7 @@
 "contingent.js:445"
 ],
 "This feature is no longer there.": [
-"field-map.js:151"
+"field-map.js:158"
 ],
 "This feature names no picture and has none attached.": [
 "oriented-source.js:87"
