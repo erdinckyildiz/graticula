@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2027-01-01 |
 | **Supersedes** | — |
@@ -92,7 +92,7 @@ When no machine that runs notebooks is up, the page says that instead of waiting
 
 A machine under maintenance keeps the notebooks it has and takes no other.
 
-### 5.5 Choices that are ours (`INFERRED`, for the owner to confirm)
+### 5.5 Choices that were ours, confirmed by the owner on 2027-01-01
 
 (a) No image of its own, though the recommendation the owner approved named one: the same image with a role does the work, and there is one thing to upgrade.
 
@@ -136,5 +136,6 @@ ADR-012 (the site's machines), ADR-223 (the sandbox and its fence), ADR-385 (not
 1. Two containers of the image on Linux run a notebook behind the fence, on the machine for notebooks, with an added package.
    **DISCHARGED 2027-01-01.** From `compose.yaml` and `compose.notebooks.yaml` on a fresh site (arm64 Linux): see §4.
 2. The owner confirms §5.5.
+   **DISCHARGED 2027-01-01.** The owner confirmed all four.
 3. A notebook that uses all the memory it is given leaves the map server answering as before, measured.
    **DISCHARGED 2027-01-01.** 43 fills in 20 s and no wrong answer: see §4.
