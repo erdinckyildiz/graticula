@@ -111,7 +111,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); front++; app.news.start(); if (signedIn) launch { runCatching { app.refreshTasks() } } }
+    override fun onPause() { super.onPause(); app.looked = false }
+    override fun onResume() { super.onResume(); app.looked = true; front++; app.news.start(); if (signedIn) launch { runCatching { app.refreshTasks() } } }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
@@ -125,7 +126,7 @@ class MainActivity : ComponentActivity() {
         signingIn = true
         signInError = null
         launch {
-            try { app.api.finishSignIn(uri); signedIn = true; front++; signIns++; app.news.start(); app.send(); app.deliverAll() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
+            try { app.api.finishSignIn(uri); signedIn = true; front++; signIns++; app.news.start(); if (app.areas.unfinished(all = true).isNotEmpty()) app.scope.launch { app.areas.goOn(all = true) }; app.send(); app.deliverAll() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
         }
     }
 
@@ -236,3 +237,6 @@ internal fun Box1(content: @Composable () -> Unit) = Card(Modifier.fillMaxWidth(
 
 @Composable
 internal fun Note(words: String, color: Color = Bad) = Text(words, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+
+/** The hour of today, or the day with it. */
+internal fun stamp(at: Long): String = if (java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()) hour(at) else moment(at)

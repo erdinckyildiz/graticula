@@ -22,7 +22,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -217,7 +222,20 @@ class FieldApp : Application(), HasNews {
         )
         if (prefs.getBoolean("tell", false)) LateService.ask(this)
         if (waiting().isNotEmpty()) LateService.ask(this, LateService.COLLECTED)
+        // What the end of the app cut off goes on. Unless it is the job itself that started the app: asking again would end it.
+        if (areas.unfinished().isNotEmpty() && !LateService.pending(this)) LateService.areas(this)
+        net.value = connected()
+        getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { net.value = true; if (areas.unfinished().isNotEmpty()) scope.launch { areas.goOn() } }
+            override fun onLost(network: android.net.Network) { net.value = false }
+        })
     }
+
+    private val net = MutableStateFlow(true)
+    /** Whether the phone has a network, as it changes. */
+    val online: StateFlow<Boolean> get() = net
+    /** Whether the app is in front of the person. */
+    @Volatile var looked = false
 
     /** Whether the phone has a network at all: what an area is for is when it has none. */
     fun connected(): Boolean = getSystemService(android.net.ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
@@ -437,15 +455,29 @@ class FieldNews(private val context: Context, account: Account, api: FieldApi) :
 
 /** Sends, once there is a connection, what was on the phone when sharing ended, and that it ended; and, as its other job, what was collected. */
 class LateService : JobService() {
-    private var work: Job? = null
+    private val work = java.util.concurrent.ConcurrentHashMap<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as FieldApp
-        work = app.scope.launch { val done = when (params.jobId) { COLLECTED -> app.deliverAll(); AREAS -> app.areas.goOn(); else -> app.send() }; jobFinished(params, !done) }
+        if (params.jobId == AREAS) { going = true; if (android.os.Build.VERSION.SDK_INT >= 34) setNotification(params, AreaNotice.ID, AreaNotice.going(app), JOB_END_NOTIFICATION_POLICY_REMOVE) else AreaNotice.show(app) }
+        work[params.jobId] = app.scope.launch { val done = when (params.jobId) { COLLECTED -> app.deliverAll(); AREAS -> areas(app); else -> app.send() }; if (params.jobId == AREAS) going = false; jobFinished(params, !done) }
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean { work?.cancel(); return true }
+    private suspend fun areas(app: FieldApp): Boolean {
+        val telling = app.scope.launch { app.areas.list.map { AreaNotice.of(app)?.let { a -> Triple(a.id, percent(a), a.problem) } }.distinctUntilChanged().collect { if (it != null) { AreaNotice.show(app); delay(500) } } }
+        try { return app.areas.goOn() } finally { withContext(NonCancellable) { telling.cancelAndJoin() }; AreaNotice.end(app) }
+    }
+
+    /** Ended by the person from the phone's own list of what runs: then it does not begin again by itself. */
+    override fun onStopJob(params: JobParameters): Boolean {
+        work.remove(params.jobId)?.cancel()
+        if (params.jobId != AREAS) return true
+        going = false
+        if (android.os.Build.VERSION.SDK_INT < 31 || params.stopReason != JobParameters.STOP_REASON_USER) return true
+        (application as FieldApp).areas.let { a -> a.unfinished().forEach { a.stop(it.id) } }
+        return false
+    }
 
     companion object {
         const val SHARED = 1
@@ -454,5 +486,15 @@ class LateService : JobService() {
         private fun jobs(c: Context) = c.getSystemService(JobScheduler::class.java)
         fun ask(c: Context, id: Int = SHARED) { jobs(c).schedule(JobInfo.Builder(id, ComponentName(c, LateService::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) }
         fun cancel(c: Context) = jobs(c).cancel(SHARED)
+        @Volatile private var going = false
+        fun pending(c: Context) = jobs(c).getPendingJob(AREAS) != null
+        /** The job beside the areas that are fetched. Asked for by the person, where Android knows such a thing: it is then not put off, nor ended after some minutes. */
+        fun areas(c: Context) {
+            if (going) return
+            fun job(asked: Boolean) = JobInfo.Builder(AREAS, ComponentName(c, LateService::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setBackoffCriteria(10_000, JobInfo.BACKOFF_POLICY_LINEAR).apply { if (asked) setUserInitiated(true) }.build()
+            // Not while the app is out of sight: then it is a job as any other.
+            if (android.os.Build.VERSION.SDK_INT >= 34 && runCatching { jobs(c).schedule(job(true)) }.getOrNull() == JobScheduler.RESULT_SUCCESS) return
+            jobs(c).schedule(job(false))
+        }
     }
 }

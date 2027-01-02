@@ -130,7 +130,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.on) Text(t("Sharing stops."))
                 if (s.on || s.waiting > 0) Text(t("Positions that could not be sent are deleted from this phone."))
-                if (app.areas.mine().isNotEmpty()) Text(t("The areas on this phone are deleted."))
+                app.areas.mine().let { a -> val size = Areas.size(a.sumOf { it.bytes }); if (a.size == 1) Text(t("The area on this phone ({0}) is deleted. To have it again you have to take it again.", size)) else if (a.isNotEmpty()) Text(t("The {0} areas on this phone ({1}) are deleted. To have them again you have to take them again.", a.size, size)) }
                 if (waiting > 0) Text(if (waiting == 1) t("1 record has not been sent. It stays on this phone until you sign in here again.") else t("{0} records have not been sent. They stay on this phone until you sign in here again.", waiting))
                 Text(t("You can sign in again at any time."))
             }
@@ -151,17 +151,23 @@ private fun MapsTab(at: MainActivity) {
     var away by remember { mutableStateOf(false) }
     var find by remember { mutableStateOf("") }
     var turn by remember { mutableIntStateOf(0) }
-    LaunchedEffect(turn, at.signIns) {
-        busy = true; problem = null; ended = false; away = false
-        try { list = app.api.maps().also(app::keepMaps) }
-        catch (e: Offline) { away = true; problem = (if (app.areas.mine().any { it.whole }) t("No connection. The areas on this phone open without one.") else t("No connection. Opening a map needs one; a map that is already open goes on working without it.")).takeIf { list.isNotEmpty() } ?: t("No connection. This map was not kept on this phone: it opens when you are connected.") }
-        catch (e: Refused) { ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
+    val online by app.online.collectAsStateWithLifecycle()
+    var pulled by remember { mutableIntStateOf(-1) }
+    // Read again when the connection comes or goes, quietly: nobody asked for it.
+    LaunchedEffect(turn, at.signIns, online) {
+        busy = list.isEmpty() || pulled != turn; pulled = turn
+        try { list = app.api.maps().also(app::keepMaps); problem = null; ended = false; away = false }
+        catch (e: Offline) { away = true; problem = (if (app.areas.mine().any { it.whole }) t("No connection. The areas on this phone open without one.") else t("No connection. Opening a map needs one; a map that is already open goes on working without it.")).takeIf { list.isNotEmpty() } ?: t("No connection. Your maps appear here when there is one.") }
+        catch (e: Refused) { away = false; ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
         busy = false
     }
     // Looked for quietly while there is no connection, so that the list does not say so longer than it is true.
-    LaunchedEffect(away) { while (away) { kotlinx.coroutines.delay(5_000); runCatching { app.api.maps() }.onSuccess { list = it.also(app::keepMaps); problem = null; away = false } } }
+    LaunchedEffect(away) { while (away) { kotlinx.coroutines.delay(15_000); runCatching { app.api.maps() }.onSuccess { list = it.also(app::keepMaps); problem = null; away = false } } }
     val every by app.areas.list.collectAsStateWithLifecycle()
     val areas = every.filter { it.who == app.person }
+    AreaNews(areas)
+    // An area taken again is shown in the card of the one whose place it takes.
+    val next = areas.mapNotNull { n -> n.instead?.let { it to n } }.toMap()
     val shown = list.filter { m -> find.isBlank() || listOf(m.title, m.owner, m.snippet ?: "").any { it.contains(find.trim(), ignoreCase = true) } }
 
     // What is said above the list comes into view, and not above its first map.
@@ -173,7 +179,7 @@ private fun MapsTab(at: MainActivity) {
             problem?.let { item(key = "problem") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, if (ended) Bad else Muted); if (ended) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } else OutlinedButton(onClick = { turn++ }) { Text(t("Try again")) } } } }
             if (!busy && problem == null && list.isEmpty()) item(key = "none") { Box1 { Text(t("No maps yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("The web maps you may open appear here. They are made in Studio."), color = Muted) } }
             if (list.isNotEmpty() && shown.isEmpty()) item(key = "nothing") { Text(t("No map matches."), color = Muted) }
-            if (areas.isNotEmpty()) { item(key = "here") { Heading(t("On this phone")) }; items(areas, key = { "area-" + it.id }) { AreaCard(at, it) }; if (shown.isNotEmpty()) item(key = "maps") { Heading(t("All maps")) } }
+            if (areas.isNotEmpty()) { item(key = "here") { Heading(t("On this phone")) }; items(areas.filter { n -> n.instead == null || areas.none { it.id == n.instead } }, key = { "area-" + it.id }) { AreaCard(at, it, next[it.id]) }; if (shown.isNotEmpty()) item(key = "maps") { Heading(t("All maps")) } }
             items(shown, key = { it.id }) { MapCard(app, it, away && areas.none { a -> a.whole && a.map.id == it.id }) { at.open = app.opening(it) } }
         }
     }
@@ -202,6 +208,7 @@ private fun MapCard(app: FieldApp, item: MapItem, away: Boolean, open: () -> Uni
             Column(Modifier.weight(1f)) {
                 Text(whole(item.title), color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 (item.snippet ?: item.owner).takeIf { it.isNotEmpty() }?.let { Text(it, color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                if (away) Text(t("Needs a connection"), color = Ink, fontSize = 14.sp)
             }
         }
     }

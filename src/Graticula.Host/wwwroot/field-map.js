@@ -49,7 +49,7 @@
   const dot = (radius, color, edge, width) => new ol.style.Circle({ radius, fill: fill(color), stroke: line(edge, width) });
   const lit = over(1000, new ol.style.Style({ stroke: line("#00b7ff", 5), fill: fill("rgba(0,183,255,.15)"), image: new ol.style.Circle({ radius: 13, stroke: line("#00b7ff", 4) }) }));
   const asked = over(995, new ol.style.Style({ stroke: line("#b3261e", 5), fill: fill("rgba(179,38,30,.15)"), image: dot(10, "#b3261e", "#fff", 3) }));
-  const edge = over(985, new ol.style.Style({ stroke: line("#1565d8", 2, [10, 8]) }));
+  const edge = over(985, [new ol.style.Style({ stroke: line("#fff", 6) }), new ol.style.Style({ stroke: line("#1565d8", 2.5, [10, 8]) })]);
   const waiting = over(990, new ol.style.Style({ stroke: line("#b45309", 4, [8, 6]), fill: fill("rgba(180,83,9,.15)"), image: dot(8, "#f59e0b", "#7c2d12", 2) }));
   const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, f.get("stale") ? "#7a8494" : "#1565d8", "#fff", 3) })));
   const sketch = over(1050, f => {
@@ -184,20 +184,23 @@
   }
   const taken = () => [...new Set([...ground, ...[...state.layers.values()].flatMap(l => l.parts)].map(templateOf).filter(Boolean))];
   const weights = new Map();
-  /** What one tile weighs there, from the middle one of each of the two closest zooms. */
+  /** What one tile weighs there: the mean of five places of the area, on each of the two closest zooms. */
   async function weight(extent, zoom) {
-    const middle = ol.extent.getCenter(extent), list = [];
-    for (const address of taken()) for (const z of [zoom, Math.max(0, zoom - 1)]) C.tilesIn([...middle, middle[0] + 1, middle[1] + 1], z, (at, x, y) => { if (at === z) list.push(address.replace("{z}", z).replace("{x}", x).replace("{y}", y)); });
-    const sizes = await Promise.all(list.map(u => weights.get(u) ?? fetchTile(u).then(b => { weights.set(u, b.byteLength); return b.byteLength; }, () => 0)));
-    return sizes.length ? Math.max(1500, sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0;
+    const list = new Set(), [x0, y0, x1, y1] = extent, places = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([u, v]) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v]);
+    for (const address of taken()) for (const at of places) for (const z of [zoom, Math.max(0, zoom - 1)]) C.tilesIn([...at, at[0] + 1, at[1] + 1], z, (here, x, y) => { if (here === z) list.add(address.replace("{z}", z).replace("{x}", x).replace("{y}", y)); });
+    const sizes = await Promise.all([...list].map(u => weights.get(u) ?? fetchTile(u).then(b => { weights.set(u, b.byteLength); return b.byteLength; }, () => 0)));
+    return sizes.length ? Math.max(200, sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0;
   }
-  /** The frame's distance from the map's edges: top, right, bottom, left. The zoom buttons of the app lie outside it. */
-  const inset = () => { const [w, h] = map.getSize(); return [h * 0.05, w * 0.08, h * 0.05, w * 0.08]; };
+  /** The frame's distance from the map's edges: top, right, bottom, left. The app's buttons are beside it, on the side where a line ends. */
+  const inset = () => { const [, h] = map.getSize(), rtl = document.documentElement.classList.contains("right"); return [h * 0.05, rtl ? 16 : 76, h * 0.05, rtl ? 76 : 16]; };
   function placeFrame() { const [top, right, bottom, left] = inset(); Object.assign($("frame").style, { top: `${top}px`, right: `${right}px`, bottom: `${bottom}px`, left: `${left}px` }); }
   function framed() {
     const [w, h] = map.getSize(), [top, right, bottom, left] = inset(), a = map.getCoordinateFromPixel([left, h - bottom]), b = map.getCoordinateFromPixel([w - right, top]);
     if (a && b) tell("framed", { extent: [...a, ...b], zoom: map.getView().getZoom() });
   }
+  let away = false;
+  /** Whether the middle of the map has left the area: there is nothing of it on the phone there, and the app says so. */
+  map.on("moveend", () => { const now = !!area && !ol.extent.containsCoordinate(area.extent, map.getView().getCenter()); if (now !== away) { away = now; tell("outside", { on: now }); } });
   map.on("change:size", () => { if (!$("frame").hidden) { placeFrame(); framed(); } });
 
   const point = (lon, lat) => ol.proj.fromLonLat([lon, lat]);
@@ -249,14 +252,30 @@
     },
     /** Another basemap under this map, tried out before it is taken; none puts back the map's own. */
     ground({ layers }) { state.own = state.own || state.ground; putGround(layers ? { baseMapLayers: layers } : state.own); return { ground: ground.some(l => templateOf(l)) || !ground.length, own: taken().length > 0 }; },
-    /** How much an area would be: tiles, a guess at their size, and the rows of each layer. */
-    async count({ extent, zoom }) {
-      const tiles = C.tilesIn(extent, zoom) * taken().length, rows = [];
-      await Promise.all([...state.layers.values()].filter(keeps).map(async l => {
-        const a = await readJson(`${l.url}/query?${G.params({ where: l.where || "1=1", ...within(extent), returnCountOnly: true, f: "json" })}`);
-        rows.push({ id: l.id, title: l.title, count: a.count || 0, photos: !!l.info.hasAttachments });
+    /** How much an area would be: for each closeness its tiles and a guess at their size, and the rows of each layer, in the map's order. */
+    async count({ extent, zooms }) {
+      const shown = [...state.layers.values()], own = taken().length;
+      const [levels, rows] = await Promise.all([
+        Promise.all(zooms.map(async zoom => { const tiles = C.tilesIn(extent, zoom) * own; return { zoom, tiles, bytes: Math.round(tiles * await weight(extent, zoom)) }; })),
+        Promise.all(shown.filter(keeps).map(async l => {
+          const a = await readJson(`${l.url}/query?${G.params({ where: l.where || "1=1", ...within(extent), returnCountOnly: true, f: "json" })}`);
+          return { id: l.id, title: l.title, count: a.count || 0, photos: !!l.info.hasAttachments };
+        })),
+      ]);
+      return { levels, rows: rows.reverse(), own: own > 0, left: shown.filter(l => !keeps(l) && l.kind !== "notes" && l.kind !== "table" && !mine(l)).map(l => l.title) };
+    },
+    /** How much the photos of the area would be: of the first five hundred features of each layer, and as much again for as many more as there are. */
+    async photos({ extent }) {
+      let count = 0, bytes = 0, all = true;
+      await Promise.all([...state.layers.values()].filter(l => keeps(l) && l.info.hasAttachments).map(async l => {
+        const ids = (await readJson(`${l.url}/query?${G.params({ where: l.where || "1=1", ...within(extent), returnIdsOnly: true, f: "json" })}`)).objectIds || [], some = ids.slice(0, 500), parts = [];
+        for (let i = 0; i < some.length; i += 100) parts.push(some.slice(i, i + 100));
+        const infos = (await Promise.all(parts.map(part => overWire(`${l.url}/queryAttachments?${G.params({ objectIds: part.join(","), f: "json" })}`)))).flatMap(a => a.attachmentGroups || []).flatMap(g => g.attachmentInfos || []).filter(i => /^image\//.test(i.contentType || ""));
+        const more = some.length ? ids.length / some.length : 1;
+        if (more > 1) all = false;
+        count += Math.round(infos.length * more); bytes += infos.reduce((n, i) => n + (Number(i.size) || 0), 0) * more;
       }));
-      return { tiles, bytes: Math.round(tiles * await weight(extent, zoom)), rows, own: taken().length > 0, left: [...state.layers.values()].filter(l => !keeps(l) && l.kind !== "notes" && l.kind !== "table" && !mine(l)).map(l => l.title) };
+      return { count, bytes: Math.round(bytes), all };
     },
     /** All that is needed to draw and edit an area without a connection: addresses for the app to read, and the layers whose rows it takes. */
     plan({ extent, zoom }) {

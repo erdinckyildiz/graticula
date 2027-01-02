@@ -175,8 +175,13 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     fun take(on: Boolean) { taking = on; if (!on) { asking = false; quietly("ground", JSONObject().put("layers", JSONObject.NULL)) }; quietly("frame", JSONObject().put("on", on).put("extent", if (on && again != null) JSONArray(again.extent) else JSONObject.NULL)) }
     LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready && again != null && host.takes) take(true) }
     // An area is as new as it was read: with a connection it is read again while it is looked at.
-    var old by remember { mutableStateOf(area != null) }
-    LaunchedEffect(host.state) { if (area != null && host.state == MapHost.State.Ready && app.connected()) { old = runCatching { app.areas.refresh(area.id) }.isFailure; host.layers.forEach { l -> if (l.kind == "features") runCatching { host.call("refresh", JSONObject().put("layer", l.id)) } } } }
+    val online by app.online.collectAsStateWithLifecycle()
+    LaunchedEffect(host.state, online) { if (area != null && host.state == MapHost.State.Ready && online) { runCatching { app.areas.refresh(area.id) }; host.layers.forEach { l -> if (l.kind == "features") runCatching { host.call("refresh", JSONObject().put("layer", l.id)) } } } }
+    val every by app.areas.list.collectAsStateWithLifecycle()
+    /** The area of this map that could be opened in its place. */
+    val kept = if (area == null) remember(every) { app.areas.ofMap(open.item.id, open.task?.place) } else null
+    fun fromPhone() { kept?.let { at.open = OpenMap(open.item, task = open.task, area = it.id) } }
+    val draft = remember { TakeDraft(app, open.item, again) }
 
     val offers = remember(host.layers, forms) { Collecting.offers(host.layers, forms) }
     LaunchedEffect(offers) { if (placing == null && filled == null) app.sketch?.let { Collecting.resume(it, app.person, open.item.id, offers) }?.let { (offer, points) -> placing = Placing(offer, points); points.last().let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) } } }
@@ -323,10 +328,10 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                 TopAppBar(
                     title = { Column {
                         Text(whole(placing?.offer?.name ?: if (taking) t("Keep an area") else area?.name ?: open.item.title), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                        if (area != null && placing == null) Text(if (old) t("On this phone, as of {0}", moment(app.areas.of(area.id)?.at ?: area.at)) else t("On this phone, up to date"), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (area != null && placing == null) Text(stamp((every.firstOrNull { it.id == area.id } ?: area).at).let { if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) t("On phone: {0}", it) else t("On this phone, as of {0}", it) }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } },
                     navigationIcon = { if (placing != null) IconButton(onClick = { stopPlacing() }) { Icon(Icons.Filled.Close, t("Cancel")) } else if (taking) IconButton(onClick = { if (again != null) at.open = null else take(false) }) { Icon(Icons.Filled.Close, t("Cancel")) } else IconButton(onClick = { at.open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
-                    actions = { if (host.state == MapHost.State.Ready && placing == null && !taking && area == null && open.item.offline && host.takes) IconButton(onClick = { take(true) }) { Icon(Icons.Outlined.DownloadForOffline, t("Keep an area on this phone")) }
+                    actions = { if (host.state == MapHost.State.Ready && placing == null && !taking && area == null && open.item.offline && host.takes && online && !host.away) IconButton(onClick = { take(true) }) { Icon(Icons.Outlined.DownloadForOffline, t("Keep an area on this phone")) }
                         if (host.state == MapHost.State.Ready && placing == null && !taking) IconButton(onClick = { layers = true }) { Icon(Icons.Outlined.Layers, t("Layers")) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
                 )
@@ -357,6 +362,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                             Note(s.message, Ink)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (s.signIn) Button(onClick = at::signInAgain) { Text(t("Sign in")) }
+                                if (s.away && kept != null) Button(onClick = ::fromPhone) { Text(t("Open the area on this phone")) }
                                 OutlinedButton(onClick = { host.again(at) }) { Text(t("Try again")) }
                             }
                         } }
@@ -364,8 +370,10 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                     is MapHost.State.Ready -> {
                         if (placing != null) Cross(Modifier.align(Alignment.Center))
                         Column(Modifier.align(Alignment.TopCenter).padding(12.dp).padding(end = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (area != null && host.outside) Banner(t("Outside the area on this phone. Features here are not shown."), t("Back to the area")) { following = false; quietly("home") }
                             if (placing == null) {
-                                if (host.failed.isNotEmpty() && host.found.isEmpty() && host.record == null) Banner(if (host.away) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")))
+                                val out = host.away || !online
+                                if ((host.failed.isNotEmpty() || (out && kept != null)) && host.found.isEmpty() && host.record == null && !taking && area == null) Banner(if (out) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")), t("Open the area on this phone").takeIf { out && kept != null }, ::fromPhone)
                                 if (host.partly.isNotEmpty() && !taking) Banner(t("Zoom in to see all of: {0}", host.partly.joinToString(", ")))
                             }
                         }
@@ -409,7 +417,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         }
     }
 
-    if (asking) host.framed?.let { e -> TakeSheet(app, host, open.item, e, again, forms.values.flatten().map { it.id }.distinct(), close = { asking = false }) { asking = false; at.said = t("“{0}” is being put on this phone.", open.item.title); at.open = null } }
+    if (asking) host.framed?.let { e -> TakeSheet(app, host, open.item, e, again, forms.values.flatten().map { it.id }.distinct(), draft, close = { asking = false; quietly("ground", JSONObject().put("layers", JSONObject.NULL)) }) { name -> asking = false; at.said = t("“{0}” is being put on this phone.", name); at.open = null } }
 
     if (adding) ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -491,7 +499,10 @@ private fun kept(app: FieldApp, map: String, answer: JSONObject, title: String? 
 private fun SheetTitle(words: String) = Text(words, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).semantics { heading() })
 
 @Composable
-private fun Banner(words: String) = Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) { Text(words, color = Ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+private fun Banner(words: String, act: String? = null, press: () -> Unit = {}) = Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) { Column {
+    Text(words, color = Ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    if (act != null) TextButton(onClick = press, modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp)) { Text(act) }
+} }
 
 @Composable
 private fun MapButton(icon: ImageVector, words: String, on: Boolean? = null, press: () -> Unit) = Surface(shape = RoundedCornerShape(10.dp), color = if (on == true) Accent else Color.White, shadowElevation = 3.dp) {

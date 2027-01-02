@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,11 +103,21 @@ class Areas(private val app: FieldApp, private val root: File) {
         save(Area(raw)); go(id)
     }
 
-    /** Goes on with an area that is not whole, in the background of the app. */
-    fun go(id: String) { if (work[id]?.isActive != true) work[id] = app.scope.launch { change(id) { remove("stopped"); remove("problem") }; fetch(id) } }
+    /** Not whole, and waiting for nothing but its turn or a connection; with [all] also those that were refused. */
+    fun unfinished(all: Boolean = false) = mine().filter { !it.whole && !it.stopped && (all || it.problem == null || it.raw.optBoolean("away")) }
+    private val line = Mutex()
+    /** One area at a time: several at once would take the connection from each other, and none of them would be whole for long. */
+    private fun run(id: String): Job = synchronized(work) { work[id]?.takeIf { it.isActive } ?: app.scope.launch { line.withLock { fetch(id) } }.also { work[id] = it } }
+    private fun clean(id: String) = change(id) { remove("stopped"); remove("problem"); remove("away") }
+    /** Goes on with an area that is not whole. The job beside it keeps the phone from ending the app meanwhile, and starts it again if it does. */
+    fun go(id: String) { clean(id); run(id); LateService.areas(app) }
     /** Goes on with all that the person did not stop; true when nothing is left that a connection would fetch. */
-    suspend fun goOn(): Boolean { for (a in mine()) if (!a.whole && !a.stopped && (a.problem == null || a.raw.optBoolean("away"))) { work[a.id]?.takeIf { it.isActive }?.join() ?: fetch(a.id) }; return mine().none { !it.whole && it.raw.optBoolean("away") } }
-    fun stop(id: String) { work.remove(id)?.cancel(); change(id) { put("stopped", true); put("got", of(id)?.got ?: 0) }; of(id)?.let { put(it.copy(busy = false)) } }
+    suspend fun goOn(all: Boolean = false): Boolean {
+        val tried = HashSet<String>()
+        while (true) { val now = unfinished(all).filter { tried.add(it.id) }; if (now.isEmpty()) break; now.forEach { if (it.problem != null) clean(it.id) }; now.map { run(it.id) }.joinAll() }
+        return mine().none { !it.whole && !it.stopped && it.raw.optBoolean("away") }
+    }
+    fun stop(id: String) { work.remove(id)?.cancel(); change(id) { put("stopped", true); put("got", of(id)?.got ?: 0); remove("problem"); remove("away") }; of(id)?.let { put(it.copy(busy = false)) } }
     fun delete(id: String) { work.remove(id)?.cancel(); all.update { l -> l.filter { it.id != id } }; app.scope.launch(Dispatchers.IO) { turns.getOrPut(id) { Mutex() }.withLock { dir(id).deleteRecursively() } } }
     fun clear() { for (a in mine()) delete(a.id) }
 
@@ -128,7 +139,8 @@ class Areas(private val app: FieldApp, private val root: File) {
             val bytes = withContext(Dispatchers.IO) { dir(id).walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
             change(id) { put("bytes", bytes); put("at", System.currentTimeMillis()); remove("problem"); remove("away") }
             of(id)?.instead?.let { old -> delete(old); change(id) { remove("instead") } }
-        } catch (e: Offline) { change(id) { put("problem", t("No connection. It goes on when there is one.")); put("away", true); put("got", of(id)?.got ?: 0) }; LateService.ask(app, LateService.AREAS) }
+            of(id)?.let { AreaNotice.here(app, it) }
+        } catch (e: Offline) { change(id) { put("problem", t("No connection. It goes on when there is one.")); put("away", true); put("got", of(id)?.got ?: 0) }; LateService.areas(app) }
         catch (e: Refused) { change(id) { put("problem", e.message); remove("away") } }
         catch (e: java.io.IOException) { change(id) { put("problem", t("There is not enough room on this phone.")); remove("away") } }
         finally { of(id)?.let { put(it.copy(busy = false)) } }

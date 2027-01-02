@@ -64,6 +64,8 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
     var failed by mutableStateOf<List<String>>(emptyList())
     /** Whether what could not be read was out of reach, rather than refused. */
     var away by mutableStateOf(false)
+    /** Whether the middle of the map has left the area it is drawn from. */
+    var outside by mutableStateOf(false)
     var dragged: () -> Unit = {}
     /** A tap that is not a question about what is there: true when it was taken. */
     var tapped: (Double, Double) -> Boolean = { _, _ -> false }
@@ -98,7 +100,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 val (type, file) = app.areas.answer(area, r.url.toString()) ?: return null
                 return runCatching { WebResourceResponse(type, if (type.startsWith("text/") || type.endsWith("json")) "utf-8" else null, 200, "OK", mapOf("Cache-Control" to "no-store"), file.inputStream()) }.getOrNull()
             }
-            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. This map was not kept on this phone: it opens when you are connected."), away = true) }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(out(), away = true) }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, a: WebResourceResponse) {
                 if (r.isForMainFrame) fail(if (a.statusCode == 404) t("This server is too old for the maps of this app.") else t("The server answered {0}.", a.statusCode))
             }
@@ -106,6 +108,8 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
         }
         loadUrl(page)
     }
+
+    private fun out() = if (app.areas.ofMap(item.id) != null) t("No connection. An area of this map is on this phone: it opens without one.") else t("No connection. This map was not kept on this phone: it opens when you are connected.")
 
     private fun fail(words: String, signIn: Boolean = false, away: Boolean = false) {
         if (ended) return
@@ -142,7 +146,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 own && l.optBoolean("create"), own && l.optBoolean("update"), own && l.optBoolean("delete"), l.optJSONArray("templates").each { Template(it.getString("key"), it.optString("name")) }, l.optString("oidField", "objectid")) }
             state = State.Ready
             ready.complete(Unit)
-        } catch (e: Offline) { fail(t("No connection. This map was not kept on this phone: it opens when you are connected."), away = true) }
+        } catch (e: Offline) { fail(out(), away = true) }
         catch (e: Refused) { if (e.code == 498 || e.code == 401 || e.code == 499 || !app.account.signedIn) fail(t("Your sign-in has ended. Sign in again."), true) else fail(e.message ?: "") }
     }
 
@@ -165,6 +169,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
             }
             "partly" -> { away = o.optBoolean("offline"); partly = o.getJSONArray("cut").let { a -> (0 until a.length()).map { a.getString(it) } }; failed = o.getJSONArray("failed").let { a -> (0 until a.length()).map { a.getString(it) } } }
             "dragged" -> dragged()
+            "outside" -> outside = o.optBoolean("on")
             "broke" -> android.util.Log.w("GraticulaField", o.optString("message"))
         }
     }
