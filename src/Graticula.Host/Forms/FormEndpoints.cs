@@ -351,6 +351,7 @@ public static partial class FormEndpoints
         IServiceProvider services = context.RequestServices;
         await services.GetRequiredService<IItemResourceStore>().WriteAsync(Guid.Parse(document.Id), PublicationResource, "application/json",
             Encoding.UTF8.GetBytes(publication.ToJsonString()), "inherit", replace: false, 100L * 1024 * 1024, cancellation).ConfigureAwait(false);
+        await Notifications.NotificationEndpoints.PublishedAsync(context, Guid.Parse(document.Id), cancellation).ConfigureAwait(false);
         await services.GetRequiredService<IDocumentStore>().SetLinkAsync(document.Id, (string?)publication["featureServer"],
             ["Form", "Graticula Form", "XLSForm"], cancellation).ConfigureAwait(false);
         await WritePublishedModelAsync(context, document.Id, model, cancellation).ConfigureAwait(false);

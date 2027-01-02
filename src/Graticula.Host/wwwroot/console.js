@@ -4647,6 +4647,7 @@ function openScreen(surface, screen, folder) {
     section("organization", loadOrganizationProfile); loadOrgComments();
     if (typeof olLoad === "function") olLoad(may("admin:manageServer"));
     if (typeof ntLoad === "function") ntLoad(may("admin:manageServer"));
+    if (typeof nfLoad === "function") nfLoad(may("admin:manageServer"));
   }
   if (screen === "orgtheme" && typeof otLoad === "function") section("theme", otLoad);
   if (screen === "orgai") {
@@ -6566,6 +6567,7 @@ async function showWebMapItem(id) {
     <a class="btn primary" href="${open}">Open in Map Viewer</a>
     ${map.manages ? `<button type="button" id="mapShareOpen">Share</button>` : ""}
     <button type="button" id="mapFavorite" data-of="map" hidden></button>
+    <button type="button" id="mapFollow" hidden></button>
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this map" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -7325,6 +7327,7 @@ async function loadMapExtras(map) {
   itemOf("map");
   redrawItemAbout("map");
   drawFavorite(map, $("mapFavorite"));
+  nfFollow($("mapFollow"), map.itemId || map.id, "map");
 }
 
 /** The map's summary, and editing it — the title and the one line, sent with the rest of the map unchanged. */
@@ -9215,6 +9218,7 @@ async function drawServiceDetails(qualified, knownKind) {
         href="/studio/webmap.html?service=${encodeURIComponent(qualified)}">Open in Map Viewer</a>`}
       ${manages ? `<button type="button" data-share="${h(qualified)}">Share</button>` : ""}
       <button type="button" id="itemFavorite" hidden></button>
+      <button type="button" id="itemFollow" hidden></button>
 
       ${serviceOpenKind === "ImageServer" && (manages || imageOffersDownload())
         // ADR-143: the uploaded file back. In place from the start, so nothing below it moves when the server answers;
@@ -9262,7 +9266,7 @@ async function drawServiceDetails(qualified, knownKind) {
   actions.hidden = false;
   phoneFoldActions(actions);
   // The favourite is drawn with the actions, which are drawn again as the service is read (D-305).
-  if (serviceItem && serviceItem.name === qualified) drawFavorite(serviceItem);
+  if (serviceItem && serviceItem.name === qualified) { drawFavorite(serviceItem); nfFollow($("itemFollow"), serviceItem.itemId, "service"); }
 
   box.innerHTML = `
     ${serviceOpenKind === "ImageServer" && (manages || imageOffersDownload())
@@ -10577,6 +10581,7 @@ async function loadItemExtras(item) {
   item.favorite = favoriteIds.has(bareId(id));
   if (!$("describeText") && $("serviceDescription")) $("serviceDescription").innerHTML = describedAs(item);
   drawFavorite(item);
+  nfFollow($("itemFollow"), item.itemId, "service");
 }
 
 /** The open item an item-page control acts on: the web map's when it says `map`, the document's for `doc`, the service's otherwise. */
@@ -16741,7 +16746,8 @@ async function loadMembers() {
             ${m.signsInWith
               // ADR-089, design review 2026-09-24 (B2): a password here would cut them off from their provider.
               ? `<span class="hint">${h(m.signsInWith)} keeps their password</span>`
-              : `<button type="button" data-member-password="${h(m.name)}">Set password</button>`}
+              : `<button type="button" data-member-password="${h(m.name)}">Set password</button>${nfOffered()
+                ? `<button type="button" ${m.email ? `data-member-invite="${h(m.name)}"` : "disabled"}>E-mail a link to choose a password</button>${m.email ? "" : `<span class="hint">No e-mail address</span>`}` : ""}`}
             <button type="button" class="${m.disabled ? "" : "danger"}"
               data-member-state="${h(m.name)}" data-to="${m.disabled ? "enable" : "disable"}"
               >${m.disabled ? "Enable account" : "Disable account"}</button>
@@ -17677,8 +17683,9 @@ function drawProfile() {
     <div class="profileform">
       <label for="pfDisplay">Name shown</label>
       <input id="pfDisplay" type="text" maxlength="255" value="${h(p.displayName || "")}" placeholder="${h(p.name)}">
-      <label for="pfEmail">E-mail</label>
-      <input id="pfEmail" type="email" maxlength="254" value="${h(p.email || "")}">
+      <label for="pfEmail">E-mail address</label>
+      <input id="pfEmail" type="email" maxlength="254" value="${h(p.email || "")}" aria-describedby="pfEmailSays">
+      <p class="hint" id="pfEmailSays" hidden></p>
       <label for="pfBio">Bio</label>
       <textarea id="pfBio" rows="4" maxlength="4000" placeholder="Add a bio">${h(p.bio || "")}</textarea>
       <label for="pfVisibility">Profile visibility</label>
@@ -17689,6 +17696,7 @@ function drawProfile() {
         <span class="val" id="pfSays" role="status" aria-live="polite"></span></div>
     </div>${facts}`
     : `${p.bio ? `<p class="profilebio">${h(p.bio)}</p>` : `<p class="hint">No bio.</p>`}`;
+  nfProfile(p.name);
   paintPhotos();
 }
 
@@ -33975,6 +33983,7 @@ async function handleClick(event) {
     dialogSay("memberSays", "");
     $("memberDialog").showModal();
     $("mName").focus();
+    nfMemberDialog();
     drawMemberProviders();
     return;
   }
@@ -33988,6 +33997,7 @@ async function handleClick(event) {
   if (t.id === "mSave") {
     // ADR-088: a provider's name for the person is required, and the browser says so at the box.
     if ($("mVia")?.value && !$("mUsername").reportValidity()) return;
+    if (!nfMemberFit()) return;
     t.disabled = true;
     try {
       const made = await api("/admin/members", {
@@ -34001,11 +34011,14 @@ async function handleClick(event) {
           // ADR-088: through a provider, by the name it gives, or with a password here.
           provider: $("mVia")?.value || null,
           username: $("mVia")?.value ? ($("mUsername").value || null) : null,
+          // ADR-400: mailed a link to choose their own password, in place of one issued here.
+          email: $("mEmail").value.trim() || null,
+          invite: nfInvites(),
         }),
       });
       $("memberDialog").close();
       for (const id of ["mName", "mDisplay", "mUsername"]) if ($(id)) $(id).value = "";
-      if (made && made.password) showIssuedPassword(made);
+      if (made && made.password) showIssuedPassword(nfIssued(made));
       else toast(made && made.note || "Created.", true);
     } catch (e) {
       dialogSay("memberSays", e.message);
@@ -34027,6 +34040,8 @@ async function handleClick(event) {
     await section("members", loadMembers, "members");
     return;
   }
+
+  if (d.memberInvite) { await nfInvite(d.memberInvite); return; }
 
   if (d.memberPassword) {
     // <b>A confirmation, not a prompt for a value</b> — there is no value to ask for, because the
@@ -34819,6 +34834,7 @@ async function whoami() {
   // (System's since ADR-221), and what Server lists for them is their own organization's, which the floor makes so.
 
   drawTenancy(me);
+  if (typeof nfSignedIn === "function") nfSignedIn(signedInAs);
   if ($("myProfile")) {
     $("myProfile").hidden = !signedInAs;
     $("myProfile").href = `/studio/user/${encodeURIComponent(signedInAs)}`;
@@ -35300,9 +35316,10 @@ $("pShow").addEventListener("click", event => {
 });
 
 $("forgot").addEventListener("click", () => {
-  const open = $("forgotHint").hidden;
-  $("forgotHint").hidden = !open;
+  const open = $("forgotHint").hidden && $("forgotMail").hidden;
   $("forgot").setAttribute("aria-expanded", String(open));
+  if (!open) { $("forgotHint").hidden = $("forgotMail").hidden = true; return; }
+  nfForgot();
 });
 
 /**
@@ -36547,6 +36564,7 @@ async function showDocumentItem(id) {
       : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
+    <button type="button" id="docFollow" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
@@ -36725,6 +36743,7 @@ async function loadDocExtras(doc) {
   doc.favorite = favoriteIds.has(bareId(doc.id));
   redrawItemAbout("doc");
   drawFavorite(doc, $("docFavorite"));
+  nfFollow($("docFollow"), doc.id, doc.kind);
 }
 
 function drawDocSide() {

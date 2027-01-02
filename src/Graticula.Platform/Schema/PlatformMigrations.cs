@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(179);
+    public static SchemaVersion ComponentSchemaVersion => new(180);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -207,7 +207,163 @@ public static class PlatformMigrations
         AMachineSaysWhatItRunsV177,
         AMachineForNotebooksJoinsByAddressV178,
         PeopleShareWhereTheyAreV179,
+        MembersAreToldV180,
     ]);
+
+    /// <summary>
+    /// The server tells members what waits on them, in Studio and by mail — ADR-400: the mail that waits to be sent, the links that prove
+    /// an address, the notifications, and who follows what.
+    /// </summary>
+    /// <remarks>
+    /// <b>An address is verified by what it is, not by a flag</b>: <c>email_verified</c> holds the address that answered, so a changed
+    /// address is unverified without any writer having to know. A link is kept as its hash, and a mail sealed, because its text may hold
+    /// the link. One unread notification stands for a subject, which the unique index keeps true when two nodes raise it at once.
+    /// <b>Expand</b>: five tables and a column that a node older than this does not read.
+    /// </remarks>
+    private static Migration MembersAreToldV180 => Migration.Expand(
+        new SchemaVersion(180),
+        "Members are told what waits on them, in Studio and by mail (ADR-400).",
+
+        "alter table principal add column if not exists email_verified text null",
+
+        """
+        create table if not exists mail_outbox (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        references principal (id) on delete cascade,
+            purpose      text        not null,
+            body         bytea,
+            key_version  integer     not null,
+            status       text        not null default 'pending' check (status in ('pending', 'sent', 'failed')),
+            attempts     integer     not null default 0,
+            next_at      timestamptz not null default now(),
+            error        text,
+            created_at   timestamptz not null default now(),
+            finished_at  timestamptz
+        )
+        """,
+
+        "create index if not exists mail_outbox_due on mail_outbox (next_at) where status = 'pending'",
+
+        "alter table mail_outbox enable row level security",
+
+        "alter table mail_outbox force row level security",
+
+        "drop policy if exists tenant_floor on mail_outbox",
+
+        """
+        create policy tenant_floor on mail_outbox
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists account_link (
+            token_hash   bytea       not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            purpose      text        not null check (purpose in ('reset', 'invite', 'verify')),
+            email        text        not null,
+            created_at   timestamptz not null default now(),
+            expires_at   timestamptz not null
+        )
+        """,
+
+        "create index if not exists account_link_of on account_link (principal_id)",
+
+        "alter table account_link enable row level security",
+
+        "alter table account_link force row level security",
+
+        "drop policy if exists tenant_floor on account_link",
+
+        """
+        create policy tenant_floor on account_link
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists notification (
+            id           uuid        not null primary key,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            kind         text        not null,
+            subject      text        not null,
+            item_id      uuid        references item (id) on delete cascade,
+            data         jsonb       not null default '{}'::jsonb,
+            link         text        not null,
+            count        integer     not null default 1,
+            created_at   timestamptz not null default now(),
+            updated_at   timestamptz not null default now(),
+            read_at      timestamptz,
+            mailed_at    timestamptz
+        )
+        """,
+
+        "create unique index if not exists notification_one_unread on notification (principal_id, kind, subject) where read_at is null",
+
+        "create index if not exists notification_of on notification (principal_id, updated_at desc)",
+
+        "create index if not exists notification_unmailed on notification (updated_at) where mailed_at is null and read_at is null",
+
+        "alter table notification enable row level security",
+
+        "alter table notification force row level security",
+
+        "drop policy if exists tenant_floor on notification",
+
+        """
+        create policy tenant_floor on notification
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists notification_follow (
+            principal_id uuid        not null references principal (id) on delete cascade,
+            item_id      uuid        not null references item (id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            created_at   timestamptz not null default now(),
+            primary key (principal_id, item_id)
+        )
+        """,
+
+        "create index if not exists notification_follow_item on notification_follow (item_id)",
+
+        "alter table notification_follow enable row level security",
+
+        "alter table notification_follow force row level security",
+
+        "drop policy if exists tenant_floor on notification_follow",
+
+        """
+        create policy tenant_floor on notification_follow
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists notification_setting (
+            principal_id uuid        not null primary key references principal (id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            mail         boolean     not null default true,
+            quiet        text[]      not null default '{}',
+            mailed_at    timestamptz
+        )
+        """,
+
+        "alter table notification_setting enable row level security",
+
+        "alter table notification_setting force row level security",
+
+        "drop policy if exists tenant_floor on notification_setting",
+
+        """
+        create policy tenant_floor on notification_setting
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// People in the field share where they are, with whoever a view names — ADR-398: the positions, whether each person is sharing, the

@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); front++ }
+    override fun onResume() { super.onResume(); front++; app.news.start() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         signingIn = true
         signInError = null
         launch {
-            try { app.api.finishSignIn(uri); signedIn = true; front++; signIns++; app.send(); app.deliverAll() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
+            try { app.api.finishSignIn(uri); signedIn = true; front++; signIns++; app.news.start(); app.send(); app.deliverAll() } catch (e: Exception) { signInError = e.message } finally { signingIn = false }
         }
     }
 

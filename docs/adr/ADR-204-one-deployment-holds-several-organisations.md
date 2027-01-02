@@ -489,7 +489,7 @@ superuser.
     to anybody, and the caller's own input, so it is the same whether or not the name is an account anywhere. The
     group's Add member offers the qualified-name field only on a group that admits other organizations (otherwise one
     sentence leads to Settings), checks for the backslash before sending, keeps the picker open with the refusal
-    beside the field, and on success says where and as what the person signs in, since this server sends no mail; a
+    beside the field, and on success says where and as what the person signs in, since this server sent no mail then (it can since ADR-400); a
     member row of the form `organization\name` reads *From another organization*. Kept by `OutsiderSignInTests`.
     **INFERRED**, for the owner: the wording; the hint under the field rather than above the form; the extra sentence
     on a refused bare name; the example key in the group hint (`default`, or `partner` at the main organization's own

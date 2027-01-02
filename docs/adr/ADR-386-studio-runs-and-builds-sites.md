@@ -97,7 +97,7 @@ A page is an item of its own, shared on its own. *New page* makes one and puts i
 
 (e) **A typeface of another site is not fetched.** A serif is read in Studio's serif, everything else in its sans.
 
-(f) **The contact card opens the reader's mail program.** The server sends no mail for a visitor.
+(f) **The contact card opens the reader's mail program.** The server sends no mail for a visitor, and still does not since it can send some ([ADR-400](ADR-400-members-are-told-and-the-server-sends-mail.md)).
 
 (g) **A host name of the site's own** (`customHostname`) is read, so that links to it stay in the site, and not served: that is the reverse proxy's work.
 

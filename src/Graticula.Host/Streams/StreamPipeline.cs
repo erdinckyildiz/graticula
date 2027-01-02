@@ -91,6 +91,7 @@ internal sealed partial class StreamPipeline(
             problems = [.. problems, .. await KeepAsync(services, stream, definition, rules, kept, outcome.Raised, now, cancellation).ConfigureAwait(false)];
         }
 
+        await TellAsync(services, id, outcome.Raised, cancellation).ConfigureAwait(false);
         await NoteAsync(row, problems, cancellation).ConfigureAwait(false);
         return new StreamSent(kept.Count, outcome.Dropped, outcome.Repeated, outcome.Raised.Count);
     }
@@ -135,10 +136,24 @@ internal sealed partial class StreamPipeline(
             }
         }
 
+        await TellAsync(services, row.Stream, all, cancellation).ConfigureAwait(false);
+
         if (all.Exists(r => r.Rule.Layer is not null))
         {
             await NoteAsync(row, await KeepAsync(services, stream, definition, row.Rules with { History = null }, [], all, now, cancellation).ConfigureAwait(false), cancellation)
                 .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Tells whoever follows the stream, once for each alert and with the last track that raised it — ADR-400 §5.3.</summary>
+    private static async Task TellAsync(IServiceProvider services, Guid stream, IReadOnlyList<StreamRaised> raised, CancellationToken cancellation)
+    {
+        if (raised.Count > 0 && services.GetService<Notifications.Notifier>() is { } notifier)
+        {
+            foreach (IGrouping<string, StreamRaised> alert in raised.GroupBy(r => r.Rule.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                await notifier.AlertAsync(stream, alert.Key, alert.Last().Track, cancellation).ConfigureAwait(false);
+            }
         }
     }
 

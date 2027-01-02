@@ -210,6 +210,8 @@
         <button type="button" class="asstopen" id="asstOpen" hidden aria-label="Assistant" title="Assistant" aria-expanded="false" aria-controls="asstPanel"><svg
           viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span class="asstlabel">Assistant</span></button>
+        <!-- ADR-400: what the member is told of, counted (mail-settings.js). The phone's bar has its own. -->
+        <a class="nfbell" id="nfBell" href="/studio/notifications.html" hidden aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="nfcount" id="nfBellCount" hidden></span></a>
         <details class="menu usermenu" id="userMenu">
           <summary aria-label="Your account"><span class="initial" id="userInitial" aria-hidden="true"></span><span
             id="userName" translate="no"></span><span class="caret" aria-hidden="true">▾</span></summary>
@@ -235,6 +237,7 @@
       <button type="button" class="barbtn" id="barSearch" aria-label="Search Studio" aria-haspopup="true"
         aria-expanded="false" aria-controls="globalSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <a class="barbtn nfbell" id="barBell" href="/studio/notifications.html" hidden aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="nfcount" id="barBellCount" hidden></span></a>
       <button type="button" class="barbtn" id="barAvatar" aria-label="Account" aria-haspopup="dialog" aria-expanded="false"
         aria-controls="navDrawer"><span class="initial" id="barInitial" aria-hidden="true"></span></button>
       <div id="navScrim" hidden></div>
@@ -395,11 +398,16 @@
       running it, so signing in here cannot work — check whether an extension is
       blocking scripts on this page.</p></noscript>
     <!--
-      <b>Not a reset link, because there is nothing to send it with.</b> This server has no mail, so
-      the honest answer to a forgotten password is who can fix it — which is also what the portal's
-      own link says when no mail server is configured.
+      <b>A link by mail where the organization sends mail — ADR-400 — and who to ask where it does not</b>, which is also
+      what the portal's own link says when no mail server is configured.
     -->
-    <button type="button" class="forgot" id="forgot" aria-expanded="false" aria-controls="forgotHint">Forgot password?</button>
+    <button type="button" class="forgot" id="forgot" aria-expanded="false" aria-controls="forgotHint forgotMail">Forgot password?</button>
+    <div id="forgotMail" hidden>
+      <label for="forgotName">User name or e-mail address</label>
+      <input type="text" id="forgotName" autocomplete="username" spellcheck="false" aria-describedby="forgotSays">
+      <button type="button" id="forgotSend">Send me a link</button>
+      <p class="hint" id="forgotSays" role="status" aria-live="polite"></p>
+    </div>
     <p class="hint" id="forgotHint" hidden>Ask an administrator of this server to reset it. They
       pass you a new password, and you choose your own the first time you use it. If you sign in
       with your organization's account, your organization resets it.</p>
@@ -1413,6 +1421,45 @@
         <button type="button" class="primary" id="olSave" disabled>Save</button>
       </div>
       <p class="hint" id="olSays" role="status" aria-live="polite" tabindex="-1"></p>
+    </div>
+
+    <!-- ADR-400: the mail server an organization sends its mail by. Drawn by mail-settings.js; only for whoever holds admin:manageServer. -->
+    <div class="panel pad settingcard" id="orgMailCard" hidden>
+      <h4>Sending e-mail</h4>
+      <p class="hint">Invitations, new passwords and notifications are sent through a mail server of yours. Without one, members are told in Studio only.</p>
+      <label class="check"><input type="checkbox" id="nfOn"> Send e-mail</label>
+      <div id="nfMore" hidden>
+        <div class="nfpair"><div><label class="q" for="nfHost">Mail server</label>
+          <input type="text" id="nfHost" autocomplete="off" spellcheck="false" dir="ltr" placeholder="smtp.example.com"></div>
+        <div><label class="q" for="nfSecurity">Encryption</label>
+          <select id="nfSecurity"><option value="starttls">STARTTLS</option><option value="tls">TLS</option><option value="none">None</option></select></div>
+        <div><label class="q" for="nfPort">Port</label>
+          <input type="text" id="nfPort" inputmode="numeric" autocomplete="off" dir="ltr"></div></div>
+        <label class="q" for="nfUser">User name <span class="val">empty when the server asks for none</span></label>
+        <input type="text" id="nfUser" autocomplete="off" spellcheck="false" dir="ltr">
+        <div id="nfPasswordRow"><label class="q" for="nfPassword">Password</label>
+          <input type="password" id="nfPassword" autocomplete="new-password"></div>
+        <label class="q" for="nfFrom">Address e-mail comes from</label>
+        <input type="email" id="nfFrom" autocomplete="off" dir="ltr" placeholder="maps@example.com">
+        <label class="q" for="nfFromName">Name it comes from <span class="val">empty for your organization's name</span></label>
+        <input type="text" id="nfFromName" autocomplete="off" maxlength="100" dir="auto">
+        <label class="q" for="nfAddress">Address of this server, as members open it</label>
+        <input type="url" id="nfAddress" autocomplete="off" dir="ltr" aria-describedby="nfAddressHint">
+        <p class="hint" id="nfAddressHint">The links in an e-mail begin with it.</p>
+        <label class="check"><input type="checkbox" id="nfReset"> A member who forgot their password may ask for a link by e-mail</label>
+      </div>
+      <div class="row nfsave"><button type="button" class="primary" id="nfSave">Save</button></div>
+      <p class="hint" id="nfSays" role="status" aria-live="polite"></p>
+      <div id="nfTry" hidden>
+        <label class="q" for="nfTestTo">Send a test e-mail to</label>
+        <div class="row nftest"><input type="email" id="nfTestTo" autocomplete="off" dir="ltr" aria-describedby="nfTestHint">
+          <button type="button" id="nfTest">Send a test</button></div>
+        <p class="hint" id="nfTestHint">Uses what is typed above, saved or not.</p>
+        <p class="hint" id="nfTestSays" role="status" aria-live="polite"></p>
+      </div>
+      <details id="nfSent" hidden><summary>E-mails sent lately</summary>
+        <div class="tablescroll" tabindex="0" role="region" aria-label="E-mails sent lately"><table><thead><tr><th>When</th><th>Member</th><th>What</th><th>Status</th></tr></thead><tbody id="nfSentRows"></tbody></table></div>
+      </details>
     </div>
 
     <!--
@@ -3322,6 +3369,11 @@
             aria-describedby="mViaSays"><span class="u"></span></div>
         <div class="setting"><label class="q" for="mDisplay">Shown instead of the name, if you like:</label>
           <input id="mDisplay" type="text" autocomplete="off"><span class="u"></span></div>
+        <div class="setting"><label class="q" for="mEmail">E-mail address:</label>
+          <input id="mEmail" type="email" autocomplete="off" maxlength="254"><span class="u"></span></div>
+        <!-- ADR-400: where the organization sends mail. -->
+        <label class="check" id="mInviteRow" hidden><input type="checkbox" id="mInvite"> E-mail them an invitation to choose their own password</label>
+        <p class="hint" id="mInviteSays" hidden>They get a link that works once, for 7 days. Nobody else sees a password.</p>
         <div class="setting"><label class="q" for="mRole">Role, which decides what they may do:</label>
           <select id="mRole"></select><span class="u"></span></div>
         <div class="setting"><label class="q" for="mType">User type, which caps whatever the role grants:</label>
@@ -3340,8 +3392,7 @@
         <p class="hint" id="mViaSays" hidden></p>
         <p class="hint" id="mPasswordSays"><b>The server picks the password, not you.</b> You see it once, on this
           screen, and you pass it on. It is marked as needing replacement, so their first act after
-          signing in has to be setting their own — nothing else answers until they do. There is no
-          invitation e-mail because this server cannot send a message at all.</p>
+          signing in has to be setting their own — nothing else answers until they do.</p>
 
         <p class="bad-inline" id="memberSays" role="alert" hidden></p>
       </div>
@@ -4756,6 +4807,7 @@
 <script src="locator-order.js" defer></script>
 <script src="org-theme.js" defer></script>
 <script src="locale-settings.js" defer></script>
+<script src="mail-settings.js" defer></script>
 <script src="notices-settings.js" defer></script>
 <script src="announcements.js" defer></script>
 <script src="stream-core.js" defer></script>

@@ -239,6 +239,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["FilterReader.Comparisons"] = "fixed: the comparison operators WFS defines",
         ["FilterReader.SpatialRelations"] = "fixed: the spatial relations WFS defines",
         ["LegendGraphic.Nothing"] = "fixed: the empty attribute set, shared and never written",
+        ["MailText.Languages"] = "fixed: one per language Studio has (ADR-400)",
         ["CommonPasswords.Unleet"] = "fixed: the substitution table",
         ["FeatureServerQueryParameters.IgnoredParameters"] = "fixed: the parameters ArcGIS sends and we ignore",
         // ADR-183: one apply's lookups, built and dropped by a command that runs once, never by a request.

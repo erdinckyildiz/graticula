@@ -10025,3 +10025,36 @@ html:has(#view-collaborations.on) { scroll-padding-top: 116px; }
 .rfcard :is(#rfSays, .rfsays):empty { margin: 0; }
 .rfcard .rfparams tbody :is(th, td) { border-block-end: 0; }
 .rfcard [aria-disabled="true"] { opacity: .6; cursor: progress; }
+
+/* ═══ ADR-400: the bell, the mail server's card and what the sign-in page sends ═══ */
+.nfbell { position: relative; }
+#nfBell { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-inline-end: var(--gap-2); border-radius: var(--round); color: inherit; }
+#nfBell[hidden] { display: none; }
+#nfBell:hover { background: var(--surface-2); }
+#nfBell svg { width: 20px; height: 20px; }
+.nfcount {
+  position: absolute; inset-block-start: 1px; inset-inline-end: 0; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px;
+  background: var(--alert); color: #fff; font-size: 11px; line-height: 17px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums;
+}
+.nfcount[hidden] { display: none; }
+:root[data-theme="dark"] .nfcount { color: #1b0d0b; }
+#orgMailCard input:not([type="checkbox"]), #orgMailCard select { width: 100%; box-sizing: border-box; }
+.nfpair { display: grid; grid-template-columns: minmax(0, 1fr) 130px 90px; gap: 10px 12px; margin-top: 10px; }
+#view-general #orgMailCard label.q { margin-top: 10px; } #view-general #orgMailCard .nfpair label.q { margin-top: 0; }
+#orgMailCard .nfsave { margin-top: 12px; }
+#nfTry { margin-top: var(--gap-3); padding-top: 2px; border-top: 1px solid var(--rule); }
+#orgMailCard [aria-invalid="true"], #signin #forgotName[aria-invalid="true"], #mEmail[aria-invalid="true"] { border-color: var(--alert); }
+.nfwarn { color: var(--warn); } #pfEmailSays [role="status"]:focus { outline: none; }
+.nftest { flex-wrap: nowrap; gap: 8px; } .nftest button { flex: none; }
+#nfSent { margin-top: var(--gap-3); } #nfSent summary { cursor: pointer; min-height: 32px; } #nfSent td .hint { display: block; margin: 0; }
+#nfSent .tablescroll { overflow-x: auto; }
+#signin #forgotMail { margin-top: var(--gap-2); } #signin #forgotSend { width: 100%; min-height: 40px; margin-top: var(--gap-2); }
+@media (max-width: 720px) { #utilbar #nfBell { display: none; } .nfpair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nfpair > :first-child { grid-column: 1 / -1; } }
+#nfSent td:first-child { white-space: nowrap; }
+#signin #forgotSays:not(:empty) { margin: var(--gap-2) 0 0; }
+#memberForm .setting > input { width: 220px; max-width: 100%; box-sizing: border-box; }
+/* The bell takes its place from the search box where the six sections would otherwise be cut, and on a phone from the word beside the name. */
+@media (min-width: 1001px) and (max-width: 1400px) { :root header:has(#nfBell:not([hidden])) #globalSearch input { width: 170px; max-width: 14vw; } }
+@media (min-width: 721px) and (max-width: 1100px) { html:root header:has(#nfBell:not([hidden])) #globalSearch input { width: 116px; } }
+@media (max-width: 480px) { #signin .forgot, #signin #forgotSend { min-height: 44px; } :root header:has(#barBell:not([hidden])) #brand .badge { display: none; } #memberForm .setting > input { width: 100%; } }
+@media (max-width: 380px) { :root header:has(#barBell:not([hidden])) #brand .name { display: none; } }

@@ -290,7 +290,11 @@ internal sealed record HostSettings(
     // <b>Whether a stream's feed may read a private, loopback or link-local address — ADR-381 §5.2.</b> Off, and a setting of its
     // own rather than the webhooks': a webhook only posts, and a feed shows whoever made it what the address answered. A device
     // gateway beside the server is the case for turning it on; with it on, plain HTTP is allowed to such an address and only to one.
-    bool FeedsAllowPrivate = false)
+    bool FeedsAllowPrivate = false,
+
+    // <b>Whether an organisation of several may name a mail server on this server's own network — ADR-400 §5.1.</b> Off: what the mail
+    // server answered is shown to whoever set it. It is not asked where the deployment holds one organisation, whose own network it is.
+    bool MailAllowPrivate = false)
 {
     /// <summary>What may be built from one uploaded file: the defaults with this deployment's counts.</summary>
     public ImportLimits Import => ImportLimits.Default with
@@ -728,7 +732,8 @@ internal sealed record HostSettings(
             Math.Max(0, keys.Value("PinnedServiceLimit", 50)),
             keys.Value("WebhooksAllowPrivate", false),
             keys.Value("AssistantAllowPrivate", false),
-            keys.Value("FeedsAllowPrivate", false))
+            keys.Value("FeedsAllowPrivate", false),
+            keys.Value("MailAllowPrivate", false))
         {
             ServerDirectories = serverDirectories,
             // ADR-274: the largest scene layer package kept as a file; never below the document limit, which a package

@@ -1354,3 +1354,22 @@ law requires of your organization, and tell the people concerned, before you tur
 Some makers' phones end an app to save battery although its notification is there. The app then says when sharing ended; except it in the
 phone's battery settings. To delete one member's positions, or everyone's, use **Settings**. A database backup still holds them for as long
 as the backup is kept.
+
+## 12. Mail
+
+[ADR-400](adr/ADR-400-members-are-told-and-the-server-sends-mail.md). Without mail everything works but for what needs it: members are told of news in
+Studio and on the phone only, and an administrator hands over each first password.
+
+1. Sign in to Studio as an administrator and open **Organization › Settings › General › E-mail**.
+2. Write the mail server's name and port, and how the connection is secured: STARTTLS on port 587, or TLS on port 465. Add the user name and
+   password if the server asks for them.
+3. Write the address mail comes from. The mail server must allow that account to send as it, and the domain's SPF and DKIM records must
+   name that server, or the mail is taken for spam.
+4. Check **This site's address**. Every link in a mail begins with it, so it is the address people open Studio at, such as
+   `https://maps.example.com`.
+5. Press **Send** beside the test mail, read it, and save.
+
+Members add or prove their own address in their profile. A new member can be invited by mail instead of being given a password.
+
+Where a server holds several organizations, each has its own mail server, and one on the server's own network is refused unless
+`Graticula__MailAllowPrivate=true`. The password is sealed with the key of section 2.5: a server restored without that key asks for it again.

@@ -13,6 +13,8 @@ import com.graticula.forms.Store
 import com.graticula.forms.optStringOrNull
 import com.graticula.forms.toStrings
 import com.graticula.mobile.Account
+import com.graticula.mobile.HasNews
+import com.graticula.mobile.News
 import com.graticula.mobile.Offline
 import com.graticula.mobile.Refused
 import com.graticula.mobile.Words
@@ -88,9 +90,10 @@ data class Sharing(
  * The one place that knows whether the person is sharing — ADR-398 §5.2. The service collects, this keeps and sends; both outlive the
  * screen, and what matters is written down, because Android may end the app at any time.
  */
-class FieldApp : Application() {
+class FieldApp : Application(), HasNews {
     lateinit var account: Account
     lateinit var api: FieldApi
+    override lateinit var news: News
     lateinit var queue: FixQueue
     lateinit var store: Store
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -105,6 +108,7 @@ class FieldApp : Application() {
         Words.app = Strings.languages.mapValues { (l, words) -> com.graticula.forms.Strings.languages[l].orEmpty() + words }
         account = Account(this)
         api = FieldApi(account)
+        news = News(this, account, api)
         queue = StoredQueue(this)
         store = Store(this)
         // Sharing that was on when the app was ended is over: it is never started again by itself.
@@ -231,6 +235,8 @@ class FieldApp : Application() {
                 val sent = drain(queue, on, prefs.getLong(if (on) "since" else "stopped", 0), post = api::send)
                 val at = System.currentTimeMillis()
                 prefs.edit().putLong("sentAt", at).putLong("alive", at).apply()
+                // The connection is there and the phone awake: what is new is asked for with the positions.
+                if (on && at - prefs.getLong("lookedAt", 0) > 5 * 60_000) { prefs.edit().putLong("lookedAt", at).apply(); scope.launch { news.look() } }
                 // Stopped while this was on its way: that is still to be told.
                 if (!on && !now.value.on) told()
                 now.update { it.copy(waiting = queue.count(), sentAt = at, trouble = null, clockWrong = sent.ahead > 0, signInEnded = false, about = it.about?.copy(seconds = sent.seconds)) }
@@ -263,6 +269,7 @@ class FieldApp : Application() {
     suspend fun signOut() {
         stopped()
         send()
+        news.end()
         queue.clear()
         prefs.edit().clear().apply()
         LateService.cancel(this)

@@ -120,6 +120,7 @@ fun FormsScreen(app: MainActivity) {
                     }
                 },
                 actions = {
+                    if (app.account.signedIn) NewsButton(app.news, app::openBrowser)
                     IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, t("Refresh")) }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }
@@ -175,7 +176,7 @@ fun FormsScreen(app: MainActivity) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmOut = false
-                    app.account.signOut(); app.store.keepList(emptyList())
+                    app.news.end(); app.account.signOut(); app.store.keepList(emptyList())
                     app.reset(Screen.Welcome)
                 }) { Text(if (app.account.signedIn) t("Sign out") else t("Change")) }
             },

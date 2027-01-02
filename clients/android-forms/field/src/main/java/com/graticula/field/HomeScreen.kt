@@ -68,6 +68,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
             TopAppBar(
                 title = { Text(when (at.tab) { Tab.MAPS -> t("Maps"); Tab.COLLECTED -> t("Collected"); Tab.SHARING -> t("Location sharing") }, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) },
                 actions = {
+                    NewsButton(app.news, at::openBrowser)
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

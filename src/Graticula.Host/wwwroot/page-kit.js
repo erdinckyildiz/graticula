@@ -109,9 +109,9 @@ window.GraticulaPageKit = function (state, page) {
     const at = document.activeElement, id = at && at.id, near = at && at.closest && at.closest(".wfNow")?.querySelector("h4")?.id, from = at && "selectionStart" in at ? (() => { try { return [at.selectionStart, at.selectionEnd]; } catch { return null; } })() : null;
     const inside = at && $("wfMain").contains(at);
     draw();
-    if (!inside || (at.isConnected && document.activeElement === at)) return;
+    if (!inside || (at.isConnected && document.activeElement === at && at.checkVisibility())) return;
     const again = id ? $(id) : null;
-    if (again && !again.disabled) { again.focus({ preventScroll: true }); if (from && from[0] !== null) try { again.setSelectionRange(...from); } catch { /* not a field of text */ } }
+    if (again && !again.disabled && again.checkVisibility()) { again.focus({ preventScroll: true }); if (from && from[0] !== null) try { again.setSelectionRange(...from); } catch { /* not a field of text */ } }
     // What they used is gone: the step it belonged to, or the top, and it is brought into sight.
     else if (otherwise) ((near && $(near)) || $(otherwise))?.focus();
   }

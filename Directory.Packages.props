@@ -102,6 +102,11 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="9.0.22" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
   </ItemGroup>
+  <ItemGroup Label="Mail (ADR-400): behind IMailSender">
+    <!-- SMTP with STARTTLS and TLS, and the message format. MIT. The Lite build has neither S/MIME nor OpenPGP, and so no
+         BouncyCastle. Only Notifications/MailSender.cs may name its types; MailPortTests fails the build otherwise. -->
+    <PackageVersion Include="MailKitLite" Version="4.18.1" />
+  </ItemGroup>
   <ItemGroup Label="AI providers, for Studio's assistant (ADR-346): behind IAssistantModel">
     <!-- The official SDKs of the two providers an organization may enter a key for. Anthropic is Apache-2.0, OpenAI
          is MIT. Referenced only from Graticula.Host, and only the two adapters under Assistant/ may name their types;

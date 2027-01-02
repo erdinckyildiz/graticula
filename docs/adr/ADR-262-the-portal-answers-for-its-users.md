@@ -56,6 +56,8 @@ What a member's e-mail and last sign-in are is the administrator's to know, not 
    the sign-in rule's eight characters, is named in `notInvited` with the reason, and the rest are made. The password
    given is set as an administrator's reset sets one: the member changes it when they first sign in. The one-time
    password Studio's New member issues is read inside the request and never answered.
+   **Since 2027-01-02** an organization may send mail ([ADR-400](ADR-400-members-are-told-and-the-server-sends-mail.md)). Where it does, an
+   invitation with an address and no password is mailed a link, and the member chooses the password.
 
 ## 4. Consequences
 

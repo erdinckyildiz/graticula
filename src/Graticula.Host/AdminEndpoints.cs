@@ -444,8 +444,11 @@ internal sealed record TimeFieldRequest(string? Field);
 /// field here would let a caller choose somebody else's secret, which is the thing being removed —
 /// see <see cref="IssuedPassword"/>.
 /// </remarks>
+/// <param name="Email">Their e-mail address, or null.</param>
+/// <param name="Invite">Whether they are mailed a link to choose their own password, in place of one that is issued here — ADR-400.</param>
 internal sealed record MemberRequest(
-    string? Name, string? DisplayName, string? Role, string? UserType, Guid? Provider = null, string? Username = null);
+    string? Name, string? DisplayName, string? Role, string? UserType, Guid? Provider = null, string? Username = null,
+    string? Email = null, bool Invite = false);
 
 /// <summary>A role to hold, or null to hold none.</summary>
 internal sealed record MemberRoleRequest(string? Role);
@@ -6278,7 +6281,7 @@ internal static partial class AdminEndpoints
     /// afternoon editing a role that will never work.
     /// </para>
     /// </remarks>
-    private static async Task<bool> AdministratorOnlyAsync(HttpContext context, string what)
+    internal static async Task<bool> AdministratorOnlyAsync(HttpContext context, string what)
     {
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
@@ -10819,11 +10822,9 @@ internal static partial class AdminEndpoints
     /// could not be tested, because the test needs somebody without <c>admin:manageServer</c>.
     /// </para>
     /// <para>
-    /// <b>The password is set here rather than invited.</b> An invitation flow needs mail, a token
-    /// table and an expiry policy, and this server has no way to send a message — so the
-    /// alternative to an administrator typing a first password is no member at all. Recorded as the
-    /// compromise it is: the password crosses the wire, which is why every write on this surface
-    /// requires HTTPS, and the response does not echo it back.
+    /// <b>The password is issued here, unless the member is invited.</b> Where the organisation sends mail the
+    /// member can be mailed a link and choose it themselves (ADR-400 §5.2). Without mail the one-time
+    /// password is in the answer, which is why every write on this surface requires HTTPS.
     /// </para>
     /// <para>
     /// <b>The role is required and there is no default.</b> A member created with no role holds
@@ -10965,6 +10966,24 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // ADR-400 §5.2: invited by mail, they choose the password themselves. What cannot be mailed is said before the account is made.
+        string? email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        Notifications.AccountMail account = context.RequestServices.GetRequiredService<Notifications.AccountMail>();
+
+        if (email is not null && !Notifications.MailSettings.IsAddress(email))
+        {
+            await Refuse(context, 400, "That is not an e-mail address.").ConfigureAwait(false);
+            return;
+        }
+
+        if (request.Invite && (email is null || !(await account.OffersAsync(cancellation).ConfigureAwait(false)).Ready))
+        {
+            await Refuse(context, 400, email is null
+                ? "An invitation needs the member's e-mail address."
+                : "This organization sends no e-mail. Its administrator sets a mail server on Organization > Settings > General.").ConfigureAwait(false);
+            return;
+        }
+
         // <b>The server chooses it.</b> Owner rule 2026-08-17: an administrator does not get to
         // pick somebody else's password. It is dirty from the moment it exists — the store sets
         // must_change on every credential it writes — so this is a one-use secret rather than an
@@ -10986,14 +11005,42 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        string? notInvited = null;
+
+        if (email is not null)
+        {
+            await context.RequestServices.GetRequiredService<IMemberProfiles>().SetProfileAsync(
+                created.Name, new ProfileEdit(created.DisplayName, email, null, "organization"), cancellation).ConfigureAwait(false);
+
+            if (request.Invite && await context.RequestServices.GetRequiredService<Notifications.MailStore>().MemberAsync(created.Name, cancellation).ConfigureAwait(false) is { } member)
+            {
+                notInvited = await account.SendAsync(member, "invite", cancellation).ConfigureAwait(false);
+            }
+        }
+
         // <b>Audited without the password and without a hash of it.</b> An audit row is read by
         // more people than the credential table and lives longer.
         await AuditAsync(
             context, audit, "member.create", name,
-            Detail(new { role, userType }),
+            Detail(new { role, userType, invited = request.Invite && notInvited is null }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
         context.Response.StatusCode = StatusCodes.Status201Created;
+
+        if (request.Invite && notInvited is null)
+        {
+            // The password that was issued is said to nobody: the link replaces it.
+            await Results.Json(new
+            {
+                name = created.Name,
+                role,
+                userType,
+                invited = true,
+                email,
+                note = $"An invitation was sent to {email}. Its link works once, for 7 days.",
+            }).ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
 
         await Results.Json(new
         {
@@ -11005,6 +11052,7 @@ internal static partial class AdminEndpoints
             // rather than looking it up.
             password,
             mustChange = true,
+            notInvited,
             note = $"Give this password to '{name}'. It works once: the server marks it as needing "
                  + "replacement, so their first act after signing in has to be setting their own — "
                  + "nothing else answers until they do. It is not stored in the clear and is not "
@@ -11345,7 +11393,7 @@ internal static partial class AdminEndpoints
             ? folder + "/" + layer.ServiceName
             : layer.ServiceName;
 
-    private static async Task<bool> HoldsAdministratorAsync(
+    internal static async Task<bool> HoldsAdministratorAsync(
         IMemberDirectory directory, string name, CancellationToken cancellation) =>
         (await directory.ListMembersAsync(cancellation).ConfigureAwait(false))
             .Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)

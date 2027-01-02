@@ -688,9 +688,11 @@ public static class Program
 
         // ADR-387: the jobs of workflows, and what they ask of the server.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IWorkflowStore>(services =>
-            new PostgresWorkflowStore(services.GetRequiredService<NpgsqlDataSource>()));
+            new Notifications.NotifyingWorkflowStore(
+                new PostgresWorkflowStore(services.GetRequiredService<NpgsqlDataSource>()), services.GetRequiredService<Notifications.Notifier>()));
         builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Workflows.WorkflowRunner>(
-            services, new PostgresWorkflowStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+            services, new Notifications.NotifyingWorkflowStore(
+                new PostgresWorkflowStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)), services.GetRequiredService<Notifications.Notifier>())));
         builder.Services.AddHostedService(services => services.GetRequiredService<Workflows.WorkflowRunner>());
 
         // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
@@ -1105,7 +1107,22 @@ public static class Program
                 services.GetRequiredService<HostSettings>(),
                 services.GetRequiredService<TimeProvider>(),
                 services.GetRequiredService<ILogger<WebhookDeliverer>>()));
+            // ADR-400: the mail that waits, and what members are due to be told by mail. A poller, so on the pollers' pool.
+            builder.Services.AddHostedService(services =>
+            {
+                NpgsqlDataSource pool = services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool);
+                return ActivatorUtilities.CreateInstance<Notifications.MailDeliverer>(
+                    services, new Notifications.MailStore(pool, services.GetRequiredService<SecretProtector>()), new Notifications.NotificationStore(pool));
+            });
         }
+
+        // ADR-400: what members are told, and the mails of their accounts.
+        builder.Services.AddSingleton<Notifications.NotificationStore>();
+        builder.Services.AddSingleton<Notifications.MailStore>();
+        builder.Services.AddSingleton<Notifications.Notifier>();
+        builder.Services.AddSingleton<Notifications.MailRoom>();
+        builder.Services.AddSingleton<Notifications.AccountMail>();
+        builder.Services.AddSingleton<Notifications.IMailSender, Notifications.SmtpMailSender>();
 
         // ADR-341 §5.8: outermost, so a row written during an MCP tool call says so to the store and to the webhook alike.
         builder.Services.AddSingleton<Graticula.Host.Mcp.McpPipeline>();
@@ -1563,7 +1580,12 @@ public static class Program
 
             // ADR-266: an edit that kept something tells the service's webhooks.
             WebhookRaiser webhooks = app.Services.GetRequiredService<WebhookRaiser>();
-            app.Services.GetRequiredService<LayerConnections>().Edited = webhooks.RaiseAsync;
+            Notifications.Notifier notifier = app.Services.GetRequiredService<Notifications.Notifier>();
+            app.Services.GetRequiredService<LayerConnections>().Edited = async (layer, outcome, began, cancellation) =>
+            {
+                await webhooks.RaiseAsync(layer, outcome, began, cancellation).ConfigureAwait(false);
+                await notifier.EditedAsync(layer, outcome, cancellation).ConfigureAwait(false);
+            };
             // D-471: a webhook's changesUrl window ends on the database's clock, as it begins.
             webhooks.DatabaseClock = app.Services.GetRequiredService<LayerConnections>().DatabaseNowAsync;
 
@@ -2776,7 +2798,9 @@ public static class Program
         PathString path = request.Path;
 
         // The way out, and the two things a client needs around it.
-        if (path == "/rest/auth/password" || path == "/rest/auth/logout" || path == "/rest/whoami")
+        if (path == "/rest/auth/password" || path == "/rest/auth/logout" || path == "/rest/whoami"
+            // ADR-400: a link from a mail is another way to choose a password.
+            || path.StartsWithSegments("/rest/auth/link"))
         {
             return true;
         }
@@ -3811,6 +3835,8 @@ public static class Program
         Notebooks.Remote.NotebookLinkEndpoints.Map(app);  // ADR-397: and on machines that join by address
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
         Graticula.Host.Field.FieldEndpoints.Map(app);  // ADR-398: where people are
+        Notifications.NotificationEndpoints.Map(app);  // ADR-400: what members are told
+        Notifications.AccountMailEndpoints.Map(app);
         Knowledge.KnowledgeEndpoints.Map(app);  // ADR-388: what is in knowledge graphs
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(

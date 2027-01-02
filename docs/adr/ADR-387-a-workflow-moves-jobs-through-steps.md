@@ -107,7 +107,7 @@ Under `/rest/content/workflows/{id}`: the workflow, its jobs with their filters,
 
 ### 5.8 What it does not do
 
-No mail: the server sends none, and a step that calls an address may tell a system that does. No timers or schedules, no loops over the records of a layer, no reports over jobs beyond their list. No step for desktop programs.
+~~No mail: the server sends none, and a step that calls an address may tell a system that does.~~ Since 2027-01-02 the member a step waits for is told, in Studio, on the phone and by mail ([ADR-400](ADR-400-members-are-told-and-the-server-sends-mail.md)). No timers or schedules, no loops over the records of a layer, no reports over jobs beyond their list. No step for desktop programs.
 
 ### 5.9 Choices that are ours (~~`INFERRED`~~ confirmed by the owner 2026-12-30)
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- What a member is told, and what they choose to be told — ADR-400 §5.5. -->
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="workflow.css">
+<link rel="stylesheet" href="notify.css">
+</head>
+<body class="workflow notifications">
+<a class="wfSkip" href="#wfMain">Skip to the content</a>
+<header id="wfHead">
+  <div id="wfBar">
+    <a id="wfHome" href="/studio/">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></g></svg>
+      <span class="vh">Graticula Studio</span></a>
+    <h1 id="wfTitle">Notifications</h1>
+    <span class="wfEnd">
+      <a id="wfSignIn" href="/studio/" hidden>Sign in</a>
+      <a href="/studio/">Studio</a>
+    </span>
+  </div>
+</header>
+<p id="wfSays" role="status" aria-live="polite">Loading&hellip;</p>
+<p id="wfHeard" class="vh" aria-live="polite"></p>
+<main id="wfMain" tabindex="-1"></main>
+<script src="notify-words.js" defer></script>
+<script src="page-kit.js" defer></script>
+<script src="notifications.js" defer></script>
+</body>
+</html>

@@ -383,6 +383,7 @@ internal static partial class PortalEndpoints
         await AdminEndpoints.AuditAsync(context, context.RequestServices.GetRequiredService<IAuditLog>(), "item.comment.add",
             item.Item.ToString("N"), AdminEndpoints.Detail(new { comment = made.Id.ToString("N") }),
             succeeded: true, cancellation).ConfigureAwait(false);
+        await context.RequestServices.GetRequiredService<Notifications.Notifier>().CommentedAsync(item.Item, current.Principal.Name, cancellation).ConfigureAwait(false);
         return Results.Ok(new { success = true, commentId = made.Id.ToString("N") });
     }
 

@@ -303,7 +303,7 @@ internal static partial class PortalEndpoints
 
     /// <summary>
     /// <c>portals/self/invite</c>: each invitation is Studio's New member, then its password — which the member changes
-    /// when they first sign in. One that cannot be made is named in <c>notInvited</c>, and the rest are made.
+    /// when they first sign in. One without a password is mailed a link to choose it, where the organisation sends mail (ADR-400). One that cannot be made is named in <c>notInvited</c>, and the rest are made.
     /// </summary>
     private static async Task<IResult> InviteUsersAsync(HttpContext context, CancellationToken cancellation)
     {
@@ -337,6 +337,7 @@ internal static partial class PortalEndpoints
 
         IServiceProvider services = context.RequestServices;
         IMemberDirectory directory = services.GetRequiredService<IMemberDirectory>();
+        bool mail = (await services.GetRequiredService<Notifications.AccountMail>().OffersAsync(cancellation).ConfigureAwait(false)).Ready;
         List<string> notInvited = [];
         List<string> reasons = [];
 
@@ -349,12 +350,15 @@ internal static partial class PortalEndpoints
             string? password = Text("password");
             string? fullName = Text("fullname") ?? string.Join(' ', new[] { Text("firstname"), Text("lastname") }.Where(n => n is { Length: > 0 }));
 
-            if (username.Length == 0 || password is null || password.Length < AuthEndpoints.MinimumPasswordLength)
+            string? email = Text("email")?.Trim() is { Length: > 0 } address ? address : null;
+            bool mailed = string.IsNullOrEmpty(password) && email is not null && mail;
+
+            if (username.Length == 0 || (!mailed && (password is null || password.Length < AuthEndpoints.MinimumPasswordLength)))
             {
                 notInvited.Add(username);
                 reasons.Add(username.Length == 0
                     ? "An invitation names no username."
-                    : $"'{username}' was not invited: this server sends no e-mail, so an invitation needs a password of at least "
+                    : $"'{username}' was not invited: {(mail ? "it has no e-mail address" : "this organization sends no e-mail")}, so the invitation needs a password of at least "
                       + $"{AuthEndpoints.MinimumPasswordLength} characters, which the member changes when they first sign in.");
                 continue;
             }
@@ -363,8 +367,8 @@ internal static partial class PortalEndpoints
             // ADR-284: ArcGIS's ids and the Python API's words, to this server's types; anything else is a creator, as before.
             string userType = UserTypeOfLicense(Text("userLicenseType") ?? Text("userType")) ?? UserTypes.Creator;
 
-            (int status, string? message, JsonElement _) = await InnerAnswerAsync(context, () => AdminEndpoints.CreateMemberAsync(
-                    context, new MemberRequest(username, string.IsNullOrWhiteSpace(fullName) ? null : fullName, role, userType),
+            (int status, string? message, JsonElement made) = await InnerAnswerAsync(context, () => AdminEndpoints.CreateMemberAsync(
+                    context, new MemberRequest(username, string.IsNullOrWhiteSpace(fullName) ? null : fullName, role, userType, Email: email, Invite: mailed),
                     directory, services.GetRequiredService<IRoleDirectory>(), services.GetRequiredService<IPasswordHasher>(),
                     services.GetRequiredService<IIdentityProviderStore>(), services.GetRequiredService<IAuditLog>(), cancellation))
                 .ConfigureAwait(false);
@@ -377,7 +381,19 @@ internal static partial class PortalEndpoints
                 continue;
             }
 
-            await directory.SetPasswordAsync(username, services.GetRequiredService<IPasswordHasher>().Hash(password), cancellation)
+            if (mailed)
+            {
+                // The account is there and its password is known to nobody: whoever invited is told, and can send the link again.
+                if (made.ValueKind == JsonValueKind.Object && made.TryGetProperty("notInvited", out JsonElement why) && why.ValueKind == JsonValueKind.String)
+                {
+                    notInvited.Add(username);
+                    reasons.Add($"'{username}' was made, but the invitation was not sent: {why.GetString()}");
+                }
+
+                continue;
+            }
+
+            await directory.SetPasswordAsync(username, services.GetRequiredService<IPasswordHasher>().Hash(password!), cancellation)
                 .ConfigureAwait(false);
             await AdminEndpoints.AuditAsync(context, services.GetRequiredService<IAuditLog>(), "member.password", username,
                 AdminEndpoints.Detail(new { through = "portals/self/invite" }), succeeded: true, cancellation).ConfigureAwait(false);

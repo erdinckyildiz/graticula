@@ -134,7 +134,8 @@ may send to it. (f) Quiet minutes are for each track and alert. (g) A track firs
 ### 5.10 What it does not do
 
 - **No broker, TCP, UDP or serial input** (Kafka, MQTT, RabbitMQ, NMEA). A small program that reads one can POST to the stream.
-- **No e-mail or SMS.** The server sends no mail for anything; a webhook can start one.
+- **No e-mail or SMS of its own.** A webhook can start one. Since 2027-01-02 a member who follows the stream is told of its alerts, by mail too
+  ([ADR-400](ADR-400-members-are-told-and-the-server-sends-mail.md)).
 - **No joins between streams, no windows over many tracks, and no big-data analytics.** Those are what a stream processor is for.
 - **Only the first page of an Esri layer's query answer is read.** How long a track has been somewhere is judged when an observation of it comes.
 - **Lines and polygons** are filtered, computed on and kept, but have no motion and no area alerts.

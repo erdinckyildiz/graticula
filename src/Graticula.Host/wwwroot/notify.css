@@ -1,0 +1,44 @@
+/* The pages of ADR-400: notifications.html, in the tokens of dashboard.css and the controls of workflow.css, and account.html. */
+.nfHint { color: var(--muted); font-size: 13px; }
+.bad { color: var(--alert); } .bad:empty { display: none; } .nfWarn { color: var(--warn); }
+
+.notifications #wfMain { max-width: 1120px; }
+@media (min-width: 860px) { .notifications #wfMain { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 32px; } }
+.notifications #wfBar { flex-wrap: nowrap; }
+.nfTools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-block-end: 10px; }
+.nfShow { display: flex; }
+.nfShow button { border-radius: 0; margin-inline-start: -1px; } .nfShow button:first-child { border-start-start-radius: var(--round); border-end-start-radius: var(--round); } .nfShow button:last-child { border-start-end-radius: var(--round); border-end-end-radius: var(--round); }
+.nfShow button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); position: relative; }
+#nfUnreadCount:not(:empty) { margin-inline-start: 6px; font-variant-numeric: tabular-nums; }
+.nfRows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden; }
+.nfRow { display: flex; align-items: center; gap: 8px; border-inline-start: 3px solid transparent; } .nfRow + .nfRow { border-block-start: 1px solid var(--rule); }
+.nfGo { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; padding: 12px 16px; color: var(--ink); text-decoration: none; }
+.nfRow[data-read="false"] { border-inline-start-color: var(--accent); } .nfRow[data-read="false"] .nfText { font-weight: 600; }
+.nfGo:hover .nfText { color: var(--accent-ink); text-decoration: underline; } .nfGo:focus-visible { outline-offset: -2px; }
+.nfText { overflow-wrap: anywhere; } .nfUnder { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.nfSeen:focus-visible { outline-offset: -2px; }
+.nfSeen { flex: none; font-size: 13px; padding-inline: 8px 14px !important; }
+/* A refusal is said at the top while the reader is further down: on a phone too it stays in sight. */
+@media (max-width: 560px) and (min-height: 421px) { .notifications #wfSays { position: sticky; } }
+.nfChoices h2 { font-size: 15px; margin: 24px 0 10px; } .nfChoices h2:first-child { margin-block-start: 6px; } .nfChoices h2:focus { outline: none; }
+.nfChoices .wfCheck { margin-block-end: 10px; } .nfChoices .wfCheck label { display: block; } #nfVerifySays:focus { outline: none; } .nfChoices p { margin-block: 4px; }
+.nfFollows { list-style: none; margin: 0; padding: 0; } .nfFollows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 5px; border-block-end: 1px solid var(--rule); }
+.nfFollows a { min-width: 0; overflow-wrap: anywhere; padding-block: 3px; } .nfFollows button { flex: none; }
+@media (max-width: 480px) {
+  .nfRow { display: block; } .nfGo { padding-block-end: 4px; } .nfSeen { padding-inline-start: 16px !important; min-height: 44px !important; }
+  .nfFollows button, .notifications :is(#nfVerify, #nfAllRead, .nfShow button) { min-height: 44px !important; } .nfFollows a { padding-block: 11px; }
+  .notifications .wfCheck label { min-height: 44px; } .notifications .wfCheck input { width: 20px; height: 20px; margin-block-start: 1px; }
+  .notifications #wfHome { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+
+.account { display: grid; justify-items: center; align-content: start; padding: 10vh 16px 40px; }
+#acMain { width: 100%; max-width: 420px; padding: 28px 30px 30px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); }
+.acBrand { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; } .acBrand svg { color: var(--accent-ink); }
+#acHead { margin: 0 0 8px; font-size: 22px; line-height: 1.3; } #acHead:focus { outline: none; } #acSays { margin: 0 0 16px; overflow-wrap: anywhere; }
+#acForm label { display: block; margin: 14px 0 4px; font-weight: 500; } #acForm [hidden] { display: none; }
+#acForm input { width: 100%; min-height: 40px; font-size: 15px; } .acWho { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; } .acWho span { color: var(--muted); } .acWho b { overflow-wrap: anywhere; }
+#acForm .nfHint, #acForm .bad { margin: 6px 0 0; }
+.acReveal { display: flex; gap: 6px; } .acReveal input { flex: 1 1 auto; min-width: 0; } .acReveal button { flex: none; min-height: 40px; }
+#acForm .primary { width: 100%; min-height: 42px; margin-block-start: 14px; font-size: 15px; } #acForm [aria-invalid="true"] { border-color: var(--alert); }
+.nfButton { border: 0; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; background: var(--accent); color: var(--on-accent); border-radius: var(--round); text-decoration: none; font-size: 15px; } .nfButton:hover { filter: brightness(1.08); }
+button[aria-busy="true"] { opacity: .6; }

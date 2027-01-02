@@ -28,8 +28,10 @@ sealed class Screen {
 }
 
 class MainActivity : ComponentActivity() {
-    lateinit var account: Account
-    lateinit var api: Api
+    private val app get() = application as FormsApp
+    val account get() = app.account
+    val api get() = app.api
+    val news get() = app.news
     lateinit var store: Store
 
     var stack by mutableStateOf(listOf<Screen>())
@@ -41,9 +43,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Words.app = Strings.languages
-        account = Account(this)
-        api = Api(account)
         store = Store(this)
         stack = listOf(if (account.portal != null && (account.signedIn || account.anonymous)) Screen.Forms else Screen.Welcome)
         handle(intent)
@@ -69,6 +68,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() { super.onResume(); news.start() }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
             try {
                 api.finishSignIn(uri)
                 accountTick++
+                news.start()
                 stack = listOf(Screen.Forms)
             } catch (e: Exception) {
                 signInError = e.message

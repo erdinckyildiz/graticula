@@ -153,6 +153,16 @@ open class Portal(protected val account: Account, private val clientId: String, 
         account.orgName = info.optString("name").ifEmpty { null }
     }
 
+    // ------------------------------------------------------------------------------------------- what is new (ADR-400)
+
+    /** A page of this organisation's; null for an address that is not a path on it. */
+    fun page(path: String): Uri? = if (path.startsWith("/") && !path.startsWith("//") && account.portal != null) Uri.parse(portal + path) else null
+
+    /** How many are unread, and the newest of them. */
+    suspend fun news(): Pair<Int, List<Told>> = get("$portal/notifications?unread=true&num=50").let { it.optInt("unread") to Told.all(it.getJSONArray("notifications")) }
+
+    suspend fun newsRead(id: String) { postJson("$portal/notifications/read", JSONObject().put("ids", org.json.JSONArray(listOf(id)))) }
+
     // ------------------------------------------------------------------------------------------- http
 
     protected suspend fun get(url: String, auth: Boolean = true): JSONObject = JSONObject(getText(url, auth))

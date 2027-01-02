@@ -884,6 +884,15 @@ internal static partial class AuthEndpoints
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
+    /// <summary>Why a password cannot be chosen, or null: its length and the published lists, as on every way to choose one.</summary>
+    internal static string? Unfit(string? password, HostSettings settings) => password switch
+    {
+        null or { Length: < MinimumPasswordLength } => $"A password is at least {MinimumPasswordLength} characters.",
+        { Length: > 1024 } => "A password is at most 1,024 characters.",
+        _ when CommonPasswords.Known(password, settings.CommonPasswords) => "That password is one of those that are tried first. Three unrelated words are stronger.",
+        _ => null,
+    };
+
     /// <summary>
     /// Refuses a password that is already published, as far as this deployment can tell.
     /// </summary>
