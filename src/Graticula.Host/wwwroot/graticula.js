@@ -446,7 +446,7 @@
     const listed = baseMap && Array.isArray(baseMap.baseMapLayers) ? baseMap.baseMapLayers : null;
     const vt = VT();
     const vector = listed && vt ? vt.basemapLayers(ol, listed, {
-      fetchJson: o.fetchJson, fetchTile: o.fetchTile, plainStyle: SYM().plainStyle(ol, "#b8c2cc"), origin: o.origin || root.location.origin,
+      fetchJson: o.fetchJson, fetchTile: o.fetchTile, plainStyle: SYM().plainStyle(ol, "#b8c2cc"), origin: o.origin || root.location.origin, maxZoom: o.maxZoom,
     }).map(made => made.layer) : [];
     const osmNamed = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap");
     const osmVisible = !!listed && listed.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);

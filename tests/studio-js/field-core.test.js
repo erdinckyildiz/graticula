@@ -102,3 +102,24 @@ test("a hidden group hides its layers, and a place of many parts is not changed"
   assert.equal(C.editablePlace({ paths: [[[0, 0], [1, 1]]] }), true);
   assert.equal(C.editablePlace({ paths: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] }), false);
 });
+
+test("an area's rows answer a layer's query as the server would", () => {
+  const rows = { objectIdFieldName: "fid", geometryType: "esriGeometryPoint", fields: [{ name: "fid" }], features: [[1, 27, 38], [2, 27.5, 38.5], [3, 30, 40]].map(([fid, lon, lat]) => { const [x, y] = C.mercator([lon, lat]); return { attributes: { fid, name: `n${fid}` }, geometry: { x, y } }; }) };
+  const ask = o => C.keptAnswer(rows, new URLSearchParams(o)), ids = a => a.features.map(f => f.attributes.fid);
+  const box = [...C.mercator([26, 37]), ...C.mercator([28, 39])].join(",");
+  assert.deepEqual(ids(ask({ geometry: box, outSR: 3857 })), [1, 2]);
+  assert.equal(ask({ geometry: box }).exceededTransferLimit, undefined);
+  const cut = ask({ geometry: box, resultRecordCount: 1 }); assert.deepEqual([ids(cut), cut.exceededTransferLimit], [[1], true]);
+  const one = ask({ objectIds: 3, outSR: 4326 }); assert.deepEqual(ids(one), [3]); assert.equal(one.spatialReference.wkid, 4326);
+  assert.ok(Math.abs(one.features[0].geometry.x - 30) < 1e-9 && Math.abs(one.features[0].geometry.y - 40) < 1e-9);
+  one.features[0].attributes.name = "changed"; assert.equal(ids(ask({})).length, 3); assert.equal(rows.features[2].attributes.name, "n3");
+  const line = { objectIdFieldName: "fid", features: [{ attributes: { fid: 9 }, geometry: { paths: [[[0, 0, 5], [100, 100, 6]]] } }, { attributes: { fid: 10 }, geometry: null }] };
+  assert.equal(C.keptAnswer(line, new URLSearchParams({ geometry: "90,0,200,10" })).features.length, 1);
+  assert.equal(C.keptAnswer(line, new URLSearchParams({ objectIds: "9", outSR: 4326 })).features[0].geometry.paths[0][1][2], 6);
+});
+
+test("the tiles of an area are counted and named from the world down", () => {
+  const all = []; assert.equal(C.tilesIn([1, 1, 2, 2], 2, (z, x, y) => all.push(`${z}/${x}/${y}`)), 3); assert.deepEqual(all, ["0/0/0", "1/1/0", "2/2/1"]);
+  assert.equal(C.tilesIn([-20037508, -20037508, 20037508, 20037508], 2), 21);
+  const box = [...C.mercator([27, 38]), ...C.mercator([27.2, 38.2])]; let n = 0; const count = C.tilesIn(box, 14, () => n++); assert.equal(count, n); assert.ok(count > 100 && count < 220, String(count));
+});

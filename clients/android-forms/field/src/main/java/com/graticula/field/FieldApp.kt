@@ -34,7 +34,12 @@ import org.json.JSONObject
 
 /** The server as this app asks it (ADR-398 §5). */
 class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIRECT, "GraticulaField/0.2.0 Android") {
-    companion object { const val REDIRECT = "graticula-field://auth/" }
+    companion object {
+        const val REDIRECT = "graticula-field://auth/"
+        /** Rows asked for at a time. */
+        const val PAGE = 2000
+        fun attachmentsOf(api: FieldApi, layer: String, oid: Long, infos: org.json.JSONArray) = (0 until infos.length()).map { infos.getJSONObject(it) }.map { Attachment(it.getLong("id"), it.optString("name"), it.optString("contentType"), "${api.absolute(layer)}/$oid/attachments/${it.getLong("id")}") }
+    }
 
     suspend fun me(): JSONObject = get("$portal/field/me")
     suspend fun send(body: JSONObject): JSONObject = postJson("$portal/field/fixes", body)
@@ -115,17 +120,30 @@ class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIR
     suspend fun thumbnail(item: MapItem): ByteArray? = item.thumbnail?.let { bytes("$portal/sharing/rest/content/items/${item.id}/info/" + it.split('/').joinToString("/") { p -> enc(p).replace("+", "%20") }) }
 
     data class Attachment(val id: Long, val name: String, val type: String, val url: String) { val picture get() = type.startsWith("image/") }
+    // ------------------------------------------------------------------------------- areas on the phone (ADR-402)
+
+    /** Where the map's page finds the rows of an area: answered by the app itself, never by the server. */
+    fun rowsPage(layer: String) = "$portal/studio/field-area/$layer"
+    /** A map's item as the page asks for it. */
+    fun itemUrl(id: String) = "$portal/sharing/rest/content/items/$id?f=json"
+    suspend fun areaRows(l: Kept, extent: List<Double>, from: Int): JSONObject = post(absolute(l.url) + "/query", form("f" to "json", "where" to l.where.ifBlank { "1=1" }, "geometry" to extent.joinToString(","), "geometryType" to "esriGeometryEnvelope", "inSR" to "3857", "spatialRel" to "esriSpatialRelIntersects",
+        "outFields" to "*", "returnGeometry" to "true", "outSR" to "3857", "orderByFields" to l.oidField, "resultOffset" to "$from", "resultRecordCount" to "$PAGE"))
+    fun attachmentsUrl(layer: String, oid: Long) = "${absolute(layer)}/$oid/attachments?f=json"
+    /** The files of several features, by feature. */
+    suspend fun photosOf(layer: String, oids: List<Long>): Map<Long, org.json.JSONArray> = post(absolute(layer) + "/queryAttachments", form("f" to "json", "objectIds" to oids.joinToString(","))).optJSONArray("attachmentGroups").let { a -> if (a == null) emptyMap() else (0 until a.length()).map { a.getJSONObject(it) }.associate { it.getLong("parentObjectId") to (it.optJSONArray("attachmentInfos") ?: org.json.JSONArray()) } }
+    /** The organisation's own basemaps in vector tiles. */
+    suspend fun grounds(): List<MapItem> = get("$portal/sharing/rest/search?" + form("q" to "type:\"Vector Tile Service\"", "num" to "100", "sortField" to "title", "f" to "json")).getJSONArray("results").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { own(absolute(it.optString("url"))) }.map(MapItem::of) }
+
     /** What was added to a job so far. Its type is what its name says. */
     fun files(t: Task): List<Attachment> = t.raw.optJSONArray("files").let { a -> if (a == null || !t.job) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(0, it.optString("name"), java.net.URLConnection.guessContentTypeFromName(it.optString("name")) ?: "application/octet-stream", "${job(t.raw)}/files/${it.getString("id")}") } }
     suspend fun attachments(layer: String, oid: Long): List<Attachment> {
-        val a = get("${absolute(layer)}/$oid/attachments?f=json").optJSONArray("attachmentInfos") ?: return emptyList()
-        return (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(it.getLong("id"), it.optString("name"), it.optString("contentType"), "${absolute(layer)}/$oid/attachments/${it.getLong("id")}") }
+        return attachmentsOf(this, layer, oid, get(attachmentsUrl(layer, oid)).optJSONArray("attachmentInfos") ?: return emptyList())
     }
 }
 
-data class MapItem(val id: String, val title: String, val owner: String, val snippet: String?, val thumbnail: String?) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("owner", owner).put("snippet", snippet).put("thumbnail", thumbnail)
-    companion object { fun of(o: JSONObject) = MapItem(o.getString("id"), o.optString("title"), o.optString("owner"), o.optStringOrNull("snippet"), o.optStringOrNull("thumbnail")) }
+data class MapItem(val id: String, val title: String, val owner: String, val snippet: String?, val thumbnail: String?, /** Whether it may be kept on a phone, as ArcGIS's *Offline* says of a map. */ val offline: Boolean = true, val url: String = "") {
+    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("owner", owner).put("snippet", snippet).put("thumbnail", thumbnail).put("offline", offline)
+    companion object { fun of(o: JSONObject) = MapItem(o.getString("id"), o.optString("title"), o.optString("owner"), o.optStringOrNull("snippet"), o.optStringOrNull("thumbnail"), if (o.has("offline")) o.optBoolean("offline") else o.optJSONArray("typeKeywords").toStrings().none { it == "OfflineDisabled" }, o.optString("url")) }
 }
 
 /** What the server said of the person: whether they may share, who sees them, for how long it is kept. */
@@ -160,6 +178,7 @@ class FieldApp : Application(), HasNews {
     override lateinit var news: News
     lateinit var queue: FixQueue
     lateinit var store: Store
+    lateinit var areas: Areas
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sending = Mutex()
     private val prefs by lazy { getSharedPreferences("sharing", Context.MODE_PRIVATE) }
@@ -175,6 +194,7 @@ class FieldApp : Application(), HasNews {
         news = FieldNews(this, account, api)
         queue = StoredQueue(this)
         store = Store(this)
+        areas = Areas(this, java.io.File(filesDir, "areas"))
         // Sharing that was on when the app was ended is over: it is never started again by itself.
         val cut = prefs.getBoolean("on", false)
         if (cut) prefs.edit().putBoolean("on", false).putLong("interrupted", prefs.getLong("alive", 0)).putLong("stopped", prefs.getLong("alive", 0)).putBoolean("tell", true).apply()
@@ -185,6 +205,15 @@ class FieldApp : Application(), HasNews {
         if (prefs.getBoolean("tell", false)) LateService.ask(this)
         if (waiting().isNotEmpty()) LateService.ask(this, LateService.COLLECTED)
     }
+
+    /** Whether the phone has a network at all: what an area is for is when it has none. */
+    fun connected(): Boolean = getSystemService(android.net.ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+
+    /** A map to open: from the phone where there is no connection and an area of it is here. */
+    fun opening(item: MapItem, draft: String? = null, task: Task? = null) = OpenMap(item, draft, task, if (connected()) null else areas.of(item.id, task?.place)?.id)
+
+    /** The files of a feature as an area keeps them; null where no area knows. */
+    fun keptFiles(layer: String, oid: Long): List<FieldApi.Attachment>? = areas.kept(api.attachmentsUrl(layer, oid))?.let { f -> FieldApi.attachmentsOf(api, layer, oid, JSONObject(f.readText()).getJSONArray("attachmentInfos")) } ?: emptyList<FieldApi.Attachment>().takeIf { areas.photosOf(layer) }
 
     val who get() = "${account.portal}|${account.username}"
 
@@ -213,7 +242,10 @@ class FieldApp : Application(), HasNews {
     fun release() { open.clear(); if (waiting().any { !held(it) && it.message.isEmpty() }) scope.launch { deliverAll() }; collectedChanged() }
 
     /** Never sent without the person's name: a layer open to everyone would take it from nobody. */
-    private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); if (k.json.optJSONObject("task")?.optString("kind") == "job") api.sendStep(k.json) { store.save(k) } else api.send(k.json) { store.save(k) }; if (k.json.has("task")) sent = true }
+    private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); if (k.json.optJSONObject("task")?.optString("kind") == "job") api.sendStep(k.json) { store.save(k) } else api.send(k.json) { store.save(k) }; if (k.json.has("task")) sent = true; touched(k) }
+    /** The layers that what was sent went to, whose areas on this phone are read again. */
+    private val changed = java.util.Collections.synchronizedSet(HashSet<String>())
+    private fun touched(k: Store.Kept) { k.json.optJSONArray("layers")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("url")?.takeIf { it.isNotEmpty() }?.let(changed::add) }; val of = changed.toSet(); changed.removeAll(of); if (of.isNotEmpty() && areas.mine().isNotEmpty()) scope.launch { areas.sent(of) } }
     private fun ended(e: Refused) = e.code == 498 || e.code == 499 || e.code == 401 || !account.signedIn
 
     /** Sends one that was just kept. Without a connection or a sign-in it waits, and [Offline] says so. */
@@ -374,7 +406,7 @@ class FieldApp : Application(), HasNews {
         queue.clear()
         prefs.edit().clear().apply()
         LateService.cancel(this)
-        mapsFile.delete(); tasksFile.delete(); tasksNow.value = Waiting(); store.keepList(emptyList()); java.io.File(cacheDir, "seen").deleteRecursively()
+        areas.clear(); mapsFile.delete(); tasksFile.delete(); tasksNow.value = Waiting(); store.keepList(emptyList()); java.io.File(cacheDir, "seen").deleteRecursively()
         account.signOut()
         now.value = Sharing()
     }
@@ -396,7 +428,7 @@ class LateService : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as FieldApp
-        work = app.scope.launch { val done = if (params.jobId == COLLECTED) app.deliverAll() else app.send(); jobFinished(params, !done) }
+        work = app.scope.launch { val done = when (params.jobId) { COLLECTED -> app.deliverAll(); AREAS -> app.areas.goOn(); else -> app.send() }; jobFinished(params, !done) }
         return true
     }
 
@@ -405,6 +437,7 @@ class LateService : JobService() {
     companion object {
         const val SHARED = 1
         const val COLLECTED = 2
+        const val AREAS = 3
         private fun jobs(c: Context) = c.getSystemService(JobScheduler::class.java)
         fun ask(c: Context, id: Int = SHARED) { jobs(c).schedule(JobInfo.Builder(id, ComponentName(c, LateService::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) }
         fun cancel(c: Context) = jobs(c).cancel(SHARED)

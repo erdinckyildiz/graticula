@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Edit
@@ -131,7 +132,12 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     val context = LocalContext.current
     val keys = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val host = remember { MapHost(at, app, open.item) }
+    val area = remember { app.areas.of(open.area)?.takeIf { it.whole } }
+    val again = remember { app.areas.of(open.again) }
+    val host = remember { MapHost(at, app, open.item, area) }
+    /** The frame of an area that is to be taken is on the map, and its sheet over it. */
+    var taking by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { host.end() } }
     val snack = remember { SnackbarHostState() }
     fun say(words: String, undo: (() -> Unit)? = null) { scope.launch { snack.currentSnackbarData?.dismiss(); if (snack.showSnackbar(words, if (undo != null) t("Undo") else null, duration = if (undo != null) SnackbarDuration.Long else SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo?.invoke() } }
@@ -164,6 +170,14 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
     }
     fun quietly(name: String, body: JSONObject = JSONObject()) { scope.launch { runCatching { host.call(name, body) } } }
 
+    /** A layer read again; in an area its rows first, which the map is drawn from. */
+    suspend fun reread(layer: String) { if (area != null && app.connected()) runCatching { app.areas.refresh(area.id, setOf(layer)) }; host.call("refresh", JSONObject().put("layer", layer)) }
+    fun take(on: Boolean) { taking = on; if (!on) { asking = false; quietly("ground", JSONObject().put("layers", JSONObject.NULL)) }; quietly("frame", JSONObject().put("on", on).put("extent", if (on && again != null) JSONArray(again.extent) else JSONObject.NULL)) }
+    LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready && again != null && host.takes) take(true) }
+    // An area is as new as it was read: with a connection it is read again while it is looked at.
+    var old by remember { mutableStateOf(area != null) }
+    LaunchedEffect(host.state) { if (area != null && host.state == MapHost.State.Ready && app.connected()) { old = runCatching { app.areas.refresh(area.id) }.isFailure; host.layers.forEach { l -> if (l.kind == "features") runCatching { host.call("refresh", JSONObject().put("layer", l.id)) } } } }
+
     val offers = remember(host.layers, forms) { Collecting.offers(host.layers, forms) }
     LaunchedEffect(offers) { if (placing == null && filled == null) app.sketch?.let { Collecting.resume(it, app.person, open.item.id, offers) }?.let { (offer, points) -> placing = Placing(offer, points); points.last().let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) } } }
     host.dragged = { following = false }
@@ -179,7 +193,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         val records = now.map { it.json }
         runCatching { host.call("waiting", JSONObject().put("shapes", Collecting.shapes(records, open.item.id)).put("gone", Collecting.gone(records, open.item.id)).put("changed", Collecting.changed(records, open.item.id))) }
         val names = now.associate { it.file.name to it.json.optString("layer") }
-        (waited - names.keys).values.toSet().also { waited = names }.forEach { l -> runCatching { host.call("refresh", JSONObject().put("layer", l)) } }
+        (waited - names.keys).values.toSet().also { waited = names }.forEach { l -> runCatching { reread(l) } }
     }
     LaunchedEffect(host.state) { if ((host.state as? MapHost.State.Failed)?.away == true) while (true) { kotlinx.coroutines.delay(5_000); if (runCatching { app.api.maps() }.isSuccess) { host.again(at); break } } }
     // The connection is back before anybody moves the map.
@@ -243,7 +257,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         catch (e: Offline) { say(later) }
         catch (e: Refused) { app.store.discard(kept); throw e }
         finally { app.collectedChanged() }
-        host.call("refresh", JSONObject().put("layer", layer.id))
+        reread(layer.id)
     }
     fun delete(f: Found) = work {
         val layer = host.layers.first { it.id == f.layer }
@@ -289,7 +303,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         if (p == null) say(t("Looking for your position…")) else quietly("go", JSONObject().put("lon", p.longitude).put("lat", p.latitude).put("zoom", 16))
     }
 
-    BackHandler { if (placing != null) stopPlacing() else at.open = null }
+    BackHandler { if (placing != null) stopPlacing() else if (taking && again == null) take(false) else at.open = null }
 
     // The map is in front of an open form while the form's place is given on it.
     val front = filled == null || placing?.answer != null
@@ -300,20 +314,25 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             snackbarHost = { SnackbarHost(snack) },
             // This button hides its words from a screen reader and leaves the saying to its icon.
             floatingActionButton = {
-                if (host.state == MapHost.State.Ready && placing == null && filled == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
+                if (host.state == MapHost.State.Ready && placing == null && !taking && filled == null && offers.isNotEmpty()) ExtendedFloatingActionButton(
                     onClick = { if (offers.size == 1) choose(offers[0]) else adding = true }, containerColor = Accent, contentColor = Color.White,
                     icon = { Icon(Icons.Filled.Add, t("Add")) }, text = { Text(t("Add")) },
                 )
             },
             topBar = {
                 TopAppBar(
-                    title = { Text(placing?.offer?.name ?: open.item.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
-                    navigationIcon = { if (placing != null) IconButton(onClick = { stopPlacing() }) { Icon(Icons.Filled.Close, t("Cancel")) } else IconButton(onClick = { at.open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
-                    actions = { if (host.state == MapHost.State.Ready && placing == null) IconButton(onClick = { layers = true }) { Icon(Icons.Outlined.Layers, t("Layers")) } },
+                    title = { Column {
+                        Text(whole(placing?.offer?.name ?: if (taking) t("Keep an area") else area?.name ?: open.item.title), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                        if (area != null && placing == null) Text(if (old) t("On this phone, as of {0}", moment(app.areas.of(area.id)?.at ?: area.at)) else t("On this phone, up to date"), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } },
+                    navigationIcon = { if (placing != null) IconButton(onClick = { stopPlacing() }) { Icon(Icons.Filled.Close, t("Cancel")) } else if (taking) IconButton(onClick = { if (again != null) at.open = null else take(false) }) { Icon(Icons.Filled.Close, t("Cancel")) } else IconButton(onClick = { at.open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+                    actions = { if (host.state == MapHost.State.Ready && placing == null && !taking && area == null && open.item.offline && host.takes) IconButton(onClick = { take(true) }) { Icon(Icons.Outlined.DownloadForOffline, t("Keep an area on this phone")) }
+                        if (host.state == MapHost.State.Ready && placing == null && !taking) IconButton(onClick = { layers = true }) { Icon(Icons.Outlined.Layers, t("Layers")) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
                 )
             },
             bottomBar = {
+                if (taking) TakingBar(host.framed != null) { asking = true }
                 placing?.let { p ->
                     PlacingBar(
                         p, position, working,
@@ -347,7 +366,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                         Column(Modifier.align(Alignment.TopCenter).padding(12.dp).padding(end = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (placing == null) {
                                 if (host.failed.isNotEmpty() && host.found.isEmpty() && host.record == null) Banner(if (host.away) t("No connection. You see what was already read and can go on collecting.") else t("Could not be read just now: {0}", host.failed.joinToString(", ")))
-                                if (host.partly.isNotEmpty()) Banner(t("Zoom in to see all of: {0}", host.partly.joinToString(", ")))
+                                if (host.partly.isNotEmpty() && !taking) Banner(t("Zoom in to see all of: {0}", host.partly.joinToString(", ")))
                             }
                         }
                         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -372,7 +391,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
                         app.account, app.store, at::launch, send = app::sendKept, leave = { filled = null; app.collectedChanged() },
                         finished = { queued, message ->
                             filled = null; app.collectedChanged()
-                            if (queued) say(if (app.account.signedIn) t("Kept on this phone. It is sent when there is a connection.") else t("Kept on this phone. It is sent when you sign in again.")) else { say(message ?: t("Sent.")); quietly("refresh", JSONObject().put("layer", f.layer)) }
+                            if (queued) say(if (app.account.signedIn) t("Kept on this phone. It is sent when there is a connection.") else t("Kept on this phone. It is sent when you sign in again.")) else { say(message ?: t("Sent.")); scope.launch { runCatching { reread(f.layer) } } }
                         },
                         rules = if (!f.arcade) null else { st ->
                             host.drawn()
@@ -389,6 +408,8 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             }
         }
     }
+
+    if (asking) host.framed?.let { e -> TakeSheet(app, host, open.item, e, again, forms.values.flatten().map { it.id }.distinct(), close = { asking = false }) { asking = false; at.said = t("“{0}” is being put on this phone.", open.item.title); at.open = null } }
 
     if (adding) ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -523,7 +544,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
     val context = LocalContext.current
     LaunchedEffect(f) { light(f) }
     var problem by remember(f) { mutableStateOf<String?>(null) }
-    val files by produceState(emptyList<FieldApi.Attachment>(), f) { value = if (!f.attachments || layer == null) emptyList() else runCatching { app.api.attachments(layer.url, f.oid) }.getOrElse { problem = t("Its photos and files could not be read."); emptyList() } }
+    val files by produceState(emptyList<FieldApi.Attachment>(), f) { value = if (!f.attachments || layer == null) emptyList() else runCatching { app.api.attachments(layer.url, f.oid) }.getOrElse { e -> app.keptFiles(layer.url, f.oid).takeIf { e is Offline } ?: emptyList<FieldApi.Attachment>().also { problem = t("Its photos and files could not be read.") } } }
     fun go(intent: Intent, otherwise: String) { try { context.startActivity(intent) } catch (e: ActivityNotFoundException) { problem = otherwise } }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -570,7 +591,7 @@ internal fun FileRow(app: FieldApp, a: FieldApi.Attachment, failed: (String) -> 
     suspend fun read(): File {
         val dir = File(context.cacheDir, "seen").apply { mkdirs() }
         val file = File(dir, a.url.hashCode().toUInt().toString(16) + "-" + a.name.replace(Regex("[^\\p{L}\\p{N}._-]"), "_").takeLast(80))
-        if (!file.exists()) { val b = app.api.bytes(a.url); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { file.writeBytes(b) } }
+        if (!file.exists()) { val b = try { app.api.bytes(a.url) } catch (e: Offline) { app.areas.kept(a.url)?.readBytes() ?: throw e }; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { file.writeBytes(b) } }
         return file
     }
     val picture by produceState<ImageBitmap?>(null, a) { if (a.picture) value = runCatching { val f = read(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Pictures.decode(f, 1000)?.first?.asImageBitmap() } }.getOrNull() }

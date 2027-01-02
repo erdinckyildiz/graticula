@@ -118,6 +118,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.on) Text(t("Sharing stops."))
                 if (s.on || s.waiting > 0) Text(t("Positions that could not be sent are deleted from this phone."))
+                if (app.areas.mine().isNotEmpty()) Text(t("The areas on this phone are deleted."))
                 if (waiting > 0) Text(if (waiting == 1) t("1 record has not been sent. It stays on this phone until you sign in here again.") else t("{0} records have not been sent. They stay on this phone until you sign in here again.", waiting))
                 Text(t("You can sign in again at any time."))
             }
@@ -141,12 +142,14 @@ private fun MapsTab(at: MainActivity) {
     LaunchedEffect(turn, at.signIns) {
         busy = true; problem = null; ended = false; away = false
         try { list = app.api.maps().also(app::keepMaps) }
-        catch (e: Offline) { away = true; problem = t("No connection. Opening a map needs one; a map that is already open goes on working without it.").takeIf { list.isNotEmpty() } ?: t("No connection. Maps open when you are connected.") }
+        catch (e: Offline) { away = true; problem = (if (app.areas.mine().any { it.whole }) t("No connection. The areas on this phone open without one.") else t("No connection. Opening a map needs one; a map that is already open goes on working without it.")).takeIf { list.isNotEmpty() } ?: t("No connection. Maps open when you are connected.") }
         catch (e: Refused) { ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
         busy = false
     }
     // Looked for quietly while there is no connection, so that the list does not say so longer than it is true.
     LaunchedEffect(away) { while (away) { kotlinx.coroutines.delay(5_000); runCatching { app.api.maps() }.onSuccess { list = it.also(app::keepMaps); problem = null; away = false } } }
+    val every by app.areas.list.collectAsStateWithLifecycle()
+    val areas = every.filter { it.who == app.person }
     val shown = list.filter { m -> find.isBlank() || listOf(m.title, m.owner, m.snippet ?: "").any { it.contains(find.trim(), ignoreCase = true) } }
 
     // What is said above the list comes into view, and not above its first map.
@@ -158,7 +161,8 @@ private fun MapsTab(at: MainActivity) {
             problem?.let { item(key = "problem") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, if (ended) Bad else Muted); if (ended) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } else OutlinedButton(onClick = { turn++ }) { Text(t("Try again")) } } } }
             if (!busy && problem == null && list.isEmpty()) item(key = "none") { Box1 { Text(t("No maps yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("The web maps you may open appear here. They are made in Studio."), color = Muted) } }
             if (list.isNotEmpty() && shown.isEmpty()) item(key = "nothing") { Text(t("No map matches."), color = Muted) }
-            items(shown, key = { it.id }) { MapCard(app, it, away) { at.open = OpenMap(it) } }
+            if (areas.isNotEmpty()) { item(key = "here") { Heading(t("On this phone")) }; items(areas, key = { "area-" + it.id }) { AreaCard(at, it) }; if (shown.isNotEmpty()) item(key = "maps") { Heading(t("All maps")) } }
+            items(shown, key = { it.id }) { MapCard(app, it, away && areas.none { a -> a.whole && a.map.id == it.id }) { at.open = app.opening(it) } }
         }
     }
 }
@@ -216,7 +220,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
             said = if (!reached) t("No connection. What waits is sent when there is one.") else null
         }
     }
-    fun open(k: Store.Kept, draft: String) { taskOf(k)?.let { at.task = it } ?: mapOf(k)?.let { at.open = OpenMap(it, draft) } }
+    fun open(k: Store.Kept, draft: String) { taskOf(k)?.let { at.task = it } ?: mapOf(k)?.let { at.open = app.opening(it, draft) } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (drafts.isEmpty() && waiting.isEmpty() && sent.isEmpty()) item { Box1 { Text(t("Nothing collected yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("Open a map and press Add. What you collect waits here until it is sent."), color = Muted) } }

@@ -260,6 +260,59 @@
     return !!parts && parts.length === 1 && parts[0].length <= 60 && parts[0].every(p => p.length < 3);
   }
 
-  const api = { PLACE, PHOTO, PLACES, can, askable, templates, typeFieldOf, formDoc, rules, card, layersOf, editablePlace };
+  // ------------------------------------------------------------------- an area kept on the phone (ADR-402)
+
+  const HALF = 20037508.342789244;
+  const mercator = ([lon, lat]) => [lon / 180 * HALF, Math.log(Math.tan((90 + Math.max(-89.9, Math.min(89.9, lat))) * Math.PI / 360)) / Math.PI * HALF];
+  const degrees = ([x, y]) => [x / HALF * 180, Math.atan(Math.exp(y / HALF * Math.PI)) * 360 / Math.PI - 90];
+  const lonLat = p => [...degrees(p), ...p.slice(2)];
+  const parts = g => (g ? g.paths || g.rings || (g.points ? [g.points] : g.x !== undefined ? [[[g.x, g.y]]] : []) : []);
+
+  function boxOf(g) {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const part of parts(g)) for (const [x, y] of part) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; }
+    return b;
+  }
+
+  function inDegrees(g) {
+    if (!g) return g;
+    if (g.x !== undefined) { const [x, y] = degrees([g.x, g.y]); return { ...g, x, y }; }
+    const out = { ...g };
+    for (const k of ["paths", "rings"]) if (g[k]) out[k] = g[k].map(part => part.map(lonLat));
+    if (g.points) out.points = g.points.map(lonLat);
+    return out;
+  }
+
+  /**
+   * What a layer's `query` answers, from the rows of an area on the phone: those with the ids asked for, or those whose box meets the one
+   * asked about. The rows are in Web Mercator. Everything else a query may ask was settled when the rows were taken.
+   * @param {{ features: object[] }} rows @param {URLSearchParams} q
+   */
+  function keptAnswer(rows, q) {
+    const all = rows.features || [], id = rows.objectIdFieldName || "objectid", most = Number(q.get("resultRecordCount")) || Infinity;
+    let found;
+    if (q.get("objectIds")) { const asked = new Set(q.get("objectIds").split(",").map(Number)); found = all.filter(f => asked.has(Number(f.attributes[id]))); }
+    else if (q.get("geometry")) {
+      const a = q.get("geometry").split(",").map(Number);
+      found = all.filter(f => { const b = f.box || (f.box = boxOf(f.geometry)); return b[0] <= a[2] && b[2] >= a[0] && b[1] <= a[3] && b[3] >= a[1]; });
+    } else found = all;
+    const cut = found.length > most, geographic = Number(q.get("outSR")) === 4326;
+    return { ...rows, spatialReference: geographic ? { wkid: 4326 } : { wkid: 102100, latestWkid: 3857 }, exceededTransferLimit: cut || undefined,
+      features: found.slice(0, most).map(f => ({ attributes: { ...f.attributes }, geometry: geographic ? inDegrees(f.geometry) : f.geometry })) };
+  }
+
+  /** How many tiles lie in a box of Web Mercator from zoom 0 to `zoom`, in a grid whose first tile is the world. */
+  function tilesIn([x0, y0, x1, y1], zoom, each) {
+    let n = 0;
+    for (let z = 0; z <= zoom; z++) {
+      const size = 2 * HALF / 2 ** z, last = 2 ** z - 1, at = v => Math.max(0, Math.min(last, v));
+      const a = at(Math.floor((x0 + HALF) / size)), b = at(Math.ceil((x1 + HALF) / size) - 1), c = at(Math.floor((HALF - y1) / size)), d = at(Math.ceil((HALF - y0) / size) - 1);
+      if (each) for (let x = a; x <= b; x++) for (let y = c; y <= d; y++) each(z, x, y);
+      n += (b - a + 1) * (d - c + 1);
+    }
+    return n;
+  }
+
+  const api = { keptAnswer, tilesIn, mercator, degrees, PLACE, PHOTO, PLACES, can, askable, templates, typeFieldOf, formDoc, rules, card, layersOf, editablePlace };
   if (inNode) module.exports = api; else root.GraticulaFieldCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

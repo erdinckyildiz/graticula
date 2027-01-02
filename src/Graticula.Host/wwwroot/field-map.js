@@ -21,7 +21,20 @@
     if (to.origin === origin) { const token = app.token(); if (token) headers.Authorization = `Bearer ${token}`; }
     return fetch(to, { ...init, headers, credentials: "omit" });
   }
-  const readJson = G.jsonReader(ask);
+  const overWire = G.jsonReader(ask);
+  /** An area kept on the phone (ADR-402): its page, documents and tiles are answered by the app in the server's place, and a layer's queries here, from its rows. */
+  let area = null;
+  /** The documents that were read, which an area of this map needs again. */
+  const read = new Set();
+  function readJson(url) {
+    const to = new URL(url, location.href), l = area && /\/query$/.test(to.pathname) ? [...state.layers.values()].find(x => x.url && new URL(x.url, location.href).pathname + "/query" === to.pathname && area.layers.includes(x.id)) : null;
+    if (l) {
+      l.rows = l.rows || overWire(`${origin}/studio/field-area/${encodeURIComponent(l.id)}.json`);
+      l.rows.catch(() => { l.rows = null; });
+      return l.rows.then(rows => C.keptAnswer(rows, to.searchParams));
+    }
+    return overWire(url).then(a => { if (to.origin === origin && !/\/query$/.test(to.pathname)) read.add(to.href); return a; });
+  }
   const fetchTile = url => ask(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
   const json = (url, q = {}) => readJson(`${url}${url.includes("?") ? "&" : "?"}${G.params({ f: "json", ...q })}`);
 
@@ -36,6 +49,7 @@
   const dot = (radius, color, edge, width) => new ol.style.Circle({ radius, fill: fill(color), stroke: line(edge, width) });
   const lit = over(1000, new ol.style.Style({ stroke: line("#00b7ff", 5), fill: fill("rgba(0,183,255,.15)"), image: new ol.style.Circle({ radius: 13, stroke: line("#00b7ff", 4) }) }));
   const asked = over(995, new ol.style.Style({ stroke: line("#b3261e", 5), fill: fill("rgba(179,38,30,.15)"), image: dot(10, "#b3261e", "#fff", 3) }));
+  const edge = over(985, new ol.style.Style({ stroke: line("#1565d8", 2, [10, 8]) }));
   const waiting = over(990, new ol.style.Style({ stroke: line("#b45309", 4, [8, 6]), fill: fill("rgba(180,83,9,.15)"), image: dot(8, "#f59e0b", "#7c2d12", 2) }));
   const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, f.get("stale") ? "#7a8494" : "#1565d8", "#fff", 3) })));
   const sketch = over(1050, f => {
@@ -43,6 +57,15 @@
     if (at) return new ol.style.Style({ image: dot(at === "last" ? 8 : 6, at === "last" ? "#1565d8" : "#fff", at === "last" ? "#fff" : "#1565d8", 3) });
     return [new ol.style.Style({ stroke: line("#fff", 7), fill: fill("rgba(21,101,216,.2)") }), new ol.style.Style({ stroke: line("#1565d8", 4, f.get("open") ? [6, 8] : undefined) })];
   });
+
+  performance.setResourceTimingBufferSize(4000);
+  const ground = [];
+  /** The basemap, or what the area has in its place. */
+  function putGround(baseMap) {
+    for (const layer of ground.splice(0)) map.removeLayer(layer);
+    for (const layer of G.basemapLayers(ol, baseMap, { fetchJson: u => readJson(u), fetchTile, maxZoom: area ? area.zoom : 22 })) { layer.setZIndex(0); map.addLayer(layer); ground.push(layer); }
+    state.ground = baseMap;
+  }
 
   const state = { layers: new Map(), home: null, gone: new Set(), changed: new Map(), open: 0 };
   const COLOURS = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
@@ -69,7 +92,7 @@
     }
     if (op.layerType === "VectorTileLayer" || /\/VectorTileServer$/i.test(url)) {
       l.kind = "tiles";
-      const [made] = window.GraticulaVectorTiles.basemapLayers(ol, [{ ...op, layerType: "VectorTileLayer", visibility: true }], { fetchJson: u => readJson(u), fetchTile, plainStyle: window.GraticulaEsriSymbols.plainStyle(ol, "#b8c2cc"), origin });
+      const [made] = window.GraticulaVectorTiles.basemapLayers(ol, [{ ...op, layerType: "VectorTileLayer", visibility: true }], { fetchJson: u => readJson(u), fetchTile, plainStyle: window.GraticulaEsriSymbols.plainStyle(ol, "#b8c2cc"), origin, maxZoom: area ? area.zoom : 22 });
       if (!made) throw new Error("its style names no tiles");
       on(made.layer);
       return;
@@ -104,6 +127,7 @@
     if (!l || !l.source) return;
     const held = l.source.getFeatures();
     l.turn = (l.turn || 0) + 1;
+    l.rows = null;
     l.source.refresh();
     l.source.addFeatures(held);
     l.stale = held;
@@ -147,6 +171,35 @@
     if (now !== said) { said = now; app.tell("partly", now); }
   }
 
+  // --------------------------------------------------------------------------------- taking an area (ADR-402)
+
+  /** A layer whose rows can be taken: this server's own. Another's are its to give, and stay with it. */
+  const keeps = l => l.kind === "features" && !!l.info && new URL(l.url, location.href).origin === origin;
+  const mine = l => l.kind === "tiles" && l.parts.some(p => templateOf(p));
+  const within = e => ({ geometry: e.join(","), geometryType: "esriGeometryEnvelope", inSR: 3857, spatialRel: "esriSpatialRelIntersects" });
+  /** The address of a layer's tiles, where they are this server's vector tiles. */
+  function templateOf(layer) {
+    const s = layer.getSource && layer.getSource(), [u] = (s instanceof ol.source.VectorTile && s.getUrls()) || [];
+    return u && new URL(u.replace(/[{}]/g, ""), location.href).origin === origin ? decodeURI(new URL(u, location.href).href) : null;
+  }
+  const taken = () => [...new Set([...ground, ...[...state.layers.values()].flatMap(l => l.parts)].map(templateOf).filter(Boolean))];
+  const weights = new Map();
+  /** What one tile weighs there, from the middle one of each of the two closest zooms. */
+  async function weight(extent, zoom) {
+    const middle = ol.extent.getCenter(extent), list = [];
+    for (const address of taken()) for (const z of [zoom, Math.max(0, zoom - 1)]) C.tilesIn([...middle, middle[0] + 1, middle[1] + 1], z, (at, x, y) => { if (at === z) list.push(address.replace("{z}", z).replace("{x}", x).replace("{y}", y)); });
+    const sizes = await Promise.all(list.map(u => weights.get(u) ?? fetchTile(u).then(b => { weights.set(u, b.byteLength); return b.byteLength; }, () => 0)));
+    return sizes.length ? Math.max(1500, sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0;
+  }
+  /** The frame's distance from the map's edges: top, right, bottom, left. The zoom buttons of the app lie outside it. */
+  const inset = () => { const [w, h] = map.getSize(); return [h * 0.05, w * 0.08, h * 0.05, w * 0.08]; };
+  function placeFrame() { const [top, right, bottom, left] = inset(); Object.assign($("frame").style, { top: `${top}px`, right: `${right}px`, bottom: `${bottom}px`, left: `${left}px` }); }
+  function framed() {
+    const [w, h] = map.getSize(), [top, right, bottom, left] = inset(), a = map.getCoordinateFromPixel([left, h - bottom]), b = map.getCoordinateFromPixel([w - right, top]);
+    if (a && b) tell("framed", { extent: [...a, ...b], zoom: map.getView().getZoom() });
+  }
+  map.on("change:size", () => { if (!$("frame").hidden) { placeFrame(); framed(); } });
+
   const point = (lon, lat) => ol.proj.fromLonLat([lon, lat]);
   function shape(g, attributes = {}) {
     const geometry = ESRI.readGeometry({ spatialReference: { wkid: 4326 }, ...g }, { dataProjection: WGS, featureProjection: WEB });
@@ -162,16 +215,18 @@
 
   const calls = {
     /** The web map, drawn. Answers its layers; one that could not be read says why. */
-    async open({ id, rtl }) {
+    async open({ id, rtl, area: kept }) {
+      area = kept || null;
       // The credit is where the app's own button is not.
       document.documentElement.classList.toggle("right", !!rtl);
       const turn = ++state.open;
       const [item, data] = await Promise.all([json(`/sharing/rest/content/items/${encodeURIComponent(id)}`), json(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`)]);
-      for (const layer of G.basemapLayers(ol, data.baseMap, { fetchJson: u => readJson(u), fetchTile })) { layer.setZIndex(0); map.addLayer(layer); }
+      putGround((area && area.ground) || data.baseMap);
       const listed = C.layersOf(data).map(({ op, visible }, i) => ({ id: String(op.id ?? i), title: op.title || "", op, visible, parts: [], kind: "", url: "" }));
       for (const l of listed) state.layers.set(l.id, l);
       const box = data.initialState && data.initialState.viewpoint && data.initialState.viewpoint.targetGeometry, mercator = box && G.mercatorExtent(ol, box);
-      state.home = mercator && mercator.every(Number.isFinite) ? mercator : null;
+      state.home = area ? area.extent : mercator && mercator.every(Number.isFinite) ? mercator : null;
+      if (area) { edge.clear(); edge.addFeature(new ol.Feature(ol.geom.Polygon.fromExtent ? ol.geom.Polygon.fromExtent(area.extent) : new ol.geom.Polygon([[[area.extent[0], area.extent[1]], [area.extent[2], area.extent[1]], [area.extent[2], area.extent[3]], [area.extent[0], area.extent[3]], [area.extent[0], area.extent[1]]]]))); }
       if (state.home) map.getView().fit(state.home);
       await Promise.all(listed.map((l, i) => put(l, i).catch(e => { l.problem = e.message || String(e); })));
       if (turn !== state.open) return {};
@@ -181,6 +236,36 @@
         if (!ol.extent.isEmpty(all)) { state.home = all; map.getView().fit(all, { padding: [40, 40, 40, 40], maxZoom: 16 }); }
       }
       return { title: item.title || "", layers: listed.map(about) };
+    },
+    /** The frame of what is to be taken: where it stands on the map is told each time the map rests. */
+    frame({ on, extent }) {
+      $("frame").hidden = !on;
+      if (!on) { map.un("moveend", framed); return {}; }
+      placeFrame();
+      map.un("moveend", framed); map.on("moveend", framed);
+      if (extent) map.getView().fit(extent, { padding: inset().concat() });
+      framed();
+      return {};
+    },
+    /** Another basemap under this map, tried out before it is taken; none puts back the map's own. */
+    ground({ layers }) { state.own = state.own || state.ground; putGround(layers ? { baseMapLayers: layers } : state.own); return { ground: ground.some(l => templateOf(l)) || !ground.length, own: taken().length > 0 }; },
+    /** How much an area would be: tiles, a guess at their size, and the rows of each layer. */
+    async count({ extent, zoom }) {
+      const tiles = C.tilesIn(extent, zoom) * taken().length, rows = [];
+      await Promise.all([...state.layers.values()].filter(keeps).map(async l => {
+        const a = await readJson(`${l.url}/query?${G.params({ where: l.where || "1=1", ...within(extent), returnCountOnly: true, f: "json" })}`);
+        rows.push({ id: l.id, title: l.title, count: a.count || 0, photos: !!l.info.hasAttachments });
+      }));
+      return { tiles, bytes: Math.round(tiles * await weight(extent, zoom)), rows, own: taken().length > 0, left: [...state.layers.values()].filter(l => !keeps(l) && l.kind !== "notes" && l.kind !== "table" && !mine(l)).map(l => l.title) };
+    },
+    /** All that is needed to draw and edit an area without a connection: addresses for the app to read, and the layers whose rows it takes. */
+    plan({ extent, zoom }) {
+      const files = new Set([location.href.split("#")[0], ...read]);
+      for (const e of performance.getEntriesByType("resource")) if (e.name.startsWith(`${origin}/studio/`) && !/\/field-area\//.test(e.name)) files.add(e.name);
+      const tiles = [];
+      for (const address of taken()) C.tilesIn(extent, zoom, (z, x, y) => tiles.push(new URL(address.replace("{z}", z).replace("{x}", x).replace("{y}", y)).href));
+      return { files: [...files], tiles, ground: state.own && state.ground !== state.own ? state.ground : null,
+        layers: [...state.layers.values()].filter(keeps).map(l => ({ id: l.id, title: l.title, url: l.url, where: l.where || "", oidField: l.info.objectIdField || "objectid", photos: !!l.info.hasAttachments })) };
     },
     show({ layer, on }) { const l = layerOf(layer); l.visible = !!on; for (const p of l.parts) p.setVisible(l.visible); cut(); return {}; },
     /** Asked again and again while there is no connection: what could not be read is read once there is one. */
@@ -281,5 +366,5 @@
   });
   map.on("pointerdrag", () => tell("dragged"));
   window.addEventListener("error", e => tell("broke", { message: e.message }));
-  tell("ready");
+  tell("ready", { can: ["areas"] });
 })();

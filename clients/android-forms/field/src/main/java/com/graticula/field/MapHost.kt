@@ -43,14 +43,17 @@ data class Row(val label: String, val value: String, val link: String?)
 data class Part(val title: String?, val text: String?, val rows: List<Row>)
 data class Found(val layer: String, val layerTitle: String, val oid: Long, val title: String, val parts: List<Part>, val left: Int, val attachments: Boolean, val lon: Double, val lat: Double)
 
-private fun <T> JSONArray?.each(read: (JSONObject) -> T): List<T> = if (this == null) emptyList() else (0 until length()).map { read(getJSONObject(it)) }
+internal fun <T> JSONArray?.each(read: (JSONObject) -> T): List<T> = if (this == null) emptyList() else (0 until length()).map { read(getJSONObject(it)) }
 
 /**
  * The web map, drawn by Studio's own engine in a WebView that holds nothing else (ADR-399 §5.1), and what it says back. It lives as long
  * as the map is open, also while a form covers it: that is where the form's Arcade is calculated.
  */
 @SuppressLint("SetJavaScriptEnabled")
-class MapHost(context: Context, private val app: FieldApp, private val item: MapItem) {
+class MapHost(context: Context, private val app: FieldApp, private val item: MapItem, /** The area on this phone the map is drawn from. */ private val area: Area? = null) {
+    /** Whether the page of this server can take an area; where the frame stands while one is chosen. */
+    var takes by mutableStateOf(false)
+    var framed by mutableStateOf<JSONArray?>(null)
     sealed class State { object Loading : State(); object Ready : State(); data class Failed(val message: String, val signIn: Boolean = false, /** For want of a connection: tried again by itself. */ val away: Boolean = false) : State() }
 
     var state by mutableStateOf<State>(State.Loading)
@@ -89,6 +92,12 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
         addJavascriptInterface(Bridge(), "GraticulaFieldApp")
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.toString() != page
+            // An area is drawn from the phone, whether there is a connection or not: what is here is not asked for.
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (area == null || r.method != "GET") return null
+                val (type, file) = app.areas.answer(area, r.url.toString()) ?: return null
+                return runCatching { WebResourceResponse(type, if (type.startsWith("text/") || type.endsWith("json")) "utf-8" else null, 200, "OK", mapOf("Cache-Control" to "no-store"), file.inputStream()) }.getOrNull()
+            }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. Maps open when you are connected."), away = true) }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, a: WebResourceResponse) {
                 if (r.isForMainFrame) fail(if (a.statusCode == 404) t("This server is too old for the maps of this app.") else t("The server answered {0}.", a.statusCode))
@@ -124,7 +133,8 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
 
     private suspend fun start() {
         try {
-            val o = call("open", JSONObject().put("id", item.id).put("rtl", view.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL))
+            val o = call("open", JSONObject().put("id", item.id).put("rtl", view.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+                .put("area", area?.let { a -> JSONObject().put("extent", JSONArray(a.extent)).put("zoom", a.zoom).put("ground", a.raw.opt("ground")).put("layers", JSONArray(a.layers.map { it.id })) } ?: JSONObject.NULL))
             layers = o.optJSONArray("layers").each { l ->
                 // What another server holds is looked at and not written: the person's sign-in is this organisation's.
                 val own = l.optString("url").let { it.startsWith("/") || app.api.own(it) }
@@ -140,14 +150,15 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
 
     private inner class Bridge {
         /** The person's token, renewed when it is about to end. On the page's own thread, which waits for it. */
-        @JavascriptInterface fun token(): String = runBlocking { runCatching { app.api.token() }.getOrNull() ?: "" }
+        @JavascriptInterface fun token(): String = if (area != null && !app.connected()) "" else runBlocking { runCatching { app.api.token() }.getOrNull() ?: "" }
         @JavascriptInterface fun answer(id: Int, json: String) { asked[id]?.complete(JSONObject(json)) }
         @JavascriptInterface fun tell(name: String, json: String) { val o = JSONObject(json); main.post { if (!ended) told(name, o) } }
     }
 
     private fun told(name: String, o: JSONObject) {
         when (name) {
-            "ready" -> app.scope.launchMain { start() }
+            "framed" -> framed = o.getJSONArray("extent")
+            "ready" -> { takes = o.optJSONArray("can").let { a -> a != null && (0 until a.length()).any { a.getString(it) == "areas" } }; app.scope.launchMain { start() } }
             "tapped" -> if (tapped(o.getDouble("lon"), o.getDouble("lat"))) return else if (o.has("record")) record = o.getLong("record") else found = o.optJSONArray("found").each { f ->
                 Found(f.getString("layer"), f.optString("layerTitle"), f.getLong("oid"), f.optString("title"), f.optJSONArray("parts").each { p -> Part(p.optStringOrNull("title"), p.optStringOrNull("text"), p.optJSONArray("rows").each { Row(it.optString("label"), it.optString("value"), it.optStringOrNull("link")) }) },
                     f.optInt("left"), f.optBoolean("attachments"), f.getDouble("lon"), f.getDouble("lat"))

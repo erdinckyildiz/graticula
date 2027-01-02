@@ -6,3 +6,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f1f4f8; fon
 .ol-attribution { left: 4px !important; right: auto !important; bottom: 4px !important; max-width: calc(100% - 90px); font-size: 11px; direction: ltr; }
 html.right .ol-attribution { left: auto !important; right: 4px !important; }
 .ol-attribution button { min-width: 28px; min-height: 28px; }
+/* What is taken onto the phone (ADR-402): all that is outside the frame is shaded. */
+#frame { position: absolute; border: 3px solid #1565d8; border-radius: 6px; box-shadow: 0 0 0 100vmax rgba(16, 24, 38, .38); pointer-events: none; }
+#frame[hidden] { display: none; }

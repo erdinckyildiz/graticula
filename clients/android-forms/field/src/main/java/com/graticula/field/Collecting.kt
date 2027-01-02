@@ -14,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The map to open, and the draft it is opened to finish. */
-data class OpenMap(val item: MapItem, val draft: String? = null, /** What the map is opened to show: a task's place. */ val task: Task? = null)
+data class OpenMap(val item: MapItem, val draft: String? = null, /** What the map is opened to show: a task's place. */ val task: Task? = null, /** The area on this phone it is opened from. */ val area: String? = null, /** The area that is to be taken again. */ val again: String? = null)
 
 /** One thing "Add" offers: a Graticula form that fills this layer, or one of the layer's own templates (ADR-399 §5.3). */
 data class Offer(val layer: LayerInfo, val name: String, val form: FormDoc?, val template: String?) {
@@ -51,7 +51,7 @@ object Collecting {
             val to = doc.layers.firstOrNull { it.repeat.isEmpty() } ?: continue
             layers.filter { it.url.isNotEmpty() && sameLayer(it.url, to.url) }.forEach { out.getOrPut(it.id) { ArrayList() }.add(doc) }
         }
-        app.store.keepList(listed.filter { f -> near.any { it.id == f.id } })
+        val kept = app.areas.forms(); app.store.keepList(listed.filter { f -> near.any { it.id == f.id } || f.id in kept })
         return out
     }
 

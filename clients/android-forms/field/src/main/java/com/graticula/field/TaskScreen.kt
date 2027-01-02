@@ -209,7 +209,7 @@ private fun Head(at: MainActivity, task: Task, working: Boolean, problem: String
                     runCatching { at.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$q?q=$q(" + Uri.encode(task.about) + ")"))) }.onFailure { at.openBrowser(Uri.parse("https://www.openstreetmap.org/directions?to=$q")) }
                 }
             }
-            if (map != null && (task.place != null || Tasks.mapOf(url) != null)) Act(Icons.Outlined.Map, t("Show on the map")) { at.open = OpenMap(map, task = task) }
+            if (map != null && (task.place != null || Tasks.mapOf(url) != null)) Act(Icons.Outlined.Map, t("Show on the map")) { at.open = app.opening(map, task = task) }
             if (url != null && Tasks.mapOf(url) == null) Act(Icons.AutoMirrored.Outlined.OpenInNew, t("Open what this step is about")) { at.openBrowser(Uri.parse(url)) }
         }
         if (task.open) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

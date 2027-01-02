@@ -256,17 +256,17 @@
 
   /**
    * The basemap's vector tile layers, bottom first, each `{ entry, layer, service, styleUrl, style }` where `style` is the
-   * promise of its style document. `fetchJson(url)` reads it (the page's own fetch, with its token); `plainStyle` draws
+   * promise of its style document. Past `maxZoom` the last tiles are drawn larger (an area kept on a phone has no closer ones). `fetchJson(url)` reads it (the page's own fetch, with its token); `plainStyle` draws
    * the tiles until it arrives and for good when it cannot be read; `onLayer(held, styleDoc | null, error)` is told.
    */
-  function basemapLayers(ol, baseMapLayers, { fetchJson, plainStyle, origin = (root.location || {}).origin || "", onLayer = null, fetchTile = null } = {}) {
+  function basemapLayers(ol, baseMapLayers, { fetchJson, plainStyle, origin = (root.location || {}).origin || "", onLayer = null, fetchTile = null, maxZoom = 22 } = {}) {
     return (baseMapLayers || []).filter(l => l && l.layerType === "VectorTileLayer").map(entry => {
       const service = serviceOf(entry, origin);
       const layer = new ol.layer.VectorTile({
         declutter: true,
         visible: entry.visibility !== false,
         opacity: Number.isFinite(entry.opacity) ? entry.opacity : 1,
-        source: new ol.source.VectorTile({ format: new ol.format.MVT(), url: `${service}/tile/{z}/{y}/{x}.pbf`, maxZoom: 22 }),
+        source: new ol.source.VectorTile({ format: new ol.format.MVT(), url: `${service}/tile/{z}/{y}/{x}.pbf`, maxZoom }),
         style: plainStyle,
       });
       // `fetchTile(url)` answers a tile's bytes: how a page signed in by token reads a private service, whose tiles the
