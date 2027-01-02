@@ -126,6 +126,7 @@ class Ctx(
     val onMap: String? = null,
     /** Gives that place again on the map: the place as it is, and who is told the new one. */
     val toMap: ((String, (String) -> Unit) -> Unit)? = null,
+    val offers: Map<String, Pair<String, String>> = emptyMap(),
 )
 
 /**
@@ -143,6 +144,12 @@ class Filling(
     val toMap: ((String, (String) -> Unit) -> Unit)? = null, val behind: Boolean = false,
     /** What stands above the questions: what the form is about, where that is not the form itself. */
     val head: (@Composable () -> Unit)? = null, val bar: (@Composable () -> Unit)? = null, /** Whether it may be sent at all: what may only be read has no button. */ val sends: Boolean = true,
+    /** What stands where the button to send is, while something else comes first. */
+    val first: (@Composable () -> Unit)? = null,
+    /** What is asked before a form in which nothing was entered is sent, and the answer that sends it. */
+    val empty: Pair<String, String>? = null,
+    /** A place that a question may be answered with at one press, by the question's name: what the button says, and the place. */
+    val offers: Map<String, Pair<String, String>> = emptyMap(),
 )
 
 /** What a form's own rules answered: the state of its parts, the answers they gave, and what could not be calculated. */
@@ -168,6 +175,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     var showProblems by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<String?>(null) }
     var stays by remember { mutableStateOf(false) }
     var unread by remember { mutableStateOf<String?>(null) }
@@ -176,6 +184,8 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var working by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
+    // A draft as it was opened: looked at and closed, it stays a draft and nothing is asked.
+    val asOpened = remember(form) { begun?.let { state.answers() } }
     fun dirty() = base?.let { it != state.answers() } ?: state.changed()
     /** With whose it is, and named by what was written first where the form is a layer's: ten new poles are not all "Pole". */
     fun marked(o: JSONObject) = o.also(app.mark).also { if (app.fromMap && state.editing == null) o.put("title", joined(form.title, state.firstWords())) }
@@ -197,9 +207,9 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
     LaunchedEffect(form) { if (draft == null && dirty()) keepDraft(); calculate(); if (original != null && begun == null && !touched) base = state.answers() }
 
     // A recording still running is part of the answers: it is stopped and kept before they are sent or left.
-    fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty()) app.leave() else leave = true }
+    fun leaving() { Recorder.current?.stop(Ended.DONE); if (!dirty() || (asOpened != null && asOpened == state.answers())) app.leave() else leave = true }
 
-    fun submit() {
+    fun submit(sure: Boolean = false) {
         Recorder.current?.stop(Ended.DONE)
         // Shown as sending from here, so that it cannot be pressed twice while the rules are read a last time.
         sending = true
@@ -218,6 +228,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                     }
                     return@launch
                 }
+                if (app.empty != null && !sure && original == null && !state.changed()) { asking = true; return@launch }
                 // Back to what the row holds: there is nothing to send, and nothing that waited is sent either.
                 if (state.editing != null && !state.changed()) { dropDraft(); original?.let(app.store::discard); app.leave(); return@launch }
                 val record = marked(state.record().put("answers", marked(state.save())))
@@ -242,7 +253,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
 
     androidx.activity.compose.BackHandler(enabled = !app.behind) { leaving() }
 
-    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions, if (app.fromMap) form.layers.firstOrNull { it.repeat.isEmpty() }?.location else null, app.toMap)
+    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions, if (app.fromMap) form.layers.firstOrNull { it.repeat.isEmpty() }?.location else null, app.toMap, app.offers)
 
     Scaffold(
         containerColor = Page,
@@ -265,7 +276,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                             modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
-                    Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp)) {
+                    app.first?.invoke() ?: Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp)) {
                         Label(app.submit ?: t("Submit"), sending)
                     }
                 }
@@ -286,6 +297,14 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         }
     }
 
+    if (asking) app.empty?.let { (question, answer) ->
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(question) },
+            confirmButton = { TextButton(onClick = { asking = false; submit(sure = true) }) { Text(answer) } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(t("Keep filling in")) } },
+        )
+    }
     if (leave) {
         AlertDialog(
             onDismissRequest = { leave = false },
@@ -442,7 +461,13 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                 "range" -> Box(group) { RangeField(q, value, readOnly) { set(it) } }
                 "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
                 "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
-                "geopoint" -> Box(group) { GeopointField(value, readOnly, required, c.toMap?.takeIf { c.onMap == q.name && inst.parent == null }) { set(it) } }
+                "geopoint" -> Column(group) {
+                    GeopointField(value, readOnly, required, c.toMap?.takeIf { c.onMap == q.name && inst.parent == null }) { set(it) }
+                    c.offers[q.name]?.takeIf { !readOnly && value != it.second }?.let { (words, place) ->
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { set(place) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(words) }
+                    }
+                }
                 "geotrace", "geoshape" -> {
                     var folded by remember { mutableStateOf(c.onMap == q.name && inst.parent == null && Vertices.parse(value).size >= Vertices.needed(q.type)) }
                     if (folded) Column(group) {

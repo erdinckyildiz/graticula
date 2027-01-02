@@ -164,6 +164,16 @@ public sealed class WorkflowEngineTests
         Assert.Equal("29 41 7", WorkflowEngine.Fill("{{location.x}} {{ location.y }} {{job.number}}", job));
     }
 
+    [Fact]
+    public void A_field_still_empty_is_named_where_people_read_it()
+    {
+        WorkflowTemplate t = WorkflowDefinition.Read("""{"templates":[{"id":"t","name":"T","fields":[{"name":"c","label":"Condition","type":"text"}],"steps":[{"id":"s","name":"S","kind":"manual"}]}]}""").Workflow!.Templates[0];
+        WorkflowJobState job = Job() with { Fields = ImmutableDictionary<string, string>.Empty };
+        Assert.Equal("Write the Condition.", WorkflowEngine.Fill("Write the {{field.c}}.", job, template: t));
+        Assert.Equal("Write the .", WorkflowEngine.Fill("Write the {{field.c}}.", job));
+        Assert.Equal("Write the bad.", WorkflowEngine.Fill("Write the {{field.c}}.", job with { Fields = job.Fields.Add("c", "bad") }, template: t));
+    }
+
     [Theory]
     [InlineData("number", "1e3", "1000")]
     [InlineData("date", "2026-12-29", "2026-12-29")]

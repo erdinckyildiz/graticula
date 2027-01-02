@@ -465,14 +465,21 @@ public static partial class WorkflowEngine
     /// <param name="job">The job.</param>
     /// <param name="address">Whether it is written into an address, so that a value is one part of it and never more of it.</param>
     /// <returns>The text filled in.</returns>
-    public static string Fill(string text, WorkflowJobState job, bool address = false)
+    /// <param name="template">For words that people read, the template whose labels stand for the fields that are still empty: a hole in a sentence says nothing.</param>
+    public static string Fill(string text, WorkflowJobState job, bool address = false, WorkflowTemplate? template = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(job);
 
         return Token().Replace(text, m =>
         {
-            string value = Property(job, m.Groups[1].Value);
+            string name = m.Groups[1].Value, value = Property(job, name);
+
+            if (value.Length == 0 && name.StartsWith("field.", StringComparison.Ordinal) && template?.Fields.FirstOrDefault(f => f.Name == name[6..]) is { } empty)
+            {
+                value = empty.Label;
+            }
+
             return address ? Uri.EscapeDataString(value) : value;
         });
     }

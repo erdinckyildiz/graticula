@@ -142,9 +142,9 @@ object Tasks {
 
     enum class Order { DUE, NEAR }
 
-    /** The list as it reads: what is late, then what weighs more, then what is due sooner; or what is nearest first. */
+    /** The list as it reads: what is late, then what is due today, then what weighs more, then what is due sooner; or what is nearest first. */
     fun sorted(all: List<Task>, today: LocalDate, order: Order = Order.DUE, here: Pair<Double, Double>? = null): List<Task> {
-        val due = compareByDescending<Task> { it.overdue(today) }.thenByDescending { it.priority }.thenBy { it.due ?: LocalDate.MAX }.thenBy { it.about }
+        val due = compareByDescending<Task> { it.overdue(today) }.thenByDescending { it.due == today }.thenByDescending { it.priority }.thenBy { it.due ?: LocalDate.MAX }.thenBy { it.about }
         return if (order == Order.NEAR && here != null) all.sortedWith(compareBy<Task> { it.place?.let { p -> metres(here, p) } ?: Double.MAX_VALUE }.then(due)) else all.sortedWith(due)
     }
 
@@ -186,7 +186,7 @@ object Tasks {
     // ------------------------------------------------------------------------------------------ doing one
 
     /** What the words of the form are; given, so that this needs no phone. */
-    class Say(val one: String, val photo: String, val comment: String, val notes: String, val place: String, val others: String, val yes: String, val no: String)
+    class Say(val one: String, val photo: String, val comment: String, val notes: String, val place: String, val others: String, val yes: String, val no: String, val more: String = photo)
 
     private fun ask(name: String, label: String, type: String, required: Boolean = false, list: String? = null, look: List<String> = emptyList(), locked: Boolean = false, whole: Map<String, String> = emptyMap()) =
         Question(name, mapOf("" to label), null, type, list, emptyMap(), if (required) "yes" else null, emptyMap(), null, emptyMap(), null, null, if (locked) "yes" else null, null, look, whole)
@@ -229,7 +229,7 @@ object Tasks {
     private fun photos(body: MutableList<FormNode>, files: MutableList<String>, say: Say, required: Boolean) {
         if (required) body.add(ask("photo", say.one, "image", true))
         // None to begin with: the button alone is there until somebody wants one.
-        body.add(Group("photos", mapOf("" to say.photo), null, true, listOf(ask("another", say.one, "image")), mapOf("none" to "true"))); files.add("another")
+        body.add(Group("photos", mapOf("" to if (required) say.more else say.photo), if (required) "\${photo} != ''" else null, true, listOf(ask("another", say.one, "image")), mapOf("none" to "true"))); files.add("another")
     }
 
     /** What the form starts with: what the job or the row already says. */

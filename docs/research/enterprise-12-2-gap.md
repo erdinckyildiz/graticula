@@ -94,7 +94,7 @@ Both are band 1.
 | Workforce retired, in favour of Field Maps Tasks | Have (Tasks) | ADR-286 |
 | Location sharing and track views | Have, in Graticula's own app, since 2027-01-01 | ADR-398. ArcGIS's location tracking service, which Field Maps and QuickCapture write to, is not served: those apps do not share a location here |
 | E-mail settings, invitations and password reset by mail | Have, since 2027-01-02 | [ADR-400](../adr/ADR-400-members-are-told-and-the-server-sends-mail.md). Set in Studio, not through `portals/self/emailSettings`; `community/users/{name}/notifications` is not answered |
-| Collecting on a web map in the field | Have, in ArcGIS Field Maps and, since 2027-01-01, in Graticula's own app | ADR-286, ADR-288, ADR-399. Graticula Field opens a map only with a connection; offline areas and tasks are in Field Maps alone |
+| Collecting on a web map in the field | Have, in ArcGIS Field Maps and, since 2027-01-01, in Graticula's own app | ADR-286, ADR-288, ADR-399, ADR-401. Since 2027-01-02 tasks are in Graticula Field too, with the steps of workflows. It opens a map only with a connection; offline areas are in Field Maps alone |
 | AI settings and privileges, Reality Server, Google Photorealistic 3D, cloud data store, Mission, GeoEvent, Illustrator | Not applicable | Esri products or Esri contracts |
 
 ## B. Standing gaps against Enterprise 12.2 as a whole

@@ -19,7 +19,7 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.*
 import com.graticula.mobile.OutlinedButton
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.graticula.forms.Store
 import com.graticula.forms.latinDigits
 import com.graticula.mobile.*
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,7 +63,9 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
     val all by app.tasks.collectAsStateWithLifecycle()
     val mine = remember(all, tick, at.front) { app.tasksNow().count { it.mine } }
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(at.said) { at.said?.let { at.said = null; snack.showSnackbar(it) } }
+    // Shown by what outlives this effect: saying it was heard begins the effect anew, which would take the words away at once.
+    val saying = rememberCoroutineScope()
+    LaunchedEffect(at.said) { at.said?.let { at.said = null; saying.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(it) } } }
     var menu by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     BackHandler(enabled = at.tab != Tab.MAPS) { at.tab = Tab.MAPS }
@@ -88,12 +91,21 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
                 for (tab in Tab.entries) NavigationBarItem(
+                    // The count is said with the tab itself: what a badge says is not heard where the tab has a word.
+                    modifier = Modifier.semantics {
+                        when {
+                            tab == Tab.COLLECTED && waiting > 0 -> if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting)
+                            tab == Tab.TASKS && mine > 0 -> t("Waiting for you: {0}", mine)
+                            tab == Tab.SHARING && s.on -> t("You are sharing your location")
+                            else -> null
+                        }?.let { stateDescription = it }
+                    },
                     selected = at.tab == tab, onClick = { at.tab = tab },
                     icon = {
                         BadgedBox(badge = {
-                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting) }) { Count(waiting) }
-                            else if (tab == Tab.TASKS && mine > 0) Badge(containerColor = Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = t("Waiting for you: {0}", mine) }) { Count(mine) }
-                            else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.semantics { contentDescription = t("You are sharing your location") })
+                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { }) { Count(waiting) }
+                            else if (tab == Tab.TASKS && mine > 0) Badge(containerColor = Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { }) { Count(mine) }
+                            else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.clearAndSetSemantics { })
                         }) { Icon(tab.icon, null) }
                     },
                     label = {
@@ -220,6 +232,8 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
             said = if (!reached) t("No connection. What waits is sent when there is one.") else null
         }
     }
+    // The step is no longer there, or the row: nothing that is done here sends it.
+    fun over(k: Store.Kept) = k.message.isNotEmpty() && taskOf(k)?.let { task -> app.tasks.value.at > k.created && app.tasks.value.all.none { it.key == task.key } } == true
     fun open(k: Store.Kept, draft: String) { taskOf(k)?.let { at.task = it } ?: mapOf(k)?.let { at.open = app.opening(it, draft) } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -228,7 +242,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
         if (waiting.isNotEmpty()) {
             item { Heading(t("Waiting to be sent")) }
             item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = ::send, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { com.graticula.mobile.Label(t("Send now"), busy) }
+                if (!waiting.all(::over)) Button(onClick = ::send, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { com.graticula.mobile.Label(t("Send now"), busy) }
                 said?.let { Note(it, Ink) }
             } }
             items(waiting, key = { it.file.path }) { k ->
@@ -236,7 +250,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if ((k.message.isNotEmpty() || taskOf(k) != null) && k.json.has("answers") && (taskOf(k)?.let { task -> app.tasks.value.all.any { it.key == task.key } } ?: !app.store.arrived(k)) && opens(k)) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(if (k.message.isEmpty()) t("Change") else t("Correct")) }
-                        TextButton(onClick = { discarding = k }, enabled = !busy) { GiveUp(app, k) }
+                        TextButton(onClick = { discarding = k }, enabled = !busy) { if (over(k)) Text(t("Remove from the list")) else GiveUp(app, k) }
                     }
                 }
             }
@@ -259,34 +273,36 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
         }
     }
 
-    discarding?.let { k -> DiscardDialog(app, k) { discarding = null } }
+    discarding?.let { k -> DiscardDialog(app, k, over(k)) { discarding = null } }
 }
 
 private fun kindOf(app: FieldApp, k: Store.Kept) = Collecting.kind(k.json, k.file.parentFile?.name == "drafts" && app.store.original(k.file.nameWithoutExtension) != null)
+
+private fun Store.Kept.isDraft() = file.parentFile?.name == "drafts"
 
 /** What the button says that gives this up. */
 @Composable
 fun GiveUp(app: FieldApp, k: Store.Kept) {
     val kind = kindOf(app, k)
-    Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel deletion"); Collecting.Kind.MOVE -> t("Cancel move"); Collecting.Kind.CHANGE -> t("Cancel change"); Collecting.Kind.REVISION -> t("Discard changes"); Collecting.Kind.NEW -> t("Delete record"); Collecting.Kind.TASK -> t("Undo") },
+    Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel deletion"); Collecting.Kind.MOVE -> t("Cancel move"); Collecting.Kind.CHANGE -> t("Cancel change"); Collecting.Kind.REVISION -> t("Discard changes"); Collecting.Kind.NEW -> t("Delete record"); Collecting.Kind.TASK -> if (k.isDraft()) t("Delete draft") else t("Do not send") },
         color = if (kind == Collecting.Kind.DELETION || kind == Collecting.Kind.MOVE) Accent else Bad)
 }
 
 /** Asks before something that was not sent is given up, and says what becomes of it: a new record is gone, a feature stays as it was. */
 @Composable
-fun DiscardDialog(app: FieldApp, k: Store.Kept, close: () -> Unit) {
+fun DiscardDialog(app: FieldApp, k: Store.Kept, over: Boolean = false, close: () -> Unit) {
     val kind = kindOf(app, k); val title = k.json.optString("title")
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?"); Collecting.Kind.TASK -> t("Undo this?") }) },
-        text = { Text(when (kind) {
+        title = { Text(if (over) t("Remove this from the list?") else when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?"); Collecting.Kind.TASK -> if (k.isDraft()) t("Delete this draft?") else t("Do not send this?") }) },
+        text = { Text(if (over) t("What you entered is deleted from this phone. The job stays as it is now.") else when (kind) {
             Collecting.Kind.DELETION -> t("“{0}” is not deleted and stays on the map.", title); Collecting.Kind.MOVE -> t("“{0}” stays at its old place.", title)
             Collecting.Kind.CHANGE -> t("“{0}” stays as it is on the server.", title); Collecting.Kind.REVISION -> if (app.store.original(k.file.nameWithoutExtension)?.message.isNullOrEmpty()) t("“{0}” is sent as it was before.", title) else t("“{0}” stays as it was before.", title)
             Collecting.Kind.NEW -> t("“{0}” is deleted from this phone and is not sent.", title)
             Collecting.Kind.TASK -> t("What you entered is deleted from this phone, and “{0}” is as it was.", title)
         }) },
-        confirmButton = { TextButton(onClick = { if (kind == Collecting.Kind.REVISION) app.store.discard(k) else app.store.giveUp(k); app.release(); close() }) { GiveUp(app, k) } },
-        dismissButton = { TextButton(onClick = close) { Text(if (kind == Collecting.Kind.NEW) t("Cancel") else t("Go back")) } },
+        confirmButton = { TextButton(onClick = { if (kind == Collecting.Kind.REVISION) app.store.discard(k) else app.store.giveUp(k); app.release(); close() }) { if (over) Text(t("Remove"), color = Bad) else GiveUp(app, k) } },
+        dismissButton = { TextButton(onClick = close) { Text(if (kind == Collecting.Kind.NEW || kind == Collecting.Kind.TASK && k.isDraft()) t("Cancel") else if (kind == Collecting.Kind.TASK && !over) t("Keep it") else t("Go back")) } },
     )
 }
 

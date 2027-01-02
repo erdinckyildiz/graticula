@@ -1329,6 +1329,15 @@ web maps they may open, and may add, change or delete on a map whatever the serv
 3. Install the app (step 4 below). The phone needs a current *Android System WebView*, and a connection to open a map. An open map goes on
    without one, and what was collected is sent when the connection is back.
 
+### Tasks
+
+[ADR-401](adr/ADR-401-graticula-field-shows-a-persons-tasks.md). There is nothing to turn on here either. The app's **Tasks** shows a member the workflow steps that
+wait for them, and the tasks of every map they may open that has tasks turned on.
+
+1. Share the workflow's item, or the map, with the people who are to do the work.
+2. For a map's tasks, also let them edit its layer: share the layer with a group whose members may edit its items. Studio says on the map's
+   item page which assignees cannot work their tasks yet.
+
 ### Where people are
 
 [ADR-398](adr/ADR-398-graticula-field-starts-with-location-sharing.md). Where somebody is at work is personal data. Find out what the

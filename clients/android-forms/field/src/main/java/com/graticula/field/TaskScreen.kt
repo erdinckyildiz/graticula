@@ -125,7 +125,8 @@ private fun TaskCard(task: Task, today: LocalDate, here: Pair<Double, Double>?, 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(whole(task.title), color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(joined(task.about, task.from), color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(whole(task.about), color = Ink, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(whole(task.from), color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Due(task, today)
                 weight(task)?.takeIf { task.priority > 2 }?.let { Text(it, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
@@ -147,7 +148,7 @@ fun TaskScreen(at: MainActivity, opened: Task) {
     val known by app.tasks.collectAsStateWithLifecycle(); val tick by app.collected.collectAsStateWithLifecycle()
     // As it is now: taken or begun meanwhile. The form is the one it was opened with, or what was entered would go with every refresh.
     val now = remember(known, tick) { app.tasksNow().firstOrNull { it.key == opened.key } ?: opened }
-    val say = Tasks.Say(t("Photo"), t("photo"), t("Comment"), t("Notes"), t("Where it is"), t("More about the job"), t("Yes"), t("No"))
+    val say = Tasks.Say(t("Photo"), t("photo"), t("Comment"), t("Notes"), t("Where it is"), t("More about the job"), t("Yes"), t("No"), t("another photo"))
     val form = remember { Tasks.form(opened, say) }
     // What was begun, or refused, goes on. What waits is held while it is open, or it would be sent under the form.
     val draft = remember {
@@ -158,6 +159,9 @@ fun TaskScreen(at: MainActivity, opened: Task) {
     var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { if (draft != null && app.store.original(draft) != null && !app.hold(draft)) { at.said = t("It is being sent just now."); at.task = null } }
     fun close() { at.task = null; app.release() }
+
+    // Where the job was planned is not where it was found to be: it is offered, and never filled in.
+    val planned = if (opened.raw.optString("does") == "location") opened.place?.let { p -> com.graticula.forms.Vertices.text(listOf(com.graticula.forms.Vertex(p.second, p.first))) } else null
 
     fun move(act: String) {
         if (working) return
@@ -181,9 +185,18 @@ fun TaskScreen(at: MainActivity, opened: Task) {
             submit = t("Finish"), sends = opened.open,
             mark = { o -> o.put("who", app.person).put("forTask", opened.raw); if (o.has("layers")) { Tasks.finish(now, o, me); o.put("title", joined(opened.title, opened.about)) } else o.put("title", joined(opened.title, opened.about)) },
             head = { Head(at, now, working, problem, ::move) },
+            // What is nobody's is taken before it is finished: otherwise one press ends a job that a colleague may be driving to.
+            first = if (now.mine || !now.open) null else ({
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    problem?.let { Note(it) }
+                    Button(onClick = { move("take") }, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp)) { Label(t("I will do it"), working) }
+                }
+            }),
+            empty = t("You have entered nothing. Finish it anyway?") to t("Finish"),
+            offers = planned?.let { mapOf("place" to (t("The planned place is right") to it)) } ?: emptyMap(),
             bar = { if (opened.job) IconButton(onClick = { app.api.page("/studio/workflow.html?id=${opened.raw.getString("item")}#job=${opened.raw.optInt("number")}")?.let(at::openBrowser) }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, t("Open the job in the browser"), tint = Color.White) } },
         ),
-        form, draft, { it.begin(Tasks.start(opened), if (opened.raw.optString("does") == "location") opened.place?.let { p -> com.graticula.forms.Vertices.text(listOf(com.graticula.forms.Vertex(p.second, p.first))) } else null) },
+        form, draft, { it.begin(Tasks.start(opened), null) },
     )
 }
 
@@ -213,13 +226,12 @@ private fun Head(at: MainActivity, task: Task, working: Boolean, problem: String
             if (url != null && Tasks.mapOf(url) == null) Act(Icons.AutoMirrored.Outlined.OpenInNew, t("Open what this step is about")) { at.openBrowser(Uri.parse(url)) }
         }
         if (task.open) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!task.mine) Button(onClick = { move("take") }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Label(t("I will do it"), working) }
-            else {
+            if (task.mine) {
                 if (!task.job && !task.begun) Button(onClick = { move("start") }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Label(t("Start"), working) }
                 if (r.optBoolean("released") || !task.job) OutlinedButton(onClick = { move("release") }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp)) { Text(t("Give it back")) }
             }
         }
-        problem?.let { Note(it) }
+        problem?.takeIf { task.mine }?.let { Note(it) }
         val files = remember(task) { app.api.files(task) }
         var unread by remember { mutableStateOf<String?>(null) }
         if (files.isNotEmpty()) Text(t("Files of this job"), color = Muted, fontSize = 14.sp)

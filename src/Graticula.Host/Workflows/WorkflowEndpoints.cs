@@ -241,7 +241,7 @@ internal static class WorkflowEndpoints
                     unreached = beyond.Contains(a.Step) ? true : (bool?)null,
                     why = a.Why,
                     assign = Say(step.Assign),
-                    instructions = step.Instructions is { } words ? WorkflowEngine.Fill(words, job.State) : null,
+                    instructions = step.Instructions is { } words ? WorkflowEngine.Fill(words, job.State, template: template) : null,
                     needs = step.Needs,
                     needsFile = step.NeedsFile,
                     answers = step.Kind == "question" ? template.After(step.Id).Select(p => p.Label).Distinct() : null,

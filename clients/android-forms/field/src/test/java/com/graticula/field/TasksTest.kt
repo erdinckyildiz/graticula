@@ -70,6 +70,8 @@ class TasksTest {
         fun t(key: String, due: String?, priority: Int, x: Double) = Task(JSONObject().put("key", key).put("kind", "job").put("about", key).put("due", due).put("priority", priority).put("shape", JSONObject().put("x", x).put("y", 38.0)))
         val all = listOf(t("far", null, 4, 30.0), t("late", "2026-12-01", 1, 29.0), t("soon", "2027-02-01", 2, 27.0), t("later", "2027-03-01", 2, 28.0)); val day = LocalDate.parse("2027-01-02")
         assertEquals(listOf("late", "far", "soon", "later"), Tasks.sorted(all, day).map { it.key }); assertEquals(listOf("soon", "later", "late", "far"), Tasks.sorted(all, day, Tasks.Order.NEAR, 27.0 to 38.0).map { it.key })
+        // What is due today comes before what weighs more.
+        assertEquals(listOf("late", "today", "far"), Tasks.sorted(listOf(all[0], t("today", "2027-01-02", 1, 29.0), all[1]), day).map { it.key })
         assertEquals(1113.2, Tasks.metres(27.0 to 0.0, 27.01 to 0.0), 0.5)
     }
 
