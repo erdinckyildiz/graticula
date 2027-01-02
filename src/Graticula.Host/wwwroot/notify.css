@@ -21,7 +21,7 @@
 /* A refusal is said at the top while the reader is further down: on a phone too it stays in sight. */
 @media (max-width: 560px) and (min-height: 421px) { .notifications #wfSays { position: sticky; } }
 .nfChoices h2 { font-size: 15px; margin: 24px 0 10px; } .nfChoices h2:first-child { margin-block-start: 6px; } .nfChoices h2:focus { outline: none; }
-.nfChoices .wfCheck { margin-block-end: 10px; } .nfChoices .wfCheck label { display: block; } #nfVerifySays:focus { outline: none; } .nfChoices p { margin-block: 4px; }
+.nfChoices .wfCheck { margin-block-end: 10px; } .nfChoices .wfCheck label { display: block; } #nfVerifySays:focus { outline: none; } .nfChoices .nfWarn { display: block; } .nfChoices p { margin-block: 4px; }
 .nfFollows { list-style: none; margin: 0; padding: 0; } .nfFollows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 5px; border-block-end: 1px solid var(--rule); }
 .nfFollows a { min-width: 0; overflow-wrap: anywhere; padding-block: 3px; } .nfFollows button { flex: none; }
 @media (max-width: 480px) {
@@ -36,7 +36,7 @@
 .acBrand { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; } .acBrand svg { color: var(--accent-ink); }
 #acHead { margin: 0 0 8px; font-size: 22px; line-height: 1.3; } #acHead:focus { outline: none; } #acSays { margin: 0 0 16px; overflow-wrap: anywhere; }
 #acForm label { display: block; margin: 14px 0 4px; font-weight: 500; } #acForm [hidden] { display: none; }
-#acForm input { width: 100%; min-height: 40px; font-size: 15px; } .acWho { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; } .acWho span { color: var(--muted); } .acWho b { overflow-wrap: anywhere; }
+#acForm input:not(.vh) { width: 100%; min-height: 40px; font-size: 15px; } .acWho { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; } .acWho span { color: var(--muted); } .acWho b { overflow-wrap: anywhere; }
 #acForm .nfHint, #acForm .bad { margin: 6px 0 0; }
 .acReveal { display: flex; gap: 6px; } .acReveal input { flex: 1 1 auto; min-width: 0; } .acReveal button { flex: none; min-height: 40px; }
 #acForm .primary { width: 100%; min-height: 42px; margin-block-start: 14px; font-size: 15px; } #acForm [aria-invalid="true"] { border-color: var(--alert); }

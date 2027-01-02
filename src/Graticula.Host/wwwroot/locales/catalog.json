@@ -596,7 +596,7 @@
 "index.html:1687"
 ],
 ", of a receiver on the internet. An address on this server's own network (private, loopback or link-local) is refused unless the administrator allows such addresses with": [
-"index.html:4629"
+"index.html:4630"
 ],
 ", open without signing in.": [
 "index.html:457"
@@ -1081,7 +1081,7 @@
 "story-builder.js:58"
 ],
 "3857, or a definition pasted whole": [
-"index.html:4474"
+"index.html:4475"
 ],
 "3D analysis": [
 "scene.js:2138"
@@ -1211,7 +1211,7 @@
 "ErrorResponse.cs"
 ],
 "; plain": [
-"index.html:4631"
+"index.html:4632"
 ],
 "? It is empty.": [
 "console.js:41741"
@@ -1948,12 +1948,12 @@
 ],
 "A link to choose a password was sent to {0}.": [
 "mail-settings.js",
-"mail-settings.js:249"
+"mail-settings.js:250"
 ],
 "A link was sent to {0}. Open it to confirm the address.": [
 "mail-settings.js",
-"mail-settings.js:201",
-"notifications.js:86"
+"mail-settings.js:202",
+"notifications.js"
 ],
 "A list": [
 "console.js:21294",
@@ -3319,7 +3319,7 @@
 "console.js:44812"
 ],
 "Active: send messages from now on": [
-"index.html:4646"
+"index.html:4647"
 ],
 "Adaptive cosine (ACE)": [
 "hosted-tasks.json"
@@ -3529,7 +3529,7 @@
 "experience-builder.js:5926"
 ],
 "Add a question": [
-"index.html:3578",
+"index.html:3579",
 "story-builder.js:1147"
 ],
 "Add a question after the grid": [
@@ -4033,7 +4033,7 @@
 "index.html:1750"
 ],
 "Add, rename or delete categories": [
-"index.html:3427"
+"index.html:3428"
 ],
 "Added": [
 "assistant-studio.js:47",
@@ -4424,7 +4424,7 @@
 ],
 "All organizations": [
 "console.js:311",
-"index.html:3732",
+"index.html:3733",
 "locator-studio.js:248"
 ],
 "All organizations on this server": [
@@ -4681,7 +4681,7 @@
 "arcade.js:568"
 ],
 "An EPSG code, or a reference definition pasted whole — WKT 1, WKT 2 or a PROJ string": [
-"index.html:4474"
+"index.html:4475"
 ],
 "An XLSForm expression, such as": [
 "form-designer.js:1237",
@@ -5225,7 +5225,7 @@
 ],
 "Any group": [
 "console.js:16677",
-"index.html:3447"
+"index.html:3448"
 ],
 "Any member": [
 "console.js:1207",
@@ -5249,7 +5249,7 @@
 ],
 "Any time": [
 "dashboard-designer.js:2183",
-"index.html:3439"
+"index.html:3440"
 ],
 "Any type": [
 "knowledge-types.js",
@@ -5486,7 +5486,7 @@
 "experience-builder.js:3031"
 ],
 "Are you sure?": [
-"index.html:4589"
+"index.html:4590"
 ],
 "Area": [
 "arcade.js:2679",
@@ -6215,7 +6215,7 @@
 "experience-builder.js:1632"
 ],
 "Back to the form's page": [
-"index.html:3519"
+"index.html:3520"
 ],
 "Back to the header": [
 "experience-builder.js:1632"
@@ -6770,7 +6770,7 @@
 "i18n.js:697"
 ],
 "Browse…": [
-"index.html:3672"
+"index.html:3673"
 ],
 "Bu cevap kabul edilmiyor.": [
 "forms/fill.js:235"
@@ -6935,7 +6935,7 @@
 "scene.js:446"
 ],
 "By e-mail too": [
-"notifications.js:102"
+"notifications.js:106"
 ],
 "By elevation": [
 "scene.js:445"
@@ -7270,7 +7270,7 @@
 ],
 "Categorize": [
 "console.js:10556",
-"index.html:3466"
+"index.html:3467"
 ],
 "Categorize {0}": [
 "console.js:17046",
@@ -7472,7 +7472,7 @@
 ],
 "Change owner": [
 "console.js:7599",
-"index.html:4290"
+"index.html:4291"
 ],
 "Change owner…": [
 "console.js:6609",
@@ -7487,7 +7487,7 @@
 "Change role": [
 "console.js:16800",
 "console.js:16845",
-"index.html:3701"
+"index.html:3702"
 ],
 "Change role…": [
 "console.js:16743"
@@ -8782,7 +8782,7 @@
 "experience.js:3002"
 ],
 "Clear filters": [
-"index.html:3448"
+"index.html:3449"
 ],
 "Clear formatting": [
 "site-builder.js:652"
@@ -9150,7 +9150,7 @@
 "webmap.html:949"
 ],
 "Close the tools": [
-"index.html:3570"
+"index.html:3571"
 ],
 "Close this message": [
 "notebook.js:45",
@@ -9223,7 +9223,7 @@
 ],
 "Collaboration": [
 "collab-studio.js:872",
-"index.html:4234"
+"index.html:4235"
 ],
 "Collaboration:": [
 "collab-studio.js:1058",
@@ -9614,7 +9614,7 @@
 "account.js:59"
 ],
 "Confirmed. E-mail from this organization comes here.": [
-"mail-settings.js:194"
+"mail-settings.js:195"
 ],
 "Conflicts": [
 "versions-studio.js:658"
@@ -10438,7 +10438,7 @@
 ],
 "Create scene layer": [
 "console.js:41038",
-"index.html:4263"
+"index.html:4264"
 ],
 "Create scene layer…": [
 "console.js:9248"
@@ -10611,10 +10611,10 @@
 "notebook.js:724"
 ],
 "Ctrl+Y": [
-"index.html:3532"
+"index.html:3533"
 ],
 "Ctrl+Z": [
-"index.html:3528"
+"index.html:3529"
 ],
 "Cube": [
 "scene.js:665"
@@ -10817,7 +10817,7 @@
 "ErrorResponse.cs"
 ],
 "Database connection": [
-"index.html:4660"
+"index.html:4661"
 ],
 "Database on disk": [
 "console.js:29206"
@@ -11182,7 +11182,7 @@
 "field.js:324"
 ],
 "Delete everything": [
-"index.html:4759"
+"index.html:4760"
 ],
 "Delete feature": [
 "versions-studio.js:704"
@@ -11524,7 +11524,7 @@
 "collab-studio.js:789"
 ],
 "Deleting this service": [
-"index.html:4119"
+"index.html:4120"
 ],
 "Deleting this service removes it; an image uploaded for it goes with it.": [
 "console.js:11322"
@@ -11674,7 +11674,7 @@
 "dashboard-designer.js:416"
 ],
 "Designer tools": [
-"index.html:3555"
+"index.html:3556"
 ],
 "Destination": [
 "experience.js:2137"
@@ -11853,7 +11853,7 @@
 ],
 "Disabled": [
 "console.js:45335",
-"index.html:3435"
+"index.html:3436"
 ],
 "Disabling tasks…": [
 "console.js:7277"
@@ -12419,7 +12419,7 @@
 "dashboard-designer.js:340"
 ],
 "Drag and drop a JPG, PNG or GIF file.": [
-"index.html:3670"
+"index.html:3671"
 ],
 "Drag and drop files here": [
 "console.js:29540"
@@ -12819,13 +12819,13 @@
 "account.js:91"
 ],
 "E-mail me what I have not read": [
-"notifications.js:94"
+"notifications.js:98"
 ],
 "E-mail sent": [
 "mail-settings.js:62"
 ],
 "E-mail them an invitation to choose their own password": [
-"index.html:3375"
+"index.html:3376"
 ],
 "E-mails sent lately": [
 "index.html:1460",
@@ -13035,7 +13035,7 @@
 "site-builder.js:742"
 ],
 "Edit categories": [
-"index.html:3427"
+"index.html:3428"
 ],
 "Edit collaboration": [
 "collab-studio.js:663"
@@ -13803,7 +13803,7 @@
 "stream-rules.js:479"
 ],
 "Enter an e-mail address, or untick the invitation.": [
-"mail-settings.js:221"
+"mail-settings.js:222"
 ],
 "Enter an email address, such as name@example.com.": [
 "forms/fill.js:1712",
@@ -13891,7 +13891,7 @@
 ],
 "Enter your user name or e-mail address.": [
 "mail-settings.js",
-"mail-settings.js:239"
+"mail-settings.js:240"
 ],
 "Enter your user name or your e-mail address.": [
 "ErrorResponse.cs"
@@ -14251,7 +14251,7 @@
 "console.js:25042"
 ],
 "Every layer is drawn and served in this. Leave it empty and the service serves each layer in whatever its own table is stored in.": [
-"index.html:4489"
+"index.html:4490"
 ],
 "Every layer you tick becomes a layer inside this one service, at": [
 "console.js:30701"
@@ -14485,7 +14485,7 @@
 "instant-core.js:181"
 ],
 "Everything in Studio you can see: content by its title, tags, description, owner or item id; groups; and, for whoever manages members, members.": [
-"index.html:3719"
+"index.html:3720"
 ],
 "Everything is shown.": [
 "instant-widgets.js:115",
@@ -16008,7 +16008,7 @@
 "console.js:6240"
 ],
 "Follow": [
-"mail-settings.js:154",
+"mail-settings.js:155",
 "site-builder.js:38"
 ],
 "Follow groups inside groups": [
@@ -16088,7 +16088,7 @@
 "stream-rules.js:280"
 ],
 "For best results, the image should be 200 × 200 pixels, and at most a megabyte.": [
-"index.html:3671"
+"index.html:3672"
 ],
 "For data that already lives in a PostGIS database this server can reach.": [
 "console.js:30032"
@@ -16126,7 +16126,7 @@
 "stream-rules.js:289"
 ],
 "For how many minutes": [
-"index.html:4527"
+"index.html:4528"
 ],
 "For layers in the datastore or in GeoParquet files.": [
 "console.js:12754",
@@ -16180,7 +16180,7 @@
 ],
 "Form designer": [
 "form-designer.js:536",
-"index.html:3520"
+"index.html:3521"
 ],
 "Form expression failed:": [
 "forms/fill.js:1520"
@@ -16990,7 +16990,7 @@
 "console.js:2490"
 ],
 "Give them this password instead.": [
-"mail-settings.js:226"
+"mail-settings.js:227"
 ],
 "Give this size its own layout": [
 "experience-builder.js:1927",
@@ -17090,7 +17090,7 @@
 "forms/fill.js:406"
 ],
 "Go on": [
-"index.html:4597"
+"index.html:4598"
 ],
 "Go on as if the answer were": [
 "workflow.js:329"
@@ -18262,7 +18262,7 @@
 "index.html:3211"
 ],
 "I have it": [
-"index.html:4720"
+"index.html:4721"
 ],
 "I have read this and agree": [
 "experience-builder.js:1726",
@@ -18340,7 +18340,7 @@
 ],
 "If there is such an account and its address is confirmed, a link is on its way. It works for one hour. No e-mail after a few minutes? Ask your administrator.": [
 "mail-settings.js",
-"mail-settings.js:242"
+"mail-settings.js:243"
 ],
 "If this form is shared with your organization, sign in and open this link again.": [
 "forms/fill.js:499",
@@ -18624,13 +18624,13 @@
 "experience.js:12549"
 ],
 "In the last 30 days": [
-"index.html:3441"
+"index.html:3442"
 ],
 "In the last 7 days": [
-"index.html:3440"
+"index.html:3441"
 ],
 "In the last 90 days": [
-"index.html:3442"
+"index.html:3443"
 ],
 "In the map": [
 "webmap-oriented.js:344"
@@ -20605,7 +20605,7 @@
 "webmap.js:1247"
 ],
 "Kept in this browser. Until you choose, you see the organization's default.": [
-"index.html:3642"
+"index.html:3643"
 ],
 "Kept so either organization can see what was. Deleting one removes it from both organizations' lists.": [
 "console.js:44962"
@@ -20846,7 +20846,7 @@
 ],
 "Language and number format": [
 "index.html:1413",
-"index.html:3637"
+"index.html:3638"
 ],
 "Language switcher": [
 "experience-builder.js:59"
@@ -20994,14 +20994,14 @@
 ],
 "Last login": [
 "console.js:17672",
-"index.html:3437",
-"index.html:3438"
+"index.html:3438",
+"index.html:3439"
 ],
 "Last login, newest first": [
-"index.html:3480"
+"index.html:3481"
 ],
 "Last login, oldest first": [
-"index.html:3481"
+"index.html:3482"
 ],
 "Last month": [
 "dashboard-designer.js:1518"
@@ -21347,7 +21347,7 @@
 "console.js:32605"
 ],
 "Leave a box empty to follow the server's configured value. A change applies from the next operation; nothing restarts.": [
-"index.html:4055"
+"index.html:4056"
 ],
 "Leave a box empty to follow the server. A value typed here applies to every layer in this service, and is held down to the server's own limit rather than refused.": [
 "console.js:12754"
@@ -21374,7 +21374,7 @@
 "join-studio.js:147"
 ],
 "Leave empty to keep the current secret.": [
-"index.html:4638"
+"index.html:4639"
 ],
 "Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.": [
 "dashboard-designer.js:1351"
@@ -21730,7 +21730,7 @@
 "cim-symbols.js:277"
 ],
 "Linear referencing": [
-"index.html:4224",
+"index.html:4225",
 "lrs-studio.js:268",
 "lrs-studio.js:305"
 ],
@@ -22754,7 +22754,7 @@
 "form-designer.js:77"
 ],
 "Map properties": [
-"index.html:4468",
+"index.html:4469",
 "webmap.js:3447"
 ],
 "Map properties…": [
@@ -22866,7 +22866,7 @@
 "assistant-studio.js:486"
 ],
 "Mark all as read": [
-"notifications.js:143"
+"notifications.js:147"
 ],
 "Mark as read": [
 "notifications.js:43"
@@ -24275,10 +24275,10 @@
 "webmap.html:850"
 ],
 "Name, A to Z": [
-"index.html:3478"
+"index.html:3479"
 ],
 "Name, Z to A": [
-"index.html:3479"
+"index.html:3480"
 ],
 "Name, address, number…": [
 "graticula-scene-tools.js:870"
@@ -24450,7 +24450,7 @@
 "scene.js:2654"
 ],
 "Network": [
-"index.html:4244",
+"index.html:4245",
 "lrs-studio.js:447",
 "lrs-studio.js:462"
 ],
@@ -24530,7 +24530,7 @@
 "New domain": [
 "console.js:28061",
 "console.js:28274",
-"index.html:3656"
+"index.html:3657"
 ],
 "New entity": [
 "knowledge.js:533"
@@ -24651,7 +24651,7 @@
 ],
 "New member": [
 "index.html:3357",
-"index.html:3467"
+"index.html:3468"
 ],
 "New name for {0}": [
 "experience.js:8963"
@@ -26513,7 +26513,7 @@
 "workflow.js:339"
 ],
 "Not confirmed, so no e-mail is sent here yet.": [
-"mail-settings.js:197"
+"mail-settings.js:198"
 ],
 "Not copied: {0}": [
 "experience.js:10822"
@@ -26630,7 +26630,7 @@
 "experience.js:12548"
 ],
 "Not in the last 90 days": [
-"index.html:3443"
+"index.html:3444"
 ],
 "Not in the network": [
 "utility-studio.js:1004"
@@ -27392,7 +27392,7 @@
 "experience.js:12114"
 ],
 "Nothing on this server can retrieve it again — closing this without copying it means issuing another one.": [
-"index.html:4716"
+"index.html:4717"
 ],
 "Nothing opens with the page now: the tool that did is off.": [
 "experience-builder.js:4014"
@@ -27533,7 +27533,7 @@
 "knowledge.js:428"
 ],
 "Nothing yet. Open an item, then choose Follow in its … menu.": [
-"notifications.js:117"
+"notifications.js:121"
 ],
 "Nothing yet. Work that waits for you, comments on your items and news of what you follow come here.": [
 "notifications.js:52"
@@ -27554,7 +27554,7 @@
 "mail-settings.js"
 ],
 "Notifications are for members.": [
-"notifications.js:126"
+"notifications.js:130"
 ],
 "Notifications · Graticula": [
 "notifications.html:10"
@@ -27629,7 +27629,7 @@
 "webmap-charts.js:142"
 ],
 "Number format": [
-"index.html:3640"
+"index.html:3641"
 ],
 "Number of bands": [
 "hosted-tasks.json"
@@ -29210,7 +29210,7 @@
 "experience-builder.js:1729"
 ],
 "Opens the form's page with what publishing does, for confirming.": [
-"index.html:3544"
+"index.html:3545"
 ],
 "Opens when the experience starts": [
 "experience-builder.js:1487"
@@ -29813,7 +29813,7 @@
 "parcels-studio.js:308"
 ],
 "Parcels": [
-"index.html:4214",
+"index.html:4215",
 "parcels-studio.js:181",
 "parcels-studio.js:242"
 ],
@@ -29964,10 +29964,10 @@
 "instant-widgets.js:529"
 ],
 "Pause a database": [
-"index.html:4520"
+"index.html:4521"
 ],
 "Pause it": [
-"index.html:4539"
+"index.html:4540"
 ],
 "Pause it in System": [
 "console.js:26239"
@@ -30009,7 +30009,7 @@
 ],
 "Payload URL": [
 "console.js:45603",
-"index.html:4623"
+"index.html:4624"
 ],
 "Pen colour": [
 "forms/fill.js:4381",
@@ -30842,7 +30842,7 @@
 "Preview": [
 "dashboard-designer.js:1060",
 "experience-builder.js:738",
-"index.html:3537"
+"index.html:3538"
 ],
 "Preview form": [
 "console.js:36558",
@@ -30990,7 +30990,7 @@
 "experience.js:10341"
 ],
 "Profile photo": [
-"index.html:3664"
+"index.html:3665"
 ],
 "Profile updated": [
 "console.js:45335"
@@ -31199,7 +31199,7 @@
 "Publish…": [
 "console.js:37852",
 "form-designer.js:638",
-"index.html:3542"
+"index.html:3543"
 ],
 "Pulse": [
 "cim-symbols.js:310"
@@ -31336,7 +31336,7 @@
 "ErrorResponse.cs"
 ],
 "Python functions that image services here apply to their images: what a map draws, what identify answers and what raster analysis writes.": [
-"index.html:3611"
+"index.html:3612"
 ],
 "Python has stopped": [
 "notebook.js:556",
@@ -31569,7 +31569,7 @@
 "console.js:46124"
 ],
 "Raster functions": [
-"index.html:3608"
+"index.html:3609"
 ],
 "RasterCalculator": [
 "raster-save.js:115",
@@ -32243,7 +32243,7 @@
 "index.html:2498"
 ],
 "Reclaim a worker left unused for longer than:": [
-"index.html:4069"
+"index.html:4070"
 ],
 "Reconcile": [
 "versions-studio.js:566"
@@ -32429,7 +32429,7 @@
 ],
 "Redo": [
 "experience.js:5721",
-"index.html:3535",
+"index.html:3536",
 "site-builder.js:901"
 ],
 "Redone. Drawings on the map: {0}.": [
@@ -32508,7 +32508,7 @@
 "hosted-tasks.json"
 ],
 "Refuse work above this many candidate segment pairs:": [
-"index.html:4066"
+"index.html:4067"
 ],
 "Refused": [
 "console.js:30649",
@@ -32697,7 +32697,7 @@
 "console.js:11655"
 ],
 "Remove a member": [
-"index.html:4737"
+"index.html:4738"
 ],
 "Remove a table…": [
 "console.js:11655"
@@ -32801,7 +32801,7 @@
 "Remove photo": [
 "forms/fill.js:4379",
 "forms/fill.js:4476",
-"index.html:3678"
+"index.html:3679"
 ],
 "Remove point": [
 "forms/fill.js:3979"
@@ -33197,7 +33197,7 @@
 "console.js:11655"
 ],
 "Removing a member asks what happens to what they own; disabling stops their sign-in and leaves everything they own where it is.": [
-"index.html:3501"
+"index.html:3502"
 ],
 "Removing it from the list…": [
 "collab-studio.js:680"
@@ -33506,7 +33506,7 @@
 ],
 "Restore": [
 "console.js:5452",
-"index.html:4583"
+"index.html:4584"
 ],
 "Restore of {0}": [
 "backups-restore.js:131"
@@ -33521,7 +33521,7 @@
 "backups-restore.js:386"
 ],
 "Restore this backup?": [
-"index.html:4572"
+"index.html:4573"
 ],
 "Restore…": [
 "console.js:40793"
@@ -33729,7 +33729,7 @@
 "console.js:2903"
 ],
 "Role, which decides what they may do:": [
-"index.html:3377"
+"index.html:3378"
 ],
 "Roles": [
 "console.js:45337"
@@ -34223,7 +34223,7 @@
 "oriented-studio.js:204"
 ],
 "Save parameters": [
-"index.html:4080"
+"index.html:4081"
 ],
 "Save privileges": [
 "index.html:3063"
@@ -34428,7 +34428,7 @@
 "console.js:28669"
 ],
 "Saved. E-mail is sent from now on.": [
-"mail-settings.js:109"
+"mail-settings.js:110"
 ],
 "Saved. Every map and client draws it this way now.": [
 "console.js:43405"
@@ -34461,7 +34461,7 @@
 "console.js:40887"
 ],
 "Saved. No e-mail is sent.": [
-"mail-settings.js:109"
+"mail-settings.js:110"
 ],
 "Saved. No fees or access constraints are stated.": [
 "console.js:42787"
@@ -34913,10 +34913,10 @@
 "webmap.html:804"
 ],
 "Search members": [
-"index.html:3457"
+"index.html:3458"
 ],
 "Search members by name": [
-"index.html:3457"
+"index.html:3458"
 ],
 "Search members…": [
 "index.html:2872"
@@ -34937,7 +34937,7 @@
 "webmap.js:3153"
 ],
 "Search roles": [
-"index.html:3430"
+"index.html:3431"
 ],
 "Search services": [
 "index.html:615"
@@ -35089,7 +35089,7 @@
 ],
 "Secret": [
 "console.js:1822",
-"index.html:4635",
+"index.html:4636",
 "stream-rules.js:227"
 ],
 "Secret access key": [
@@ -35225,7 +35225,7 @@
 "experience.js:5324"
 ],
 "Select every member on this page": [
-"index.html:3489"
+"index.html:3490"
 ],
 "Select every service on this page": [
 "index.html:661"
@@ -35328,8 +35328,8 @@
 "webmap.html:1119"
 ],
 "Send a confirmation link": [
-"mail-settings.js:196",
-"notifications.js:74"
+"mail-settings.js:197",
+"notifications.js:75"
 ],
 "Send a new one from your profile.": [
 "account.js",
@@ -35605,7 +35605,7 @@
 "console.js:11935"
 ],
 "Service timeouts": [
-"index.html:4057"
+"index.html:4058"
 ],
 "Services": [
 "console.js:18079",
@@ -35719,7 +35719,7 @@
 "console.js:22863"
 ],
 "Set in the server's configuration, not here": [
-"index.html:4074"
+"index.html:4075"
 ],
 "Set it": [
 "index.html:478"
@@ -36258,7 +36258,7 @@
 "story-builder.js:1173"
 ],
 "Show members": [
-"index.html:3451"
+"index.html:3452"
 ],
 "Show more": [
 "experience.js:4344",
@@ -36684,7 +36684,7 @@
 ],
 "Sign in first": [
 "field.js:214",
-"notifications.js:126",
+"notifications.js:130",
 "workflow.js:651"
 ],
 "Sign in in a new tab": [
@@ -36844,7 +36844,7 @@
 "console.js:35202"
 ],
 "Signs every message: the receiver checks the": [
-"index.html:4638"
+"index.html:4639"
 ],
 "Signs in through": [
 "index.html:3269"
@@ -37026,7 +37026,7 @@
 "notifications.html:20"
 ],
 "Skip to the designer tools": [
-"index.html:3547"
+"index.html:3548"
 ],
 "Skip to the form": [
 "forms/fill.html:23",
@@ -38236,12 +38236,12 @@
 "webmap.js:5894"
 ],
 "Stop following": [
-"mail-settings.js:154",
-"notifications.js:116"
+"mail-settings.js:155",
+"notifications.js:120"
 ],
 "Stop following {0}": [
 "notifications.js",
-"notifications.js:112"
+"notifications.js:116"
 ],
 "Stop keeping warm": [
 "console.js:22803"
@@ -38627,7 +38627,7 @@
 "Style": [
 "console.js:11085",
 "console.js:11935",
-"index.html:3971"
+"index.html:3972"
 ],
 "Style sources": [
 "index.html:2007"
@@ -39395,7 +39395,7 @@
 "index.html:1933"
 ],
 "Tell me about": [
-"notifications.js:96"
+"notifications.js:100"
 ],
 "Tells what a model does and which arguments it takes.": [
 "hosted-tasks.json"
@@ -39617,7 +39617,7 @@
 "graticula-scene-tools.js:849"
 ],
 "That is not an e-mail address.": [
-"mail-settings.js:222"
+"mail-settings.js:223"
 ],
 "That is not the address of a feature layer on this server. It ends in FeatureServer and the layer's number.": [
 "form-designer.js:1483"
@@ -40204,7 +40204,7 @@
 "form-designer.js:1353"
 ],
 "The chosen question": [
-"index.html:3580"
+"index.html:3581"
 ],
 "The class has no getParameterInfo method.": [
 "ErrorResponse.cs"
@@ -40919,7 +40919,7 @@
 "form-designer.js:1894"
 ],
 "The form as a phone draws it": [
-"index.html:3589"
+"index.html:3590"
 ],
 "The form could not be loaded:": [
 "forms/fill.js:2942",
@@ -41008,7 +41008,7 @@
 "app-galleries.js:581"
 ],
 "The form's questions": [
-"index.html:3577"
+"index.html:3578"
 ],
 "The form's questions could not be read.": [
 "experience-builder.js:4568"
@@ -41252,7 +41252,7 @@
 ],
 "The invitation was not sent: {0}": [
 "mail-settings.js",
-"mail-settings.js:226"
+"mail-settings.js:227"
 ],
 "The item ID is on the clipboard.": [
 "ErrorResponse.cs"
@@ -41745,10 +41745,10 @@
 "org-theme.js:233"
 ],
 "The longest a request may wait for a free worker:": [
-"index.html:4061"
+"index.html:4062"
 ],
 "The longest one operation may run:": [
-"index.html:4058"
+"index.html:4059"
 ],
 "The look of {0} was set.": [
 "scene.js:1139"
@@ -41782,7 +41782,7 @@
 ],
 "The mail server took it. Look in the mailbox of {0}.": [
 "mail-settings.js",
-"mail-settings.js:113"
+"mail-settings.js:114"
 ],
 "The mail server's name does not resolve.": [
 "ErrorResponse.cs"
@@ -42191,7 +42191,7 @@
 ],
 "The notifications could not be read: {0}": [
 "notifications.js",
-"notifications.js:134"
+"notifications.js:138"
 ],
 "The number": [
 "site-builder.js:681"
@@ -42493,7 +42493,7 @@
 "console.js:27480"
 ],
 "The password the server issued:": [
-"index.html:4704"
+"index.html:4705"
 ],
 "The password was sealed with a key this server does not hold. Enter it again.": [
 "ErrorResponse.cs"
@@ -43447,7 +43447,7 @@
 "analysis.js:155"
 ],
 "The server picks the password, not you.": [
-"index.html:3393"
+"index.html:3394"
 ],
 "The server places each row on its route by the measures it has. The shape that a layer has is not used.": [
 "lrs-studio.js:796"
@@ -44850,7 +44850,7 @@
 "console.js:24924"
 ],
 "They get a link that works once, for 7 days. Nobody else sees a password.": [
-"index.html:3376"
+"index.html:3377"
 ],
 "They give, skip and move steps and remove jobs, as whoever edits the workflow does.": [
 "workflow-design.js:352"
@@ -45380,7 +45380,7 @@
 "oriented-viewer.js:536"
 ],
 "This is the only time it is shown.": [
-"index.html:4716"
+"index.html:4717"
 ],
 "This is the only time they are shown.": [
 "console.js:34991"
@@ -45739,7 +45739,7 @@
 "ErrorResponse.cs"
 ],
 "This member owns content that keeps serving after they are gone. It has to belong to somebody: choose who receives it, or remove it with them.": [
-"index.html:4740"
+"index.html:4741"
 ],
 "This month": [
 "dashboard-designer.js:1518",
@@ -46708,7 +46708,7 @@
 "locator-studio.js:45"
 ],
 "To restore, type the backup's name:": [
-"index.html:4577"
+"index.html:4578"
 ],
 "To run it with other values, choose a cell that names them and set “Its values may be set by a run” in the Cell menu.": [
 "notebook.js:1001"
@@ -46986,13 +46986,13 @@
 "hosted-tasks.json"
 ],
 "Transfer and remove": [
-"index.html:4758"
+"index.html:4759"
 ],
 "Transfer everything to:": [
-"index.html:4746"
+"index.html:4747"
 ],
 "Transferring changes nothing a client can see — every URL keeps working and nothing is unpublished. Deleting unpublishes the layers and removes the services and folders along with the account.": [
-"index.html:4751"
+"index.html:4752"
 ],
 "Transform to a normal distribution": [
 "hosted-tasks.json"
@@ -47739,7 +47739,7 @@
 "store-ha.js:52"
 ],
 "Unread": [
-"notifications.js:142",
+"notifications.js:146",
 "notifications.js:41"
 ],
 "Unrecognized Type": [
@@ -47863,7 +47863,7 @@
 ],
 "Update data": [
 "console.js:9238",
-"index.html:4184"
+"index.html:4185"
 ],
 "Update features": [
 "console.js:11576"
@@ -48020,7 +48020,7 @@
 "assistant-settings.js:455"
 ],
 "Use": [
-"index.html:3994"
+"index.html:3995"
 ],
 "Use B1 to B{0}, numbers, + - * / and parentheses.": [
 "console.js:43171"
@@ -48139,7 +48139,7 @@
 "view.js:563"
 ],
 "Use the server's values": [
-"index.html:4081"
+"index.html:4082"
 ],
 "Use the server’s": [
 "forms/fill.html:94",
@@ -48174,7 +48174,7 @@
 "forms/fill.js:6879"
 ],
 "Use your own tiles": [
-"index.html:3990"
+"index.html:3991"
 ],
 "Used by": [
 "console.js:28061",
@@ -48233,7 +48233,7 @@
 "console.js:45336"
 ],
 "User type, which caps whatever the role grants:": [
-"index.html:3379"
+"index.html:3380"
 ],
 "Uses the steps and speed set on the web map's time slider. If it has none: ten equal steps across the layers' time.": [
 "experience-builder.js:6238"
@@ -48541,7 +48541,7 @@
 ],
 "Versions": [
 "console.js:9407",
-"index.html:4253",
+"index.html:4254",
 "versions-studio.js:156"
 ],
 "Versions are off.": [
@@ -49338,7 +49338,7 @@
 "console.js:2745"
 ],
 "What needs changing": [
-"index.html:3576"
+"index.html:3577"
 ],
 "What one request may spend": [
 "console.js:8309"
@@ -49574,14 +49574,14 @@
 "group-packages.js:306"
 ],
 "What was found": [
-"index.html:3736",
+"index.html:3737",
 "workflow-core.js:40"
 ],
 "What was refused is not retried by this screen.": [
 "console.js:31122"
 ],
 "What you are doing": [
-"index.html:4530"
+"index.html:4531"
 ],
 "What you delete waits here for {0} days, then is deleted for good. Restored, it comes back at the address it had, with its sharing, its data and its id, so every map and app that used it works again.": [
 "console.js:5441"
@@ -49749,7 +49749,7 @@
 "index.html:1678"
 ],
 "Where each message is posted: the full address, starting with": [
-"index.html:4629"
+"index.html:4630"
 ],
 "Where groups are": [
 "console.js:2646"
@@ -49898,7 +49898,7 @@
 "console.js:36869"
 ],
 "Which layer is drawn": [
-"index.html:3963"
+"index.html:3964"
 ],
 "Which layer is which": [
 "utility-studio.js:1411"
@@ -49950,7 +49950,7 @@
 "utility-studio.js:1061"
 ],
 "Which to show": [
-"notifications.js:142"
+"notifications.js:146"
 ],
 "Which value goes in which field": [
 "stream-rules.js:219"
@@ -50490,7 +50490,7 @@
 ],
 "Worker processes": [
 "console.js:16456",
-"index.html:4065"
+"index.html:4066"
 ],
 "Workflow": [
 "console.js:29540",
@@ -51045,7 +51045,7 @@
 "console.js:2365"
 ],
 "You follow": [
-"notifications.js:104"
+"notifications.js:108"
 ],
 "You have no dashboards yet.": [
 "app-galleries.js:34"
@@ -51148,11 +51148,11 @@
 "ErrorResponse.cs"
 ],
 "You no longer follow this.": [
-"mail-settings.js:165"
+"mail-settings.js:166"
 ],
 "You no longer follow {0}.": [
 "notifications.js",
-"notifications.js:115"
+"notifications.js:119"
 ],
 "You own or manage no group. A group is made on the": [
 "console.js:37163",
@@ -51160,7 +51160,7 @@
 "console.js:7502"
 ],
 "You see it once, on this screen, and you pass it on. It is marked as needing replacement, so their first act after signing in has to be setting their own — nothing else answers until they do.": [
-"index.html:3393"
+"index.html:3394"
 ],
 "You see people once an administrator adds you to a view.": [
 "field.js:224"
@@ -51198,16 +51198,16 @@
 "forms/fill.js:7427"
 ],
 "You will be told of comments.": [
-"mail-settings.js:165"
+"mail-settings.js:166"
 ],
 "You will be told of its alerts and of comments.": [
-"mail-settings.js:143"
+"mail-settings.js:144"
 ],
 "You will be told of new answers and comments.": [
-"mail-settings.js:143"
+"mail-settings.js:144"
 ],
 "You will be told of new records and comments.": [
-"mail-settings.js:143"
+"mail-settings.js:144"
 ],
 "You:": [
 "assistant-studio.js:863"
@@ -51257,7 +51257,8 @@
 "account.js:91"
 ],
 "Your address is confirmed.": [
-"notifications.js:86"
+"notifications.js",
+"notifications.js:90"
 ],
 "Your administrator account signs in with a password alone. Add two-step sign-in so a stolen password is not enough to get in.": [
 "console.js:17642"
@@ -51878,7 +51879,7 @@
 "console.js:3227"
 ],
 "a schema change": [
-"index.html:4531"
+"index.html:4532"
 ],
 "a service": [
 "console.js:36801"
@@ -53110,7 +53111,7 @@
 "experience.js:12477"
 ],
 "header, an HMAC-SHA256 of the body under this secret. It is never shown again.": [
-"index.html:4639"
+"index.html:4640"
 ],
 "health unreachable": [
 "console.js:29370"
@@ -53540,7 +53541,7 @@
 "analysis-forms.js:151"
 ],
 "is then accepted too, but only for those addresses. No user name or password in the address, and a redirect is not followed.": [
-"index.html:4632"
+"index.html:4633"
 ],
 "is this question's answer.": [
 "form-designer.js:1566"
@@ -57537,7 +57538,7 @@
 "popup-elements.js:450"
 ],
 "{0} is not confirmed, so nothing is sent there yet.": [
-"notifications.js:73"
+"notifications.js:74"
 ],
 "{0} is not drawn as the ground: only an image service published as an elevation surface can be one.": [
 "scene.js:2919"
@@ -58946,7 +58947,7 @@
 ],
 "{0} unread": [
 "notifications.js",
-"notifications.js:156",
+"notifications.js:160",
 "notifications.js:34"
 ],
 "{0} unsaved changes": [

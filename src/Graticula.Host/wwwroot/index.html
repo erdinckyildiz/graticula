@@ -1458,7 +1458,7 @@
         <p class="hint" id="nfTestSays" role="status" aria-live="polite"></p>
       </div>
       <details id="nfSent" hidden><summary>E-mails sent lately</summary>
-        <div class="tablescroll" tabindex="0" role="region" aria-label="E-mails sent lately"><table><thead><tr><th>When</th><th>Member</th><th>What</th><th>Status</th></tr></thead><tbody id="nfSentRows"></tbody></table></div>
+        <div class="tablescroll" tabindex="0" role="region" aria-label="E-mails sent lately"><table><thead><tr><th>When</th><th>Status</th><th>Member</th><th>What</th></tr></thead><tbody id="nfSentRows"></tbody></table></div>
       </details>
     </div>
 
@@ -3371,6 +3371,7 @@
           <input id="mDisplay" type="text" autocomplete="off"><span class="u"></span></div>
         <div class="setting"><label class="q" for="mEmail">E-mail address:</label>
           <input id="mEmail" type="email" autocomplete="off" maxlength="254"><span class="u"></span></div>
+        <p class="bad-inline" id="mEmailSays" role="alert" hidden></p>
         <!-- ADR-400: where the organization sends mail. -->
         <label class="check" id="mInviteRow" hidden><input type="checkbox" id="mInvite"> E-mail them an invitation to choose their own password</label>
         <p class="hint" id="mInviteSays" hidden>They get a link that works once, for 7 days. Nobody else sees a password.</p>

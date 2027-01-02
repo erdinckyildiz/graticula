@@ -70,10 +70,13 @@
       !c.mailReady ? el("span", {}, "This organization sends no e-mail.")
         : !c.email ? el("span", {}, el("span", {}, "Your account has no e-mail address."), " ", profile("Add one in your profile"))
         : c.verified ? said("span", "To {0}, at most once in 15 minutes.", `\u2068${c.email}\u2069`)
+        : state.sentTo === c.email ? el("span", {}, el("span", { id: "nfVerifySays", role: "status", tabindex: "-1", translate: "no" }, sentTo(c.email)))
         : el("span", {}, said("span.nfWarn", "{0} is not confirmed, so nothing is sent there yet.", `\u2068${c.email}\u2069`), " ",
           el("button.wfLink", { type: "button", id: "nfVerify", onclick: verify }, "Send a confirmation link"), " ", el("span", { id: "nfVerifySays", role: "status", tabindex: "-1" })),
     ]);
   }
+
+  const sentTo = email => tl("A link was sent to {0}. Open it to confirm the address.", `\u2068${email}\u2069`);
 
   /** Asks for a link. Where it does not go, the button stays and the reason is beside it. */
   async function verify(event) {
@@ -83,7 +86,8 @@
     try {
       const got = await api("/rest/auth/verify", { json: {} });
       says.classList.remove("bad");
-      says.textContent = tl(got.verified ? "Your address is confirmed." : "A link was sent to {0}. Open it to confirm the address.", `\u2068${got.email || ""}\u2069`);
+      if (!got.verified) { state.sentTo = state.choice.email; mail(); $("nfVerifySays").focus(); return; }
+      says.textContent = tl("Your address is confirmed.");
       says.focus(); button.previousElementSibling.remove(); button.remove();
     } catch (e) { button.removeAttribute("aria-busy"); says.textContent = reason(e); says.classList.add("bad"); }
   }

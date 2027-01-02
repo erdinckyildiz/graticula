@@ -26,7 +26,7 @@ window.GraticulaPageKit = function (state, page) {
   const theirs = text => el("bdi", { translate: "no" }, text);
   /** A sentence in the reader's language with somebody's words in it, which the page's translator is kept from. */
   const tl = (s, ...a) => (window.GraticulaI18n && typeof window.GraticulaI18n.t === "function" ? window.GraticulaI18n.t(s, ...a) : String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m)));
-  const said = (name, s, ...a) => el(name, { translate: "no", dir: "auto" }, tl(s, ...a));
+  const said = (name, s, ...a) => el(name, { translate: "no" }, tl(s, ...a));
 
   const say = (text, bad = false, ...ways) => {
     const p = $("wfSays");

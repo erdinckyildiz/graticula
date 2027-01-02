@@ -157,6 +157,6 @@ ADR-381 (alerts), ADR-387 (jobs), ADR-204 (several organizations), ADR-262 (`por
 ## 10. Conditions
 
 1. A mail goes through a real mail server, with STARTTLS and a password, and is not thrown away as spam. Needs the owner's mail server.
-2. The phone shows a notification of a server it is signed in to, touching it opens it, and it disappears once it was read elsewhere.
-3. A design review of the new screens with no serious finding open.
+2. The phone shows a notification of a server it is signed in to, touching it opens it, and it disappears once it was read elsewhere. **DISCHARGED 2027-01-02.** On Android 15 (emulator), signed in to the development server as two members: a step that came to wait on each was shown by Graticula Field and by Graticula Forms with the apps in the background, by the quarter-hourly job; all marked as read through the server's API, the next turn took the notices away; touching one opened the job in the browser, marked it read and removed the notice. The job was forced with `cmd jobscheduler run`, so the quarter-hour itself was not waited for.
+3. A design review of the new screens with no serious finding open. **DISCHARGED 2027-01-02.** Two rounds. The first found 7 major and 32 smaller faults, the second confirmed the 7 gone and found 2 major (the password page scrolled sideways; a sentence that begins with an address ran left to right in Arabic) and 5 smaller. All are repaired and were measured again in English, Turkish and Arabic at 360 to 1280 pixels.
 4. The owner confirms §5.7.

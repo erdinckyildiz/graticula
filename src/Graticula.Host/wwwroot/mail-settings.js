@@ -69,9 +69,10 @@
     const at = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" });
     $("nfSentRows").replaceChildren(...mails.map(m => {
       const tr = document.createElement("tr"), cell = (text, mine) => { const td = document.createElement("td"); td.textContent = text; if (mine) td.translate = false; tr.append(td); return td; };
-      cell(at.format(new Date(m.created)), true); cell(m.member || "", true); cell(PURPOSE[m.purpose] || m.purpose);
+      cell(at.format(new Date(m.created)), true);
       const status = cell(STATUS[m.status] || m.status);
       if (m.error) { const why = document.createElement("span"); why.className = "hint"; put(why, own(m.error)); status.append(why); }
+      cell(m.member || "", true); cell(PURPOSE[m.purpose] || m.purpose);
       return tr;
     }));
   }
@@ -217,7 +218,7 @@
 
   /** What was written in the dialog is enough to be sent: an invitation needs an address to go to. */
   function nfMemberFit() {
-    const box = $("mEmail"), no = text => { dialogSay("memberSays", text); fault(box, "memberSays"); return false; };
+    const box = $("mEmail"), no = text => { dialogSay("mEmailSays", text); fault(box, "mEmailSays"); box.addEventListener("input", () => dialogSay("mEmailSays", ""), { once: true }); return false; };
     if (nfInvites() && !box.value.trim()) return no("Enter an e-mail address, or untick the invitation.");
     return box.validity.typeMismatch ? no("That is not an e-mail address.") : true;
   }
@@ -226,14 +227,14 @@
   const nfIssued = made => (made.notInvited ? { ...made, note: `${tl("The invitation was not sent: {0}", own(made.notInvited))} ${own("Give them this password instead.")} ${own(made.note)}` } : made);
 
   async function nfMemberDialog() {
-    $("mEmail").value = "";
+    $("mEmail").value = ""; dialogSay("mEmailSays", "");
     await nfOffers();
     $("mInvite").checked = offers.mail;
     nfInvites();
   }
 
   function wireForms() {
-    $("mInvite")?.addEventListener("change", nfInvites);
+    $("mInvite")?.addEventListener("change", () => { nfInvites(); dialogSay("mEmailSays", ""); $("mEmail").removeAttribute("aria-invalid"); });
     $("mVia")?.addEventListener("change", () => setTimeout(nfInvites));
     $("forgotSend")?.addEventListener("click", () => {
       if (!$("forgotName").value.trim()) { put($("forgotSays"), tl("Enter your user name or e-mail address."), true); fault($("forgotName"), "forgotSays"); return; }
