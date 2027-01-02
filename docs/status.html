@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>eb7c7da5</code> · 2027-01-02 12:12</p>
+<p class="stamp">Generated from commit <code>e9ff9e68</code> · 2027-01-02 13:16</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">374</div><div class="kpi-l">ADRs</div><div class="kpi-n">111 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">970/1023</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">41 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">375</div><div class="kpi-l">ADRs</div><div class="kpi-n">111 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">972/1027</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">43 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">39</div><div class="kpi-l">open debts</div><div class="kpi-n">430 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">84 items</span></div><p><b>41 ADR conditions</b> outstanding across 34 decisions — the largest commitment on this page.</p><p><b>39 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">86 items</span></div><p><b>43 ADR conditions</b> outstanding across 35 decisions — the largest commitment on this page.</p><p><b>39 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -136,6 +136,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-400 · Members are told what is new for t</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-401 · Graticula Field shows a person&#x27;s t</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
+<div class="bar"><div class="bar-l">ADR-402 · An area of a map is kept on the ph</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-403 · Layers are checked against rules, </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -556,6 +557,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">399</td><td>Graticula Field opens maps and collects on them: the map is Studio&#x27;s own page, the forms are the phone&#x27;s</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/5</td></tr>
 <tr><td class="id">400</td><td>Members are told what is new for them: in Studio, by mail and on the phone</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
 <tr><td class="id">401</td><td>Graticula Field shows a person&#x27;s tasks: steps of workflows and tasks of maps in one list, each done with the app&#x27;s own form</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
+<tr><td class="id">402</td><td>An area of a map is kept on the phone, and the map&#x27;s own page is answered from it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
 <tr><td class="id">403</td><td>Layers are checked against rules, and what breaks one is a task on a map</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
@@ -790,6 +792,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>e9ff9e68</code><time>2027-01-02</time><span>An area goes on being fetched when the app is left, and the offline areas&#x27; review is answered (ADR-402)</span></li>
+<li><code>aedce179</code><time>2027-01-02</time><span>Layers are checked against rules, and what breaks one is found, mapped and given to somebody (ADR-403)</span></li>
 <li><code>eb7c7da5</code><time>2027-01-02</time><span>Field areas: a download begins, goes on where it was, and offers the organisation&#x27;s own basemap gallery</span></li>
 <li><code>14c80417</code><time>2027-01-02</time><span>Field tasks: a task is taken before it is finished, a finished one is said, and ADR-401</span></li>
 <li><code>ef9619aa</code><time>2027-01-02</time><span>Graticula Field keeps an area of a map on the phone and opens it without a connection (ADR-402, in progress)</span></li>
@@ -802,8 +806,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>5253af36</code><time>2027-01-01</time><span>ADR-399&#x27;s design review is done, and the status pages count it</span></li>
 <li><code>7b5c42f7</code><time>2027-01-01</time><span>The maps list, a map that could not be opened and the basemap recover by themselves when the connection is back (ADR-399)</span></li>
 <li><code>1946c2a6</code><time>2027-01-01</time><span>What waits to be sent stays in the queue while it is opened and changed, giving it up says what it undoes, and the map reads again when the connection is back (ADR-399)</span></li>
-<li><code>903197e2</code><time>2027-01-01</time><span>What is taken back in a form leaves no draft, dates stay whole beside names, and the documents say what Graticula Field does (ADR-399)</span></li>
-<li><code>beca620d</code><time>2027-01-01</time><span>Graticula Field after its design review: old positions place nothing, a place is given again on the map, and what waits is shown on it (ADR-399)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

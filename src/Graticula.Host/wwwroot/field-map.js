@@ -15,11 +15,15 @@
   const tell = (name, body = {}) => app.tell(name, JSON.stringify(body));
   const ESRI = new ol.format.EsriJSON(), WGS = "EPSG:4326", WEB = "EPSG:3857";
 
-  /** A request in the signed-in person's name to this server, and without it to any other. */
-  function ask(url, init = {}) {
+  /** A request in the signed-in person's name to this server, and without it to any other. One that only reads is asked again, three times, of a server that is busy. */
+  async function ask(url, init = {}) {
     const to = new URL(url, location.href), headers = { ...(init.headers || {}) };
     if (to.origin === origin) { const token = app.token(); if (token) headers.Authorization = `Bearer ${token}`; }
-    return fetch(to, { ...init, headers, credentials: "omit" });
+    for (let wait = 1000; ; wait *= 2) {
+      const answer = await fetch(to, { ...init, headers, credentials: "omit" });
+      if (wait > 4000 || ![429, 502, 503].includes(answer.status) || (init.method || "GET") !== "GET") return answer;
+      await new Promise(done => setTimeout(done, wait * (0.75 + Math.random() / 2)));
+    }
   }
   const overWire = G.jsonReader(ask);
   /** An area kept on the phone (ADR-402): its page, documents and tiles are answered by the app in the server's place, and a layer's queries here, from its rows. */
@@ -184,12 +188,12 @@
   }
   const taken = () => [...new Set([...ground, ...[...state.layers.values()].flatMap(l => l.parts)].map(templateOf).filter(Boolean))];
   const weights = new Map();
-  /** What one tile weighs there: the mean of five places of the area, on each of the two closest zooms. */
+  /** What one tile takes of a phone there, in the whole blocks of 4,096 bytes its storage gives and one for the file's entry: the mean of five places of the area, on each of the two closest zooms. */
   async function weight(extent, zoom) {
     const list = new Set(), [x0, y0, x1, y1] = extent, places = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([u, v]) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v]);
     for (const address of taken()) for (const at of places) for (const z of [zoom, Math.max(0, zoom - 1)]) C.tilesIn([...at, at[0] + 1, at[1] + 1], z, (here, x, y) => { if (here === z) list.add(address.replace("{z}", z).replace("{x}", x).replace("{y}", y)); });
-    const sizes = await Promise.all([...list].map(u => weights.get(u) ?? fetchTile(u).then(b => { weights.set(u, b.byteLength); return b.byteLength; }, () => 0)));
-    return sizes.length ? Math.max(200, sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0;
+    const sizes = await Promise.all([...list].map(u => weights.get(u) ?? fetchTile(u).then(b => { const room = (Math.ceil(b.byteLength / 4096) + 1) * 4096; weights.set(u, room); return room; }, e => { if (e.message !== "404") throw e; return 4096; })));
+    return sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : 0;
   }
   /** The frame's distance from the map's edges: top, right, bottom, left. The app's buttons are beside it, on the side where a line ends. */
   const inset = () => { const [, h] = map.getSize(), rtl = document.documentElement.classList.contains("right"); return [h * 0.05, rtl ? 16 : 76, h * 0.05, rtl ? 76 : 16]; };

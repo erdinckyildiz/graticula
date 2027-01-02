@@ -110,7 +110,7 @@ A row of a task layer that an edit gives to somebody tells them, as a step that 
 - Steps the server does by itself, and steps that failed. They are a manager's.
 - Files other than photos added to a job from the phone.
 - A route through several tasks.
-- Opening the map of a task without a connection. It is the other half of step 3.
+- ~~Opening the map of a task without a connection. It is the other half of step 3.~~ Done the same day where an area of that map is on the phone: [ADR-402](ADR-402-an-area-of-a-map-is-kept-on-the-phone.md).
 - iOS (ADR-398 §5.7).
 
 ## 6. Consequences

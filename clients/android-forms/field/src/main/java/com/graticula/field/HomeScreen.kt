@@ -130,7 +130,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.on) Text(t("Sharing stops."))
                 if (s.on || s.waiting > 0) Text(t("Positions that could not be sent are deleted from this phone."))
-                app.areas.mine().let { a -> val size = Areas.size(a.sumOf { it.bytes }); if (a.size == 1) Text(t("The area on this phone ({0}) is deleted. To have it again you have to take it again.", size)) else if (a.isNotEmpty()) Text(t("The {0} areas on this phone ({1}) are deleted. To have them again you have to take them again.", a.size, size)) }
+                app.areas.mine().let { a -> val size = Areas.size(a.sumOf { it.bytes }); val many = a.count { n -> n.instead == null || a.none { it.id == n.instead } }; if (many == 1) Text(t("The area on this phone ({0}) is deleted. To have it again you have to take it again.", size)) else if (many > 0) Text(t("The {0} areas on this phone ({1}) are deleted. To have them again you have to take them again.", many, size)) }
                 if (waiting > 0) Text(if (waiting == 1) t("1 record has not been sent. It stays on this phone until you sign in here again.") else t("{0} records have not been sent. They stay on this phone until you sign in here again.", waiting))
                 Text(t("You can sign in again at any time."))
             }

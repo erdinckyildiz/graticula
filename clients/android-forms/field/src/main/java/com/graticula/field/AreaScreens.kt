@@ -97,7 +97,7 @@ internal fun TakeSheet(app: FieldApp, host: MapHost, item: MapItem, extent: JSON
     LaunchedEffect(pictures, turn) { if (pictures) { pictured = false; runCatching { host.call("photos", JSONObject().put("extent", extent)) }.onSuccess { d.pictures = it; pictured = true } } }
 
     fun tiles(zoom: Int) = levels[zoom]?.optInt("tiles") ?: 0
-    fun bytes(zoom: Int) = (levels[zoom]?.optLong("bytes") ?: 0) + layers.sumOf { it.optLong("count") } * 600 + if (d.photos) d.pictures?.optLong("bytes") ?: 0 else 0
+    fun bytes(zoom: Int) = Areas.PAGE + (levels[zoom]?.optLong("bytes") ?: 0) + layers.sumOf { it.optLong("count") } * 600 + if (d.photos) d.pictures?.optLong("bytes") ?: 0 else 0
     fun about(bytes: Long) = if (bytes < 1_000_000) t("Less than 1 MB") else t("About {0}", Areas.size(bytes))
     val bytes = bytes(d.zoom); val crowded = layers.filter { it.optInt("count") > Areas.MOST }; val room = android.os.StatFs(app.filesDir.path).availableBytes
     val cannot = when {

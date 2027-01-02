@@ -1327,7 +1327,10 @@ web maps they may open, and may add, change or delete on a map whatever the serv
 1. Make the web map in Map Viewer and share it with the people who are to collect on it. The layer must allow editing.
 2. Give the layer a form there if its plain fields are not enough. Where a Graticula Form publishes to the layer, the app offers that form.
 3. Install the app (step 4 below). The phone needs a current *Android System WebView*, and a connection to open a map. An open map goes on
-   without one, and what was collected is sent when the connection is back.
+   without one, and what was collected is sent when the connection is back. To open a map where there is none, the person
+   takes an **area** of it first: the download button on the open map, a frame, and *Keep it on this phone*. An area holds only
+   basemaps this server makes. Put a vector tile basemap of your own in the organization's basemap gallery, or the area has
+   the map's features and nothing under them.
 
 ### Tasks
 

@@ -25,7 +25,7 @@ object AreaNotice {
         val b = Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_area).setColor(0xFF1565D8.toInt()).setContentIntent(open(app)).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_PROGRESS)
         if (a == null) return b.setContentTitle(t("Areas on this phone")).build()
         val stop = PendingIntent.getBroadcast(app, a.id.hashCode(), Intent(app, AreaStop::class.java).putExtra("area", a.id), PendingIntent.FLAG_IMMUTABLE)
-        return b.setContentTitle(t("“{0}” is being put on this phone.", a.name)).setContentText(a.problem ?: if (more > 0) t("{0}%, and {1} more to come", percent(a), more) else "${percent(a)}%").setProgress(100, percent(a), a.files == 0)
+        return b.setContentTitle(t("“{0}” is being put on this phone.", a.name)).setContentText(a.problem ?: if (more > 0) t("{0}%, and {1} more to come", percent(a), more) else t("{0}% is here", percent(a))).setProgress(100, percent(a), a.files == 0)
             .addAction(Notification.Action.Builder(Icon.createWithResource(app, R.drawable.ic_area), t("Stop"), stop).build()).build()
     }
     fun show(app: FieldApp) { runCatching { manager(app).notify(ID, going(app)) } }

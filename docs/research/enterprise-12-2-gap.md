@@ -95,7 +95,7 @@ Both are band 1.
 | Location sharing and track views | Have, in Graticula's own app, since 2027-01-01 | ADR-398. ArcGIS's location tracking service, which Field Maps and QuickCapture write to, is not served: those apps do not share a location here |
 | Data Reviewer: rules for data, what breaks them, and its correction | Have, since 2027-01-02, in our own form | [ADR-403](../adr/ADR-403-layers-are-checked-against-rules.md): eighteen kinds of rule, run by hand or by the clock, each fault a task of a map. Pro's reviewer rules and the reviewer REST interface are not answered; a geodatabase topology is not there |
 | E-mail settings, invitations and password reset by mail | Have, since 2027-01-02 | [ADR-400](../adr/ADR-400-members-are-told-and-the-server-sends-mail.md). Set in Studio, not through `portals/self/emailSettings`; `community/users/{name}/notifications` is not answered |
-| Collecting on a web map in the field | Have, in ArcGIS Field Maps and, since 2027-01-01, in Graticula's own app | ADR-286, ADR-288, ADR-399, ADR-401. Since 2027-01-02 tasks are in Graticula Field too, with the steps of workflows. It opens a map only with a connection; offline areas are in Field Maps alone |
+| Collecting on a web map in the field | Have, in ArcGIS Field Maps and, since 2027-01-01, in Graticula's own app | ADR-286, ADR-288, ADR-399, ADR-401, ADR-402. Since 2027-01-02 tasks are in Graticula Field too, with the steps of workflows, and so are offline areas that the person frames. Areas prepared at the desk are in Field Maps alone |
 | AI settings and privileges, Reality Server, Google Photorealistic 3D, cloud data store, Mission, GeoEvent, Illustrator | Not applicable | Esri products or Esri contracts |
 
 ## B. Standing gaps against Enterprise 12.2 as a whole

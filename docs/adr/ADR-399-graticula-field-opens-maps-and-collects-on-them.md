@@ -32,7 +32,7 @@ Three things were there before. Studio draws a web map with its own engine, `gra
 
 ## 3. Counterarguments to the preferred option
 
-- **The map is fetched with the page, so a map opens only with a connection.** It does, in this step. Once open it goes on without one. Opening a map without a connection is step 3, and it needs the map's data on the phone, which is the larger part whoever draws it.
+- **The map is fetched with the page, so a map opens only with a connection.** It does, in this step. Once open it goes on without one. Opening a map without a connection is step 3, and it needs the map's data on the phone, which is the larger part whoever draws it. [ADR-402](ADR-402-an-area-of-a-map-is-kept-on-the-phone.md) is that step: an area taken before opens without one.
 - **Two halves that talk can disagree.** They share one narrow interface: the app asks by name and the page answers JSON. What is a layer's form, what may be added and what its Arcade says is decided in the page alone; what is kept and sent is decided in the app alone.
 - **Arcade needs the page.** A form with rules cannot be finished while the page is not open. §5.3 says what happens then.
 
@@ -119,7 +119,7 @@ What the map has read stays drawn. Tapping, adding, changing, moving and deletin
 
 ### 5.7 Not done
 
-- Opening a map without a connection, offline areas, and tasks. They are step 3.
+- ~~Opening a map without a connection, offline areas, and tasks. They are step 3.~~ Done since 2027-01-02: [ADR-401](ADR-401-graticula-field-shows-a-persons-tasks.md) and [ADR-402](ADR-402-an-area-of-a-map-is-kept-on-the-phone.md).
 - Related records, and the charts and pictures of a pop-up. The sheet says how many it leaves out.
 - A form's rule that reads another layer. The form says which it could not read.
 - More than one photo in one saving; a second is added by changing the feature again.

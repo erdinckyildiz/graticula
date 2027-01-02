@@ -136,7 +136,7 @@ class Areas(private val app: FieldApp, private val root: File) {
                 } } }.awaitAll() }
                 readRows(id)
             }
-            val bytes = withContext(Dispatchers.IO) { dir(id).walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
+            val bytes = withContext(Dispatchers.IO) { dir(id).walkBottomUp().filter { it.isFile }.sumOf { room(it.length()) } }
             change(id) { put("bytes", bytes); put("at", System.currentTimeMillis()); remove("problem"); remove("away") }
             of(id)?.instead?.let { old -> delete(old); change(id) { remove("instead") } }
             of(id)?.let { AreaNotice.here(app, it) }
@@ -219,6 +219,11 @@ class Areas(private val app: FieldApp, private val root: File) {
         fun typeOf(path: String): String = when (path.substringAfterLast('/').substringAfterLast('.', "")) {
             "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "pbf" -> "application/x-protobuf"; "svg" -> "image/svg+xml"; "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; else -> "application/json"
         }
+        /** What a file takes of the phone: whole blocks, and one more for its entry. Most tiles are smaller than a block, and an area has thousands. */
+        fun room(length: Long): Long = (length + BLOCK - 1) / BLOCK * BLOCK + BLOCK
+        private const val BLOCK = 4096L
+        /** The map's page and its libraries, which every area has. */
+        const val PAGE = 5_000_000L
         fun size(bytes: Long): String = if (bytes < 1_000_000) t("less than 1 MB") else if (bytes < 1_000_000_000) t("{0} MB", bytes / 1_000_000) else t("{0} GB", java.text.DecimalFormat("0.0", java.text.DecimalFormatSymbols(java.util.Locale.getDefault())).format(bytes / 1e9))
     }
 }
