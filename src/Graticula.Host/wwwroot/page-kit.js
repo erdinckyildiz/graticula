@@ -150,7 +150,7 @@ window.GraticulaPageKit = function (state, page) {
     well(input);
     // Whoever is in the field already hears nothing of what it is described by from now on.
     const why = el("p.bad.wfWhyNot", { id: `${input.id}Why`, role: document.activeElement === input ? "alert" : null }, words);
-    (input.closest(".wfCheck") || input).after(why);
+    (input.closest(".wfCheck, .srAsk") || input).after(why);
     input.setAttribute("aria-invalid", "true");
     input.setAttribute("aria-describedby", why.id);
     for (const e of ["input", "change"]) input.addEventListener(e, () => well(input), { once: true });

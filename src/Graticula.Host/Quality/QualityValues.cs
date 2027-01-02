@@ -226,7 +226,7 @@ internal sealed class QualityValues
 }
 
 /// <summary>A rule, or a check, cannot be done: said to whoever wrote it.</summary>
-internal sealed class QualityException : Exception
+internal sealed class QualityException : Runs.RunException
 {
     /// <summary>Which setting of the rule it is about, by its name in the document; null where it is about none.</summary>
     public string? At { get; init; }

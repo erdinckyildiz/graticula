@@ -32,6 +32,11 @@
 .qcWhy { padding-inline: 14px; }
 .qcTook { white-space: nowrap; }
 .qcCounted { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; } .qcOver { margin: 0; }
+/* A condition chosen from the fields — item-kit.js. */
+.wfDialogBody fieldset > .wfHint { margin-block: 0 6px; }
+.ikWhere > legend { font-weight: 500; font-size: 13px; } .ikWhere > .wfHint { margin-block: 0 4px; } .ikPick { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 0 12px; } .ikRest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 12px; } .ikRest[hidden] { display: none; }
+.ikNames { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto; } .ikNames button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 13px; text-align: start; overflow-wrap: anywhere; } .qcNames .wfHint { margin-block: 0 6px; } .ikWhose { display: block; }
+@media (max-width: 560px) { .ikPick { grid-template-columns: minmax(0, 1fr); } }
 .qcNames { font-size: 13px; } .qcNames summary { cursor: pointer; color: var(--accent-ink); min-height: 28px; padding-block: 4px; } .qcNames p { margin: 0; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; }
 .wfBack { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 @media (min-width: 1000px) { .quality.wfOne .wfBack { display: flex; } .quality.wfOne #qcBack { display: none; } }

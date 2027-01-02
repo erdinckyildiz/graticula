@@ -207,6 +207,17 @@ public static class Documents
     /// <summary>The item type of a data quality check, which is Graticula's own — ADR-403 §5.1.</summary>
     public const string QualityType = "Data Quality Check";
 
+    // ADR-404: a scheduled report, its parts and whom it is sent to. Its runs and their files are in a table of their own.
+    private static readonly DocumentKind Report = new("scheduledreport", "application/json", ReportType, ".json");
+
+    /// <summary>The item type of a scheduled report, which is Graticula's own — ADR-404 §5.1.</summary>
+    public const string ReportType = "Scheduled Report";
+
+    /// <summary>Whether a document is a scheduled report (ADR-404).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsReport(DocumentKind kind) => kind == Report;
+
     /// <summary>Whether a document is a data quality check (ADR-403).</summary>
     /// <param name="kind">The document's kind.</param>
     /// <returns>Whether it is.</returns>
@@ -376,7 +387,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow, Knowledge, Quality];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow, Knowledge, Quality, Report];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

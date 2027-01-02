@@ -43,6 +43,7 @@ data class Told(val id: String, val kind: String, val link: String, val count: I
             "alert" -> if (count > 1) t("{0}: {1} alerts, the latest for {2}", d("alert"), count, d("track")) else t("{0}: alert for {1}", d("alert"), d("track"))
             "records" -> if (count > 1) t("{0} new records", count) else t("A new record")
             "comment" -> if (count > 1) t("{0} new comments, the latest from {1}", count, d("who")) else t("{0} commented", d("who"))
+            "report" -> t(when (data["failed"]) { null -> "{0} was made"; "partly" -> "Part of {0} could not be read"; else -> "{0} could not be made" }, d("item"))
             // A newer server may tell of more than this app knows.
             else -> item ?: t("Something new")
         }

@@ -107,6 +107,18 @@ const AG_APPS = {
     glyph: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>',
     page: "/studio/workflow.html", tile: "kindWorkflow", oneDoor: true,
   },
+  // ADR-404 §5.6: scheduled reports, opened at the ones that were made.
+  reports: {
+    kind: "scheduledreport", title: "Reports", one: "report", many: "reports",
+    mine: "My reports", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Numbers, charts, tables and maps as a PDF, made on the day you choose and sent by e-mail.",
+    make: "New report",
+    none: "You have no reports yet.", noneShared: "No report is shared with you.",
+    noneOrganization: "Nobody else in the organization has a report.",
+    noneFavorite: "No report is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M5 2.5h10l4 4v15H5z"/><path d="M8.5 17.5v-4M12 17.5v-7M15.5 17.5v-5"/>',
+    page: "/studio/scheduled-report.html", tile: "kindReport", oneDoor: true,
+  },
   // ADR-403 §5.7: data quality checks, opened at what they found.
   quality: {
     kind: "qualitycheck", title: "Data quality", one: "data quality check", many: "data quality checks",
@@ -151,6 +163,8 @@ const AG_SAYS = {
     none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
   workflows: { search: "Search workflows", reading: "Reading your workflows…", failed: "Your workflows could not be read: {0}",
     none: "No workflow matches “{0}”.", one: "1 workflow", many: "{0} workflows" },
+  reports: { search: "Search reports", reading: "Reading your reports…", failed: "Your reports could not be read: {0}",
+    none: "No report matches “{0}”.", one: "1 report", many: "{0} reports" },
   quality: { search: "Search data quality checks", reading: "Reading your data quality checks…", failed: "Your data quality checks could not be read: {0}",
     none: "No data quality check matches “{0}”.", one: "1 check", many: "{0} checks" },
   knowledge: { search: "Search knowledge graphs", reading: "Reading your knowledge graphs…", failed: "Your knowledge graphs could not be read: {0}",

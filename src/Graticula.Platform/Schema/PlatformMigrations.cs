@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(181);
+    public static SchemaVersion ComponentSchemaVersion => new(182);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -209,7 +209,82 @@ public static class PlatformMigrations
         PeopleShareWhereTheyAreV179,
         MembersAreToldV180,
         DataIsCheckedV181,
+        ReportsAreMadeV182,
     ]);
+
+    /// <summary>
+    /// Reports are made — ADR-404 §5.4: with whose rights and when each is made, and the file of each run. The report itself is an item.
+    /// </summary>
+    /// <remarks>
+    /// <b>The file is in the table</b>: some hundred kilobytes, of which the store lets go after twelve, so that a backup holds what was sent and
+    /// a report that is deleted takes its files with it. <b>Expand</b>: two tables that a
+    /// node older than this does not read.
+    /// </remarks>
+    private static Migration ReportsAreMadeV182 => Migration.Expand(
+        new SchemaVersion(182),
+        "Reports are made on a schedule, and what they made is kept (ADR-404).",
+
+        """
+        create table if not exists report_plan (
+            item_id      uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            hash         text        not null,
+            next_at      timestamptz,
+            origin       text
+        )
+        """,
+
+        "create index if not exists report_plan_due on report_plan (next_at) where next_at is not null",
+
+        "alter table report_plan enable row level security",
+
+        "alter table report_plan force row level security",
+
+        "drop policy if exists tenant_floor on report_plan",
+
+        """
+        create policy tenant_floor on report_plan
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists report_run (
+            id         uuid        not null primary key,
+            item_id    uuid        not null references document (item_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            state      text        not null check (state in ('queued', 'running', 'done', 'failed')),
+            asked_by   text,
+            created_at timestamptz not null default now(),
+            started_at timestamptz,
+            ended_at   timestamptz,
+            beat_at    timestamptz,
+            attempts   integer     not null default 0,
+            why        text,
+            results    jsonb       not null default '[]',
+            send       boolean     not null default true,
+            sent       integer,
+            pages      integer,
+            file       bytea
+        )
+        """,
+
+        "create unique index if not exists report_run_one on report_run (item_id) where state in ('queued', 'running')",
+
+        "create index if not exists report_run_of on report_run (item_id, created_at desc)",
+
+        "alter table report_run enable row level security",
+
+        "alter table report_run force row level security",
+
+        "drop policy if exists tenant_floor on report_run",
+
+        """
+        create policy tenant_floor on report_run
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// Data quality checks are run — ADR-403 §5.5: with whose rights and when each is run, and what each run came to. The check itself is an

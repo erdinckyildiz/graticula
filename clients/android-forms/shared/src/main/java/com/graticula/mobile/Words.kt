@@ -12,6 +12,9 @@ object Words {
 
     val shared: Map<String, Map<String, String>> = mapOf(
         "tr" to mapOf(
+            "{0} was made" to "{0} hazırlandı",
+            "Part of {0} could not be read" to "{0} raporunun bir bölümü okunamadı",
+            "{0} could not be made" to "{0} hazırlanamadı",
             "This service is busy. Retry in a few seconds." to "Sunucu şu anda meşgul. Birkaç saniye sonra yeniden deneyin.",
             "This service is temporarily unavailable. Retry in a few seconds; the server will try again by itself." to "Bu servise şu anda ulaşılamıyor. Birkaç saniye sonra yeniden deneyin.",
             "This service was taken out of service deliberately while its database is worked on. It answers again shortly; nothing is wrong with it." to "Bu servis, veritabanında çalışıldığı için bilerek durduruldu. Kısa süre sonra yeniden açılır.",
@@ -51,6 +54,9 @@ object Words {
             "The sign-in page sent no code back." to "Oturum açma sayfası kod göndermedi.",
         ),
         "de" to mapOf(
+            "{0} was made" to "{0} wurde erstellt",
+            "Part of {0} could not be read" to "Ein Teil von {0} konnte nicht gelesen werden",
+            "{0} could not be made" to "{0} konnte nicht erstellt werden",
             "This service is busy. Retry in a few seconds." to "Der Server ist gerade ausgelastet. Versuchen Sie es in einigen Sekunden erneut.",
             "This service is temporarily unavailable. Retry in a few seconds; the server will try again by itself." to "Dieser Dienst ist gerade nicht erreichbar. Versuchen Sie es in einigen Sekunden erneut.",
             "This service was taken out of service deliberately while its database is worked on. It answers again shortly; nothing is wrong with it." to "Dieser Dienst ist absichtlich angehalten, weil an seiner Datenbank gearbeitet wird. Er antwortet bald wieder.",
@@ -90,6 +96,9 @@ object Words {
             "The sign-in page sent no code back." to "Die Anmeldeseite hat keinen Code zurückgesendet.",
         ),
         "es" to mapOf(
+            "{0} was made" to "Se elaboró {0}",
+            "Part of {0} could not be read" to "No se pudo leer una parte de {0}",
+            "{0} could not be made" to "No se pudo elaborar {0}",
             "This service is busy. Retry in a few seconds." to "El servidor está ocupado. Vuelva a intentarlo en unos segundos.",
             "This service is temporarily unavailable. Retry in a few seconds; the server will try again by itself." to "Este servicio no está disponible en este momento. Vuelva a intentarlo en unos segundos.",
             "This service was taken out of service deliberately while its database is worked on. It answers again shortly; nothing is wrong with it." to "Este servicio se ha detenido a propósito mientras se trabaja en su base de datos. Volverá a responder pronto.",
@@ -129,6 +138,9 @@ object Words {
             "The sign-in page sent no code back." to "La página de inicio de sesión no devolvió ningún código.",
         ),
         "ar" to mapOf(
+            "{0} was made" to "أُعد {0}",
+            "Part of {0} could not be read" to "تعذرت قراءة جزء من {0}",
+            "{0} could not be made" to "تعذر إعداد {0}",
             "This service is busy. Retry in a few seconds." to "الخادم مشغول الآن. أعد المحاولة بعد بضع ثوانٍ.",
             "This service is temporarily unavailable. Retry in a few seconds; the server will try again by itself." to "هذه الخدمة غير متاحة الآن. أعد المحاولة بعد بضع ثوانٍ.",
             "This service was taken out of service deliberately while its database is worked on. It answers again shortly; nothing is wrong with it." to "أُوقفت هذه الخدمة عمدًا أثناء العمل على قاعدة بياناتها، وستعود قريبًا.",
@@ -168,6 +180,9 @@ object Words {
             "The sign-in page sent no code back." to "لم تُرجع صفحة تسجيل الدخول أي رمز.",
         ),
         "hi" to mapOf(
+            "{0} was made" to "{0} बन गई",
+            "Part of {0} could not be read" to "{0} का एक भाग पढ़ा नहीं जा सका",
+            "{0} could not be made" to "{0} नहीं बन सकी",
             "This service is busy. Retry in a few seconds." to "सर्वर अभी व्यस्त है। कुछ सेकंड बाद फिर कोशिश करें।",
             "This service is temporarily unavailable. Retry in a few seconds; the server will try again by itself." to "यह सेवा अभी उपलब्ध नहीं है। कुछ सेकंड बाद फिर कोशिश करें।",
             "This service was taken out of service deliberately while its database is worked on. It answers again shortly; nothing is wrong with it." to "यह सेवा जान-बूझकर रोकी गई है, क्योंकि इसके डेटाबेस पर काम चल रहा है। यह जल्द फिर चलेगी।",

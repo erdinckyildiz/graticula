@@ -1,0 +1,28 @@
+/*
+  Studio's scheduled report page — ADR-404 §5.6. Beside workflow.css and quality.css, whose lists, panels and dialogs it is made of.
+*/
+#wfMain:has(#srWide) { max-width: 1160px; } #wfMain:has(#srWide[data-part="contents"]) { max-width: 1400px; }
+#srWide { min-width: 0; }
+.srHow { margin-block: -4px 14px; overflow-wrap: anywhere; }
+.srMade { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface); }
+.srMade > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 16px; border-block-end: 1px solid var(--rule); } .srMade > li:last-child { border-block-end: 0; }
+.srMade > li:target, .srMade > li[data-here] { box-shadow: inset 4px 0 0 var(--accent); } [dir="rtl"] .srMade > li[data-here] { box-shadow: inset -4px 0 0 var(--accent); }
+.srMade h3 { margin: 0; font-size: 14.5px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .srMade h3:focus { outline: none; } .srMade p { margin: 0; overflow-wrap: anywhere; } .srMade .wfRow { margin: 0; justify-content: flex-end; }
+.srMade .srWhy { grid-column: 1 / -1; } .srWhy summary { cursor: pointer; min-height: 28px; padding-block: 4px; color: var(--accent-ink); } .srWhy ul { margin: 0 0 4px; padding-inline-start: 18px; }
+.srBoth { display: grid; gap: 20px 28px; align-items: start; }
+@media (min-width: 1000px) { .srBoth.seen { grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); } .srPages { max-height: calc(100vh - 150px); overflow-y: auto; } .srBoth > section:last-child { position: sticky; inset-block-start: calc(var(--wf-top, 52px) + var(--wf-said, 0px) + 16px); } }
+.srBoth > * { min-width: 0; }
+.srPages { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface-3); } .srPages:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.srPage { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; } .srPage:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wfDialog.srLargeBox { width: min(1100px, 100vw - 24px); height: calc(100vh - 32px); } .srLarge { overflow: auto; max-height: 100%; border: 1px solid var(--rule-strong); background: #fff; } .srLarge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .srLarge img { display: block; width: 100%; min-width: 860px; height: auto; } .srLargeBox .wfDialogBody { overflow: hidden; display: grid; } .srLargeBox .srWhich { color: var(--muted); } .srLargeBox .wfDialogSays { flex: 1 1 0; }
+.srNext { margin-block: 12px 0; color: var(--muted); }
+.srPages img, .srLooked img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--rule-strong); } .srPages[aria-busy="true"] img { opacity: .55; }
+.srParts > li { grid-template-columns: minmax(0, 1fr) auto; } .srParts h3 { font-weight: 600; } .srParts .wfHint { white-space: normal; }
+.srMove { min-width: 34px; padding-inline: 8px; } .srMove svg { display: block; }
+.srNumbers { list-style: none; margin: 0 0 8px; padding: 0; } .srNumbers > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) auto; gap: 0 10px; align-items: end; padding-block: 8px 0; border-block-end: 1px solid var(--rule); } .srNumbers .wfPlain { margin-block-end: 12px; }
+.srLooked { margin-block: 4px 0; } .srAsk { flex-wrap: nowrap; margin-block-start: 0; } .srAsk input { flex: 1 1 0; } .srLooked p { margin: 0 0 8px; }
+.srFromList { margin: 0 0 12px; padding-inline-start: 18px; } .srFromList li { overflow-wrap: anywhere; margin-block-end: 4px; }
+.srWays { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 700px) { .srMade > li, .srParts > li { grid-template-columns: minmax(0, 1fr); } .srMade .wfRow, .srParts .wfRow { justify-content: flex-start; } .srNumbers > li { grid-template-columns: minmax(0, 1fr) auto; } .srNumbers > li > .wfField { grid-column: 1; } .srNumbers .wfPlain { grid-column: 2; grid-row: 1; } }
+@media (max-width: 699px) { .report #wfHome { order: 0; } .report #wfTitle { flex: 1 1 45%; } .report .wfEnd { display: contents; } .report #wfItem { order: 1; } .report #wfTabs { order: 2; flex: 1 1 100%; overflow-x: auto; } .report #srMake { order: 3; } .report #srSend { order: 4; } }
+@media (pointer: coarse) { .srWhy summary { min-height: 44px; padding-block: 12px; } .srMove { min-width: 44px; } }

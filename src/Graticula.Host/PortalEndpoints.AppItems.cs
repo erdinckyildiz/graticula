@@ -124,7 +124,7 @@ internal static partial class PortalEndpoints
             return PortalError(400, $"A {kind.ArcGisType} item is added with its 'text', its 'url', or both.");
         }
 
-        if ((AppTextRefusal(text, limit) ?? NotebookRefusal(kind, text) ?? (text.Length == 0 ? null : Workflows.WorkflowDesk.Refusal(kind, text) ?? Quality.QualityDesk.Refusal(kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(kind, text)) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
+        if ((AppTextRefusal(text, limit) ?? NotebookRefusal(kind, text) ?? (text.Length == 0 ? null : Workflows.WorkflowDesk.Refusal(kind, text) ?? Quality.QualityDesk.Refusal(kind, text) ?? Reports.ReportDesk.Refusal(kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(kind, text)) ?? (url is null ? null : AppUrlRefusal(url))) is { } why)
         {
             return PortalError(400, $"The {kind.ArcGisType} was not added: {why}");
         }
@@ -148,6 +148,7 @@ internal static partial class PortalEndpoints
             Documents.CleanFileName(title + kind.Extension, kind), kind, Encoding.UTF8.GetBytes(text), cancellation).ConfigureAwait(false);
         await Workflows.WorkflowDesk.SavedAsync(context, made, Encoding.UTF8.GetBytes(text), cancellation).ConfigureAwait(false);
         await Quality.QualityDesk.SavedAsync(context, made, Encoding.UTF8.GetBytes(text), cancellation).ConfigureAwait(false);
+        await Reports.ReportDesk.SavedAsync(context, made, Encoding.UTF8.GetBytes(text), cancellation).ConfigureAwait(false);
 
         IReadOnlyList<string>? keywords = First(form, context, "typeKeywords") is { Length: > 0 } words
             ? [.. words.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(128)]

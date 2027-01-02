@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Graticula.Features;
 using Graticula.Geometries;
 using Graticula.Host.Notifications;
+using Graticula.Host.Runs;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Identity;
 using Graticula.Platform.Tenancy;
@@ -20,219 +21,24 @@ using Microsoft.Extensions.Logging;
 
 namespace Graticula.Host.Quality;
 
-/// <summary>
-/// Runs data quality checks, those asked for and those whose time has come — ADR-403 §5.5. On one node of a site, one check after another:
-/// a check reads whole layers, and two at once would be slower together than one by one.
-/// </summary>
-/// <remarks>
-/// <b>With the rights of whoever saved the check, never of whoever pressed the button</b>, as a workflow's steps are (ADR-387 §5.4). When
-/// that is not known — the check came by a collaboration, a package or a restore — it is not run, and says to save it.
-/// </remarks>
-internal sealed partial class QualityRunner(QualityStore store, IServiceProvider services, ILogger<QualityRunner> log, SiteSingletons? site = null) : BackgroundService
+/// <summary>Runs data quality checks, those asked for and those whose time has come — ADR-403 §5.5.</summary>
+internal sealed partial class QualityRunner(QualityStore store, IServiceProvider services, ILogger<QualityRunner> log, SiteSingletons? site = null)
+    : ItemRunner(store, services, SiteSingletons.Quality, site)
 {
-    private static readonly TimeSpan Idle = TimeSpan.FromSeconds(10);
-    private readonly SemaphoreSlim _wake = new(0, 1);
-
     [LoggerMessage(EventId = 2634, Level = LogLevel.Warning, Message = "Data quality checks could not be looked for: {Reason}")]
-    private partial void LookFailed(string reason);
+    protected override partial void LookFailed(string reason);
 
     [LoggerMessage(EventId = 2635, Level = LogLevel.Warning, Message = "The data quality check {Item} failed unexpectedly.")]
-    private partial void RunFailed(string item, Exception failure);
-
-    /// <summary>Says there is something to do.</summary>
-    public void Wake()
-    {
-        try
-        {
-            if (_wake.CurrentCount == 0)
-            {
-                _wake.Release();
-            }
-        }
-        catch (SemaphoreFullException)
-        {
-            // Somebody else woke it at the same moment.
-        }
-    }
+    protected override partial void RunFailed(string item, Exception failure);
 
     /// <inheritdoc/>
-    public override void Dispose()
-    {
-        _wake.Dispose();
-        base.Dispose();
-    }
+    protected override string Unexpected => "The server failed at this check. Its log says more.";
 
     /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            bool any = false;
+    protected override RunSchedule? ScheduleOf(string content) => QualityDefinition.Read(content).Check?.Schedule;
 
-            try
-            {
-                if (site is null || await site.LeadsAsync(SiteSingletons.Quality, stoppingToken).ConfigureAwait(false))
-                {
-                    await AskDueAsync(stoppingToken).ConfigureAwait(false);
-                    await store.SweepAsync(stoppingToken).ConfigureAwait(false);
-
-                    if (await store.TakeAsync(stoppingToken).ConfigureAwait(false) is { } taken)
-                    {
-                        any = true;
-                        await RunAsync(taken.Run, taken.Tenant, stoppingToken).ConfigureAwait(false);
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-#pragma warning disable CA1031 // The store may be away for a while; the next look asks again.
-            catch (Exception failed)
-#pragma warning restore CA1031
-            {
-                LookFailed(failed.Message);
-            }
-
-            try
-            {
-                if (!any)
-                {
-                    await _wake.WaitAsync(Idle, stoppingToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>Asks for a run of each check whose time has come, and says when it comes again.</summary>
-    private async Task AskDueAsync(CancellationToken cancellation)
-    {
-        foreach ((string item, Guid tenant) in await store.DueAsync(cancellation).ConfigureAwait(false))
-        {
-            using (TenantScope.EnterJob(tenant))
-            {
-                QualitySchedule? schedule = await ContentAsync(item, cancellation).ConfigureAwait(false) is { } content
-                    ? QualityDefinition.Read(Encoding.UTF8.GetString(content)).Check?.Schedule : null;
-                await store.NextAsync(item, schedule?.NextAfter(DateTimeOffset.UtcNow), cancellation).ConfigureAwait(false);
-
-                if (schedule is not null)
-                {
-                    await store.AskAsync(item, null, cancellation).ConfigureAwait(false);
-                }
-            }
-        }
-    }
-
-    private async Task<byte[]?> ContentAsync(string item, CancellationToken cancellation) =>
-        await services.GetRequiredService<IDocumentStore>().ContentAsync(item, cancellation).ConfigureAwait(false);
-
-    private async Task RunAsync(QualityRun run, Guid tenant, CancellationToken stopping)
-    {
-        using IDisposable within = TenantScope.EnterJob(tenant);
-        using CancellationTokenSource ends = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-        Results results = new();
-        Task beating = BeatAsync(run.Id, results, ends);
-        string? why = null;
-
-        try
-        {
-            await using AsyncServiceScope scope = services.CreateAsyncScope();
-            await CheckAsync(scope.ServiceProvider, run, results, ends.Token).ConfigureAwait(false);
-        }
-        catch (QualityException wrong)
-        {
-            why = wrong.Message;
-        }
-        catch (OperationCanceledException)
-        {
-            // The server stops, and the run is taken up again; or the check was deleted, and nobody is left to tell.
-            return;
-        }
-#pragma warning disable CA1031 // The run is said to have failed, and may be asked for again.
-        catch (Exception failed)
-#pragma warning restore CA1031
-        {
-            RunFailed(run.Item, failed);
-            why = "The server failed at this check. Its log says more.";
-        }
-        finally
-        {
-            await ends.CancelAsync().ConfigureAwait(false);
-            await beating.ConfigureAwait(false);
-        }
-
-        await store.EndAsync(run.Id, why, results.Json(), stopping).ConfigureAwait(false);
-    }
-
-    /// <summary>Says every some seconds that the run goes on, and ends it when its check was deleted.</summary>
-    private async Task BeatAsync(Guid id, Results results, CancellationTokenSource ends)
-    {
-        try
-        {
-            while (true)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(3), ends.Token).ConfigureAwait(false);
-
-                if (!await store.BeatAsync(id, results.Json(), ends.Token).ConfigureAwait(false))
-                {
-                    await ends.CancelAsync().ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // It is over.
-        }
-#pragma warning disable CA1031 // The store may be away for a moment; the run itself finds out.
-        catch (Exception failed)
-#pragma warning restore CA1031
-        {
-            LookFailed(failed.Message);
-        }
-    }
-
-    /// <summary>What the rules came to so far, written by the run and read by the beat.</summary>
-    private sealed class Results
-    {
-        private readonly Lock _lock = new();
-        private readonly List<JsonObject> _rules = [];
-
-        public void Add(JsonObject rule)
-        {
-            lock (_lock)
-            {
-                _rules.Add(rule);
-            }
-        }
-
-        public void Set(JsonObject rule, Action<JsonObject> how)
-        {
-            lock (_lock)
-            {
-                how(rule);
-            }
-        }
-
-        public JsonArray Json()
-        {
-            lock (_lock)
-            {
-                return new JsonArray([.. _rules.Select(r => r.DeepClone())]);
-            }
-        }
-    }
-
-    /// <summary>Whoever a check is run for, with the rights they have now.</summary>
-    internal static async Task<RequestPrincipal> ActorAsync(IServiceProvider scope, string name, CancellationToken cancellation) =>
-        await scope.GetRequiredService<IIdentityStore>().FindForLoginAsync(name, cancellation).ConfigureAwait(false) is { } found && !found.Principal.IsDisabled
-            ? await scope.GetRequiredService<Authentication>().ForAsync(found.Principal, cancellation).ConfigureAwait(false)
-            : throw new QualityException($"'{name}' saved this check and may no longer sign in. Somebody else has to save it.");
-
-    private async Task CheckAsync(IServiceProvider scope, QualityRun run, Results results, CancellationToken cancellation)
+    /// <inheritdoc/>
+    protected override async Task WorkAsync(IServiceProvider scope, ItemRun run, RunResults results, CancellationToken cancellation)
     {
         byte[] content = await ContentAsync(run.Item, cancellation).ConfigureAwait(false) ?? throw new QualityException("The check has no content.");
         (QualityDefinition? check, string? unread) = QualityDefinition.Read(Encoding.UTF8.GetString(content));
@@ -244,7 +50,7 @@ internal sealed partial class QualityRunner(QualityStore store, IServiceProvider
 
         string author = (await store.AuthorAsync(run.Item, QualityDesk.Hash(content), cancellation).ConfigureAwait(false))?.Name
             ?? throw new QualityException("It is not known with whose rights to run this check. Open it and save it.");
-        RequestPrincipal who = await ActorAsync(scope, author, cancellation).ConfigureAwait(false);
+        RequestPrincipal who = await ActorAsync(scope, author, "'{0}' saved this check and may no longer sign in. Somebody else has to save it.", cancellation).ConfigureAwait(false);
 
         using IDisposable reader = ReaderSession.Enter(who.QualifiedName);
         QualityLook look = new(scope, who);

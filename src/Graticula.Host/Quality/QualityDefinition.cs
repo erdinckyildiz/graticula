@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Graticula.Host.Runs;
 
 namespace Graticula.Host.Quality;
 
@@ -59,49 +60,9 @@ internal sealed record QualityRule
     public bool OfShape => QualityDefinition.Kinds[Kind].Shape;
 }
 
-/// <summary>When a check is run by itself.</summary>
-/// <param name="Every"><c>day</c>, <c>week</c> or <c>month</c>.</param>
-/// <param name="At">The time of day.</param>
-/// <param name="On">The day of the week, Monday 1, or of the month up to 28.</param>
-/// <param name="Zone">The time zone it is said in.</param>
-internal sealed record QualitySchedule(string Every, TimeOnly At, int On, TimeZoneInfo Zone)
-{
-    /// <summary>The next time after a moment.</summary>
-    public DateTimeOffset NextAfter(DateTimeOffset after)
-    {
-        DateOnly day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(after, Zone).DateTime);
-
-        for (int i = 0; i < 70; i++, day = day.AddDays(1))
-        {
-            bool fits = Every switch
-            {
-                "week" => ((int)day.DayOfWeek + 6) % 7 + 1 == On,
-                "month" => day.Day == On,
-                _ => true,
-            };
-            DateTime local = day.ToDateTime(At);
-
-            // The hour that a change of clocks leaves out is the next one.
-            while (Zone.IsInvalidTime(local))
-            {
-                local = local.AddMinutes(30);
-            }
-
-            DateTimeOffset at = new(local, Zone.GetUtcOffset(local));
-
-            if (fits && at > after)
-            {
-                return at.ToUniversalTime();
-            }
-        }
-
-        return after.AddDays(1);
-    }
-}
-
 /// <summary>A check: its rules, the layer its findings are kept in, when it runs, and whom new findings are given to — ADR-403 §5.1.</summary>
 internal sealed record QualityDefinition(
-    IReadOnlyList<QualityRule> Rules, QualityLayer? Findings, string? Map, QualitySchedule? Schedule, string? Assign, int? DueDays)
+    IReadOnlyList<QualityRule> Rules, QualityLayer? Findings, string? Map, RunSchedule? Schedule, string? Assign, int? DueDays)
 {
     public const int MostRules = 200;
 
@@ -183,11 +144,11 @@ internal sealed record QualityDefinition(
                 read.Add(rule);
             }
 
-            QualitySchedule? schedule = null;
+            RunSchedule? schedule = null;
 
             if (root["schedule"] is JsonObject when)
             {
-                (schedule, string? why) = When(when);
+                (schedule, string? why) = RunSchedule.Read(when, "check");
 
                 if (schedule is null)
                 {
@@ -217,23 +178,6 @@ internal sealed record QualityDefinition(
     private static QualityLayer? Layer(JsonNode? node) =>
         node is JsonObject layer && Said(layer, "service") is { } service
             ? new QualityLayer(service.Trim('/'), (int)Math.Clamp(Number(layer, "layer") ?? 0, 0, 1_000_000)) : null;
-
-    private static (QualitySchedule? Schedule, string? Why) When(JsonObject when)
-    {
-        string every = Said(when, "every") ?? "day", zone = Said(when, "zone") ?? "UTC";
-        int on = (int)(Number(when, "on") ?? 1);
-
-        if (every is not ("day" or "week" or "month") || on < 1 || on > (every == "week" ? 7 : 28))
-        {
-            return (null, "A check runs every day, on a day of the week from 1 to 7, or on a day of the month from 1 to 28.");
-        }
-
-        return !TimeOnly.TryParseExact(Said(when, "at") ?? "02:00", "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly at)
-            ? (null, "The time a check runs at is written as 02:00.")
-            : !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out TimeZoneInfo? known)
-                ? (null, $"There is no time zone '{zone}'.")
-                : (new QualitySchedule(every, at, on, known), null);
-    }
 
     private static (QualityRule? Rule, string? Why) Rule(JsonObject? of)
     {

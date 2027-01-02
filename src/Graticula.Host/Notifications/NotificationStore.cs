@@ -29,8 +29,11 @@ internal static class NotificationKinds
     /// <summary>Somebody commented on an item that is the member's, or that they follow.</summary>
     public const string Comment = "comment";
 
+    /// <summary>A report that is sent to the member was made; or one of their own could not be.</summary>
+    public const string Report = "report";
+
     /// <summary>All of them.</summary>
-    public static readonly string[] All = [Task, Failed, Alert, Records, Comment];
+    public static readonly string[] All = [Task, Failed, Alert, Records, Comment, Report];
 }
 
 /// <summary>A notification as its member reads it.</summary>
@@ -60,12 +63,15 @@ internal sealed class NotificationStore(NpgsqlDataSource root)
     /// Whether the member <c>p</c> may open the item <c>i</c> now. A notification names what an item holds, so it is asked when one is
     /// raised and not when the follow was made.
     /// </summary>
-    private const string MayOpen =
+    internal const string MayOpen =
         """
         (i.owner_principal_id = p.id or i.sharing in ('public', 'allorganizations') or (i.sharing = 'organization' and i.tenant_id = p.tenant_id)
          or exists (select 1 from item_group ig join sharing_group_member gm on gm.group_id = ig.group_id where ig.item_id = i.id and gm.principal_id = p.id)
          or exists (select 1 from principal_role pr where pr.principal_id = p.id and pr.role_name = 'administrator' and i.tenant_id = p.tenant_id))
         """;
+
+    /// <summary>What is mailed here: a report that was made is a mail of its own, with the report in it (ADR-404 §5.5).</summary>
+    private const string ByDigest = "(n.kind <> 'report' or n.data ? 'failed')";
 
     private NpgsqlCommand Command(string sql, params (string Name, object Value)[] values)
     {
@@ -296,14 +302,14 @@ internal sealed class NotificationStore(NpgsqlDataSource root)
                   from principal p left join notification_setting s on s.principal_id = p.id
                  where p.disabled_at is null and p.email_verified is not null and lower(p.email) = lower(p.email_verified) and coalesce(s.mail, true)
                    and coalesce(s.mailed_at, '-infinity') < now() - interval '15 minutes'
-                   and exists (select 1 from notification n where n.principal_id = p.id and n.mailed_at is null and n.read_at is null
+                   and exists (select 1 from notification n where n.principal_id = p.id and n.mailed_at is null and n.read_at is null and {ByDigest}
                                   and n.updated_at < now() - interval '1 minute' and n.updated_at > now() - interval '1 day')
                  order by p.id limit @most for update of p skip locked),
             held as (
                 insert into notification_setting (principal_id, tenant_id, mailed_at) select id, tenant_id, now() from due
                 on conflict (principal_id) do update set mailed_at = now() returning principal_id),
             said as (
-                update notification n set mailed_at = now() from due where n.principal_id = due.id and n.mailed_at is null and n.read_at is null
+                update notification n set mailed_at = now() from due where n.principal_id = due.id and n.mailed_at is null and n.read_at is null and {ByDigest}
                 returning n.*)
             select due.id, due.tenant_id, due.name, due.email, {Columns} from said n join due on due.id = n.principal_id order by due.id, n.updated_at desc
             """, ("most", most)))

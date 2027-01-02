@@ -658,7 +658,7 @@ internal static partial class PortalEndpoints
 
         if (app && (await AppFileTextAsync(form, limit, cancellation).ConfigureAwait(false) ?? given("text")) is { } text)
         {
-            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text) ?? Quality.QualityDesk.Refusal(document.Kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(document.Kind, text)
+            if ((AppTextRefusal(text, limit) ?? NotebookRefusal(document.Kind, text) ?? Workflows.WorkflowDesk.Refusal(document.Kind, text) ?? Quality.QualityDesk.Refusal(document.Kind, text) ?? Reports.ReportDesk.Refusal(document.Kind, text) ?? Knowledge.KnowledgeEndpoints.Refusal(document.Kind, text)
                 ?? await Knowledge.KnowledgeEndpoints.FitAsync(services, document, text, cancellation).ConfigureAwait(false)) is { } notJson)
             {
                 return PortalError(400, $"'{document.Title}' was not changed: {notJson}");
@@ -713,6 +713,7 @@ internal static partial class PortalEndpoints
                     .ConfigureAwait(false);
             await Workflows.WorkflowDesk.SavedAsync(context, document, replaced.Content, cancellation).ConfigureAwait(false);
             await Quality.QualityDesk.SavedAsync(context, document, replaced.Content, cancellation).ConfigureAwait(false);
+            await Reports.ReportDesk.SavedAsync(context, document, replaced.Content, cancellation).ConfigureAwait(false);
 
             // ADR-268, before the owner's own picture below, which then takes the slot as an owner's.
             await DocumentPictures.DrawAsync(services, document with { Kind = replaced.Kind }, replaced.Content,

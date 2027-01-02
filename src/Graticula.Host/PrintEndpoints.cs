@@ -631,9 +631,11 @@ internal static class PrintEndpoints
     /// </summary>
     /// <returns>The PNG, or null with the reason; and the sentences saying what was left out.</returns>
     internal static async Task<(byte[]? Png, string? Refused, List<string> Notes)> DrawMapImageAsync(
-        HttpContext context, WebMapPrintRequest print, Action<IMapCanvas, PixelTransform>? overlay, CancellationToken cancellation)
+        HttpContext context, WebMapPrintRequest print, Action<IMapCanvas, PixelTransform>? overlay, CancellationToken cancellation, MapKey? key = null)
     {
         IServiceProvider services = context.RequestServices;
+        GroundTiles ground = services.GetRequiredService<GroundTiles>();
+        bool grounded = false;
         CatalogFallback catalog = services.GetRequiredService<CatalogFallback>();
         ServiceContexts contexts = services.GetRequiredService<ServiceContexts>();
         IMapCanvasFactory canvases = services.GetRequiredService<IMapCanvasFactory>();
@@ -667,6 +669,13 @@ internal static class PrintEndpoints
 
         foreach (WebMapPrintLayer layer in print.Layers.Where(l => l.Visible))
         {
+            // ADR-404 §5.3: the one ground that is not this server's, for the maps of reports. A print is asked for by anybody, and has none.
+            if (layer is { IsBasemap: true, Url: null, Kind: GroundTiles.Kind })
+            {
+                grounded = true;
+                continue;
+            }
+
             (List<Drawable> drawn, string? left) = await ResolveAsync(context, layer, catalog, contexts, coverages, cancellation).ConfigureAwait(false);
 
             if (left is not null)
@@ -695,13 +704,50 @@ internal static class PrintEndpoints
         PixelTransform transform = new(framed, width, height);
         MapRenderer renderer = new(canvas, transform, geographic);
 
+        if (grounded && await ground.DrawAsync(canvas, transform, srid, cancellation).ConfigureAwait(false) is { } bare)
+        {
+            notes.Add(bare);
+            grounded = false;
+        }
+
         notes.AddRange(await DrawLayersAsync(
             context, resolved, canvas, renderer, transform, framed, width, height, srid, contexts, settings, projector, readers, cancellation)
             .ConfigureAwait(false));
 
         renderer.FinishLabels();
         overlay?.Invoke(canvas, transform);
+
+        if (grounded)
+        {
+            GroundTiles.Sign(canvas, width, height, new MapSymbol.Label(new Rgba(40, 48, 58, 255), 13, Rgba.White, 2));
+        }
+
+        if (key is not null)
+        {
+            key.Metres = (await MetresPerPagePixelAsync(framed, srid, transform, 1, projector, cancellation).ConfigureAwait(false) ?? 0) * width;
+            key.Legend.AddRange(Legend(print, resolved).Select(g => (g.Title, g.Rows.Select(r => (r.Label, Symbol(canvases, r))).ToList())));
+        }
+
         return (canvas.Encode(MapImageFormat.Png, 90), null, notes);
+    }
+
+    /// <summary>What a reader of a drawn map needs beside it: how wide it is on the ground, and what its symbols stand for.</summary>
+    internal sealed class MapKey
+    {
+        /// <summary>The metres of ground the picture is wide, or 0 where that is not known.</summary>
+        public double Metres { get; set; }
+
+        /// <summary>Its layers, the one on top first, each with its symbols as pictures.</summary>
+        public List<(string Title, List<(string Label, byte[] Symbol)> Rows)> Legend { get; } = [];
+    }
+
+    private static byte[] Symbol(IMapCanvasFactory canvases, LegendRow row)
+    {
+        const int Side = 16, Ratio = 4;
+        using IMapCanvas drawn = canvases.Create(Side * Ratio, Side * Ratio);
+        drawn.Clear(Rgba.White);
+        row.Swatch?.Invoke(PlacedCanvas.At(drawn, 0, 0, Ratio), Side);
+        return drawn.Encode(MapImageFormat.Png, 90);
     }
 
     /// <summary>
@@ -787,14 +833,12 @@ internal static class PrintEndpoints
 
         if (asked.Url is not { } url)
         {
-            return ([], $"'{title}' was not drawn: it names no service. A feature collection or graphics in the web map are "
-                + "not printed by this server (ADR-265 §6).");
+            return ([], $"'{title}' was not drawn: it names no service. A feature collection or graphics in the web map are not printed by this server.");
         }
 
         if (OwnServicePath(context, url) is not { } segments)
         {
-            return ([], $"'{title}' was not drawn: its address is not one of this server's services, and this print service "
-                + "makes no request to another address (ADR-265 §5.3).");
+            return ([], $"'{title}' was not drawn: its address is not one of this server's services.");
         }
 
         // Absent and unshared are one sentence, so the answer says nothing about what exists.

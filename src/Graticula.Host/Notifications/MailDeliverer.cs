@@ -49,7 +49,7 @@ internal sealed class MailRoom(IServerSettingStore settings, ITenantStore tenant
 /// each member is claimed by one at a time, and what a node that died had claimed is due again after two minutes.
 /// </summary>
 internal sealed partial class MailDeliverer(
-    MailStore mails, NotificationStore notifications, MailRoom room, IMailSender sender, TimeProvider clock, ILogger<MailDeliverer> log) : BackgroundService
+    MailStore mails, NotificationStore notifications, MailRoom room, IMailSender sender, Reports.ReportStore reports, TimeProvider clock, ILogger<MailDeliverer> log) : BackgroundService
 {
     /// <summary>How long after each failed attempt the next is made.</summary>
     internal static readonly TimeSpan[] Backoff =
@@ -111,15 +111,17 @@ internal sealed partial class MailDeliverer(
             }
         }
 
-        List<ClaimedMail> claimed = await mails.ClaimAsync(8, cancellation).ConfigureAwait(false);
+        int sent = 0;
 
-        foreach (ClaimedMail mail in claimed)
+        // One at a time: a mail with a report in it may take longer than what one claims is kept for, were several claimed together.
+        while (sent < 8 && await mails.ClaimAsync(1, cancellation).ConfigureAwait(false) is [ClaimedMail mail])
         {
             using IDisposable job = TenantScope.EnterJob(mail.Tenant);
             await SendAsync(mail, cancellation).ConfigureAwait(false);
+            sent++;
         }
 
-        return due.Count + claimed.Count;
+        return due.Count + sent;
     }
 
     private async Task SendAsync(ClaimedMail claimed, CancellationToken cancellation)
@@ -137,7 +139,10 @@ internal sealed partial class MailDeliverer(
             }
             else
             {
-                await sender.SendAsync(setting, await room.OrganisationAsync(cancellation).ConfigureAwait(false), claimed.Id, mails.Open(claimed), room.AllowPrivate, cancellation)
+                Mail mail = mails.Open(claimed);
+                byte[]? file = mail.Report is not { } run ? null : await reports.FileAsync(run, null, cancellation).ConfigureAwait(false)
+                    ?? throw new MailNotSentException("The report it was to carry is no longer kept.", again: false);
+                await sender.SendAsync(setting, await room.OrganisationAsync(cancellation).ConfigureAwait(false), claimed.Id, mail, file, room.AllowPrivate, cancellation)
                     .ConfigureAwait(false);
             }
         }

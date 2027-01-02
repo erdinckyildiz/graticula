@@ -63,7 +63,7 @@ internal sealed class LabelFace
     /// something SkiaSharp documents, and shaping a label is microseconds, so the lock costs
     /// nothing worth measuring and removes the question.
     /// </remarks>
-    internal SKShaper.Result Shape(string text, SKFont font, bool leftToRight)
+    internal SKShaper.Result Shape(string text, SKFont font, bool leftToRight, bool rightToLeft = false)
     {
         using HarfBuzzSharp.Buffer buffer = new();
 
@@ -76,6 +76,11 @@ internal sealed class LabelFace
         if (leftToRight)
         {
             buffer.Direction = Direction.LeftToRight;
+        }
+        else if (rightToLeft)
+        {
+            // Said, and not guessed: a bracket alone has no script, and is mirrored by its direction.
+            buffer.Direction = Direction.RightToLeft;
         }
 
         lock (_shaping)
@@ -120,6 +125,17 @@ internal static class LabelFaces
     internal readonly record struct Run(LabelFace Face, string Text, bool Digits);
 
     private static readonly Lazy<List<LabelFace>> Loaded = new(Load);
+
+    /// <summary>
+    /// The heavier cuts a report's titles are set in — ADR-404 §5.3, for the scripts of the languages it is written in. They are not in the
+    /// stack: no label of a map is drawn from one.
+    /// </summary>
+    private static readonly Lazy<LabelFace[]> Heavier = new(() =>
+        [.. new[] { "NotoSans", "NotoSansArabic", "NotoSansDevanagari" }.Select(n => n + "-SemiBold.ttf").Select(f => (File: f, Face: FromResource(f)))
+            .Where(f => f.Face is not null).Select(f => new LabelFace(f.Face!, f.File, []))]);
+
+    /// <summary>The heavier cut of a face, or null where there is none and its strokes are thickened instead.</summary>
+    internal static LabelFace? Bolder(LabelFace face) => Array.Find(Heavier.Value, f => f.File == face.File.Replace("-Regular.", "-SemiBold.", StringComparison.Ordinal));
 
     /// <summary>The stack, in order. Empty only when not one face could be read.</summary>
     internal static IReadOnlyList<LabelFace> Stack => Loaded.Value;

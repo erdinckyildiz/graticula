@@ -1396,3 +1396,15 @@ Data quality**, and its first run makes a hosted layer and a map for what it fin
 - **It reads with the rights of whoever saved the check last.** When that person leaves, somebody else has to open the check and save it. Its page says so.
 - After a restore into another organization, or when a check arrives by a collaboration, it runs again once somebody has saved it.
 - The findings layer stays when a check is deleted. Delete it as any other item.
+
+## 14. Scheduled reports
+
+[ADR-404](adr/ADR-404-a-report-is-made-by-the-clock-and-sent.md). There is nothing to turn on. A member who may create items writes one under **Content ›
+Reports**. It is sent by mail where §12's mail server is set up; without one, members who may open it are told in Studio.
+
+- **Outbound access.** The server fetches `https://tile.openstreetmap.org` for the ground of maps in reports and prints. Where that is blocked the maps
+  have no ground, and nothing else changes.
+- **Addresses outside the organization** are refused until an administrator allows them under **Organization › Settings › General**, *Sending e-mail*.
+- **Mail size.** A report goes along with a mail up to 10 MB, which is about 14 MB on the wire. Where your mail server takes less, show fewer maps.
+- **It is made with the rights of whoever saved it last**, like a data quality check (§13), and the same holds when that person leaves or after a restore.
+- **Database.** The last twelve PDFs of each report are kept in the store and are in its backups: some hundred kilobytes each, at most 20 MB.

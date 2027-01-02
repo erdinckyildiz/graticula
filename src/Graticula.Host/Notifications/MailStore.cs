@@ -52,6 +52,16 @@ internal sealed class MailStore(NpgsqlDataSource root, SecretProtector protector
         await command.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
     }
 
+    /// <summary>Puts a mail in the outbox to somebody who is no member here.</summary>
+    public async Task QueueOutsideAsync(string purpose, Mail mail, CancellationToken cancellation)
+    {
+        await using NpgsqlCommand command = Command(
+            "insert into mail_outbox (id, tenant_id, purpose, body, key_version) values (@id, @tenant, @purpose, @body, @version)",
+            ("id", Guid.NewGuid()), ("tenant", Graticula.Platform.Tenancy.TenantScope.Effective), ("purpose", purpose),
+            ("body", protector.Protect(JsonSerializer.Serialize(mail))), ("version", protector.KeyVersion));
+        await command.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
+    }
+
     /// <summary>Claims mails that are due, for two minutes, after which another node may.</summary>
     public async Task<List<ClaimedMail>> ClaimAsync(int most, CancellationToken cancellation)
     {

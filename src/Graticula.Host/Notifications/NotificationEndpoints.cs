@@ -25,7 +25,7 @@ internal sealed record NotificationChoiceSent(bool? Mail, IReadOnlyList<string>?
 
 /// <summary>The mail setting as an administrator sends it. No password leaves the one that is kept; an empty one removes it.</summary>
 internal sealed record MailSettingsSent(
-    bool? Enabled, string? Host, int? Port, string? Security, string? User, string? Password, string? From, string? FromName, string? Address, bool? Reset);
+    bool? Enabled, string? Host, int? Port, string? Security, string? User, string? Password, string? From, string? FromName, string? Address, bool? Reset, bool? Outside);
 
 /// <summary>Where a test mail goes, and the setting it tries.</summary>
 internal sealed record MailTestSent(string? To, MailSettingsSent? Setting);
@@ -236,7 +236,7 @@ internal static class NotificationEndpoints
     private static object Shape(MailSettings s) => new
     {
         enabled = s.Enabled, host = s.Host, port = s.Port, security = s.Security, securities = MailSettings.Securities, user = s.User, hasPassword = s.SealedPassword is not null,
-        from = s.From, fromName = s.FromName, address = s.Address, reset = s.Reset, ready = s.Ready,
+        from = s.From, fromName = s.FromName, address = s.Address, reset = s.Reset, outside = s.Outside, ready = s.Ready,
     };
 
     private static async Task<IResult?> ManagesAsync(HttpContext context) =>
@@ -261,6 +261,7 @@ internal static class NotificationEndpoints
             FromName = Text(sent.FromName, held.FromName)?.ReplaceLineEndings(" "),
             Address = (Text(sent.Address, held.Address) ?? string.Empty).TrimEnd('/'),
             Reset = sent.Reset ?? held.Reset,
+            Outside = sent.Outside ?? held.Outside,
         };
 
         if (sent.Password is not null)
@@ -299,7 +300,7 @@ internal static class NotificationEndpoints
 
         // Everything but the password, and whether that changed.
         await AdminEndpoints.AuditAsync(context, audit, "server.settings", MailSettings.Name,
-            AdminEndpoints.Detail(new { sent.Enabled, sent.Host, sent.Port, sent.Security, sent.User, sent.From, sent.Address, sent.Reset, password = sent.Password is not null }),
+            AdminEndpoints.Detail(new { sent.Enabled, sent.Host, sent.Port, sent.Security, sent.User, sent.From, sent.Address, sent.Reset, sent.Outside, password = sent.Password is not null }),
             succeeded: made is not null, cancellation).ConfigureAwait(false);
         return made is null ? Refuse(400, why!) : Results.Json(Shape(made));
     }
@@ -319,7 +320,7 @@ internal static class NotificationEndpoints
         }
 
         (MailSettings? made, string? why) = Over(await room.SettingAsync(cancellation).ConfigureAwait(false),
-            (sent.Setting ?? new MailSettingsSent(null, null, null, null, null, null, null, null, null, null)) with { Enabled = true }, protector);
+            (sent.Setting ?? new MailSettingsSent(null, null, null, null, null, null, null, null, null, null, null)) with { Enabled = true }, protector);
 
         if (made is null)
         {
@@ -330,7 +331,7 @@ internal static class NotificationEndpoints
         {
             string organisation = made.FromName ?? await room.OrganisationAsync(cancellation).ConfigureAwait(false);
             await sender.SendAsync(made, organisation, Guid.NewGuid(),
-                MailText.Test(await room.LanguageAsync(cancellation).ConfigureAwait(false), organisation, sent.To!, made.Address), room.AllowPrivate, cancellation).ConfigureAwait(false);
+                MailText.Test(await room.LanguageAsync(cancellation).ConfigureAwait(false), organisation, sent.To!, made.Address), null, room.AllowPrivate, cancellation).ConfigureAwait(false);
         }
         catch (MailNotSentException failed)
         {

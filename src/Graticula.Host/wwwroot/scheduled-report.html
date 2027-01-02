@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's scheduled reports — ADR-404 §5.6. `?id=` names a Scheduled Report item: the reports made of it (`#run=` one of them), what
+  it is made of (`#contents`) and when and to whom it is sent (`#sending`). report.html is another thing: a Feature Report of a form.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="workflow.css">
+<!-- The list of parts, the panels beside each other and the choice of a kind are those of a check's rules. -->
+<link rel="stylesheet" href="quality.css">
+<link rel="stylesheet" href="scheduled-report.css">
+</head>
+<body class="workflow report">
+<a class="wfSkip" href="#wfMain">Skip to the content</a>
+<header id="wfHead">
+  <div id="wfBar">
+    <a id="wfHome" href="/studio/reports">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></g></svg>
+      <span class="vh">Reports in Graticula Studio</span></a>
+    <h1 id="wfTitle" dir="auto"></h1>
+    <nav id="wfTabs" aria-label="Report" hidden>
+      <a href="#" id="srToMade">Reports</a><a href="#contents" id="srToContents">Contents</a><a href="#sending" id="srToSending">Sending</a>
+    </nav>
+    <span class="wfEnd">
+      <a id="wfSignIn" href="/studio/" hidden>Sign in</a>
+      <a id="wfItem" href="/studio/content" hidden>Item details</a>
+      <button type="button" id="srSend" hidden>Send it now…</button>
+      <button type="button" class="primary" id="srMake" hidden>Make it now</button>
+    </span>
+  </div>
+</header>
+<p id="wfSays" role="status" aria-live="polite">Loading&hellip;</p>
+<p id="wfHeard" class="vh" aria-live="polite"></p>
+<main id="wfMain" tabindex="-1"></main>
+<script src="number-text.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="page-kit.js" defer></script>
+<script src="item-kit.js" defer></script>
+<script src="scheduled-report-core.js" defer></script>
+<script src="scheduled-report.js" defer></script>
+<script src="scheduled-report-parts.js" defer></script>
+</body>
+</html>

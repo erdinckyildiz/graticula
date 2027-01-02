@@ -18,9 +18,10 @@ namespace Graticula.Host.Notifications;
 /// <param name="FromName">The name beside it, or null for the organisation's.</param>
 /// <param name="Address">This site's own address, which every link in a mail begins with. Never taken from a request.</param>
 /// <param name="Reset">Whether a member who forgot their password may have a link sent.</param>
+/// <param name="Outside">Whether a report may be sent to an address that is no member's (ADR-404 §5.5).</param>
 internal sealed record MailSettings(
     bool Enabled = false, string Host = "", int Port = 587, string Security = "starttls", string? User = null, string? SealedPassword = null,
-    int KeyVersion = 0, string From = "", string? FromName = null, string Address = "", bool Reset = true)
+    int KeyVersion = 0, string From = "", string? FromName = null, string Address = "", bool Reset = true, bool Outside = false)
 {
     /// <summary>The name the setting is kept under.</summary>
     public const string Name = "mail";

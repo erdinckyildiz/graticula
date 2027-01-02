@@ -1,6 +1,12 @@
 {
   "comment": "The label font stack, in order -- ADR-100. Read by tools/make-glyphs.py, which draws the tile face's glyph ranges from it, and embedded in Graticula.Render.Skia, which draws the raster face's labels from it, so the two faces cannot disagree about which font a codepoint comes from. A codepoint is drawn by the first font that claims its block and has it, else by the first font that has it. An optional font is not checked in: make-glyphs.py --cjk fetches it from url at build time and refuses it unless its SHA-256 matches, and the renderer uses it only when it sits in the fonts directory beside the server.",
   "stack": "DejaVu Sans Regular",
+  "heavierComment": "For the titles of a report -- ADR-404. In no glyph range and behind no label of a map.",
+  "heavier": [
+    { "file": "NotoSans-SemiBold.ttf", "sha256": "a4e91fd530ac2b4ef5367240144ff37d7d65d66cf76f2e9a2187b93c676f92d0", "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/3ec599d8ea849413786a184f20e473c3fcbc4082/fonts/NotoSans/hinted/ttf/NotoSans-SemiBold.ttf", "licence": "OFL-1.1 (OFL.txt)" },
+    { "file": "NotoSansArabic-SemiBold.ttf", "sha256": "c3fba0d014108e86247cf19ea2fd7f28e53b13f0f6180c755a2b4d7da404d18e", "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/3ec599d8ea849413786a184f20e473c3fcbc4082/fonts/NotoSansArabic/hinted/ttf/NotoSansArabic-SemiBold.ttf", "licence": "OFL-1.1 (OFL.txt)" },
+    { "file": "NotoSansDevanagari-SemiBold.ttf", "sha256": "943a11e02d0d282bed619951ab4dc9a4912e9fceb00441bf4aacd54fa57b6e63", "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/3ec599d8ea849413786a184f20e473c3fcbc4082/fonts/NotoSansDevanagari/hinted/ttf/NotoSansDevanagari-SemiBold.ttf", "licence": "OFL-1.1 (OFL.txt)" }
+  ],
   "fonts": [
     {
       "file": "DejaVuSans.ttf",

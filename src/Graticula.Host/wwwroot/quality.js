@@ -24,21 +24,15 @@
 
   // --------------------------------------------------------------------------------------------- layers
 
-  const layerUrl = ref => `/rest/services/${ref.service.split("/").map(encodeURIComponent).join("/")}/FeatureServer/${ref.layer}`;
-  const metas = new Map();
-  /** A layer as its service describes it, asked for once. */
-  function meta(ref, again = false) {
-    const url = layerUrl(ref);
-    if (again) metas.delete(url);
-    if (!metas.has(url)) metas.set(url, api(`${url}?f=json`).catch(e => { metas.delete(url); throw e; }));
-    return metas.get(url);
-  }
+  const its = window.GraticulaItemKit(kit, {
+    // A layer that findings are kept in, of whichever check, is not one to be checked. Its name ends as quality-core's serviceName ends one.
+    skip: path => /_findings_[a-hjkmnp-z2-9]{5}$/.test(path) || path === (state.about && state.about.check.findings || {}).service,
+    saved: () => window.GraticulaQualityRules.open(),
+  });
+  const { layerUrl, metas, meta, names, nameOf } = its;
   const query = (ref, form) => api(`${layerUrl(ref)}/query`, { form });
   /** `folder/service/3`, as a finding says which layer its feature is in. */
   const refOf = text => { const at = String(text || "").lastIndexOf("/"); return at < 1 ? null : { service: text.slice(0, at), layer: Number(text.slice(at + 1)) || 0 }; };
-  const names = new Map();
-  /** A layer's name where it is known, and its address until then. */
-  const nameOf = ref => (ref ? names.get(layerUrl(ref)) || ref.service.split("/").pop() : "");
   async function learn() {
     const refs = Q.list(state.about.check.rules).flatMap(r => [r.layer, r.against]).filter(Boolean);
     await Promise.all(refs.map(r => meta(r).then(m => names.set(layerUrl(r), m.name), () => null)));
@@ -453,7 +447,7 @@
   window.addEventListener("hashchange", route);
   matchMedia("(min-width: 1000px)").addEventListener("change", () => listMap && listMap.map.updateSize());
 
-  window.GraticulaQualityPage = { ...kit, Q, ITEM_ID, HERE, state, meta, metas, layerUrl, names, nameOf, sentence, chip, severity, SEVERE, said1, run, list, drawList, people, bar,
+  window.GraticulaQualityPage = { ...kit, ...its, Q, ITEM_ID, HERE, state, sentence, chip, severity, SEVERE, said1, run, list, drawList, people, bar,
     reload: async () => { state.about = await api(HERE); drawRun(); await Promise.all([learn(), learnFields()]); } };
   document.addEventListener("DOMContentLoaded", open);
 })();

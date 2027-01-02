@@ -17,7 +17,10 @@ namespace Graticula.Host.Notifications;
 /// <param name="Subject">The subject.</param>
 /// <param name="Text">The plain text.</param>
 /// <param name="Html">The same as HTML.</param>
-internal sealed record Mail(string To, string? ToName, string Subject, string Text, string Html);
+/// <param name="Report">The run of a report whose file goes with it, or null (ADR-404 §5.5). Read when the mail leaves, and not kept a second time for each who gets it.</param>
+/// <param name="FileName">What that file is called.</param>
+/// <param name="ReplyTo">Where an answer goes, or null.</param>
+internal sealed record Mail(string To, string? ToName, string Subject, string Text, string Html, Guid? Report = null, string? FileName = null, string? ReplyTo = null);
 
 /// <summary>A mail that was not taken, in words an administrator can use.</summary>
 /// <param name="message">Why.</param>
@@ -33,7 +36,7 @@ internal interface IMailSender
 {
     /// <summary>Hands a mail to the mail server.</summary>
     /// <exception cref="MailNotSentException">It was not taken.</exception>
-    Task SendAsync(MailSettings settings, string organisation, Guid id, Mail mail, bool allowPrivate, CancellationToken cancellation);
+    Task SendAsync(MailSettings settings, string organisation, Guid id, Mail mail, byte[]? file, bool allowPrivate, CancellationToken cancellation);
 }
 
 /// <summary><see cref="IMailSender"/> over SMTP, by MailKit.</summary>
@@ -41,18 +44,19 @@ internal sealed class SmtpMailSender(SecretProtector protector) : IMailSender
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-    public async Task SendAsync(MailSettings settings, string organisation, Guid id, Mail mail, bool allowPrivate, CancellationToken cancellation)
+    public async Task SendAsync(MailSettings settings, string organisation, Guid id, Mail mail, byte[]? file, bool allowPrivate, CancellationToken cancellation)
     {
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        limit.CancelAfter(Patience);
+        TimeSpan patience = file is null ? Patience : TimeSpan.FromSeconds(100);
+        limit.CancelAfter(patience);
 
         try
         {
-            using MimeMessage message = Compose(settings, organisation, id, mail);
+            using MimeMessage message = Compose(settings, organisation, id, mail, file);
             using Socket socket = await ConnectAsync(settings, allowPrivate, limit.Token).ConfigureAwait(false);
 
             // A revocation list is often out of reach from a server's network, and its absence would stop every mail.
-            using SmtpClient client = new() { CheckCertificateRevocation = false, Timeout = (int)Patience.TotalMilliseconds };
+            using SmtpClient client = new() { CheckCertificateRevocation = false, Timeout = (int)patience.TotalMilliseconds };
             await client.ConnectAsync(socket, settings.Host, settings.Port, settings.Security switch
             {
                 "tls" => SecureSocketOptions.SslOnConnect,
@@ -70,7 +74,7 @@ internal sealed class SmtpMailSender(SecretProtector protector) : IMailSender
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            throw new MailNotSentException($"The mail server did not finish in {Patience.TotalSeconds:0} seconds.", again: true);
+            throw new MailNotSentException($"The mail server did not finish in {patience.TotalSeconds:0} seconds.", again: true);
         }
         catch (Exception failed) when (Said(failed) is { } said)
         {
@@ -78,17 +82,30 @@ internal sealed class SmtpMailSender(SecretProtector protector) : IMailSender
         }
     }
 
-    private static MimeMessage Compose(MailSettings settings, string organisation, Guid id, Mail mail)
+    private static MimeMessage Compose(MailSettings settings, string organisation, Guid id, Mail mail, byte[]? file)
     {
+        BodyBuilder body = new() { TextBody = mail.Text, HtmlBody = mail.Html };
+
+        if (file is not null)
+        {
+            body.Attachments.Add(mail.FileName ?? "report.pdf", file, new ContentType("application", "pdf"));
+        }
+
         MimeMessage message = new()
         {
             Subject = mail.Subject.ReplaceLineEndings(" "),
-            Body = new BodyBuilder { TextBody = mail.Text, HtmlBody = mail.Html }.ToMessageBody(),
+            Body = body.ToMessageBody(),
             // The same on every attempt, so a mail server that was asked twice can tell.
             MessageId = $"{id:N}@{settings.From[(settings.From.IndexOf('@', StringComparison.Ordinal) + 1)..]}",
         };
         message.From.Add(new MailboxAddress(settings.FromName ?? organisation, settings.From));
         message.To.Add(new MailboxAddress(mail.ToName ?? string.Empty, mail.To));
+
+        if (mail.ReplyTo is not null)
+        {
+            message.ReplyTo.Add(new MailboxAddress(string.Empty, mail.ReplyTo));
+        }
+
         // Nobody's out-of-office answer comes back (RFC 3834).
         message.Headers.Add("Auto-Submitted", "auto-generated");
         return message;

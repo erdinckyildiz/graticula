@@ -65,6 +65,10 @@ public sealed class EveryLongLivedCacheIsBoundedTests
     /// </remarks>
     private static readonly Dictionary<string, string> Bounds = new(StringComparer.Ordinal)
     {
+        ["GroundTiles._tiles"] = "GroundTiles.MostKept (400) tiles of at most 200 KB; past it the oldest quarter is let go (ADR-404)",
+        ["ReportDefinition.Kinds"] = "fixed: the seven kinds of part, and what each needs (ADR-404)",
+        ["ReportMaker._layers"] = "one making of one report: the layers of its parts, of which it has at most ReportDefinition.MostParts (ADR-404)",
+        ["ReportWords.Languages"] = "fixed: the six languages a report is made in (ADR-404)",
         ["QualityRunner._names"] = "one run: the columns of one findings layer, by the eighteen or so names a finding has (ADR-403)",
         ["QualityRunner._rows"] = "one run: the findings of one check's layer, which takes at most QualityLook.MostFaults of each rule in a run (ADR-403)",
         ["QualityValues._seen"] = "one rule of one run: the values of a layer, refused past QualityLook.MostTold (ADR-403)",

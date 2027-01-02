@@ -12,6 +12,7 @@
       case "alert": return n.count > 1 ? say("{0}: {1} alerts, the latest for {2}", apart(d.alert), many(n.count), apart(d.track)) : say("{0}: alert for {1}", apart(d.alert), apart(d.track));
       case "records": return n.count > 1 ? say("{0} new records", many(n.count)) : say("A new record");
       case "comment": return n.count > 1 ? say("{0} new comments, the latest from {1}", many(n.count), apart(d.who)) : say("{0} commented", apart(d.who));
+      case "report": return say(!d.failed ? "{0} was made" : d.failed === "partly" ? "Part of {0} could not be read" : "{0} could not be made", apart(d.item));
       default: return d.item || "";
     }
   }
@@ -23,6 +24,7 @@
     alert: ["Alerts of streams you follow", "A rule of the stream was met."],
     records: ["New records in layers and forms you follow", "Somebody else added records."],
     comment: ["Comments", "On your own items and on those you follow."],
+    report: ["Reports", "One that is sent to you was made, or one of your own could not be."],
   };
 
   const made = { sentence, KINDS };

@@ -1446,7 +1446,9 @@
         <label class="q" for="nfAddress">Address of this server, as members open it</label>
         <input type="url" id="nfAddress" autocomplete="off" dir="ltr" aria-describedby="nfAddressHint">
         <p class="hint" id="nfAddressHint">The links in an e-mail begin with it.</p>
-        <label class="check"><input type="checkbox" id="nfReset"> A member who forgot their password may ask for a link by e-mail</label>
+        <div><label class="check"><input type="checkbox" id="nfReset"> A member who forgot their password may ask for a link by e-mail</label></div>
+        <div><label class="check"><input type="checkbox" id="nfOutside" aria-describedby="nfOutsideHint"> Reports may be sent to addresses outside the organization</label></div>
+        <p class="hint" id="nfOutsideHint">Whoever makes a report then chooses the addresses. What is sent cannot be taken back.</p>
       </div>
       <div class="row nfsave"><button type="button" class="primary" id="nfSave">Save</button></div>
       <p class="hint" id="nfSays" role="status" aria-live="polite"></p>
@@ -4799,6 +4801,7 @@
 <script src="workflow-core.js" defer></script>
 <script src="workflow-studio.js" defer></script>
 <script src="quality-studio.js" defer></script>
+<script src="scheduled-report-studio.js" defer></script>
 <script src="knowledge-core.js" defer></script>
 <script src="knowledge-studio.js" defer></script>
 <script src="network-studio.js" defer></script>

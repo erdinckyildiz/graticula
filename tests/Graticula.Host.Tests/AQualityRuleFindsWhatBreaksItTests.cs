@@ -71,11 +71,11 @@ public sealed class AQualityRuleFindsWhatBreaksItTests
     {
         // Windows without ICU, as this test host is, has only its own names.
         TimeZoneInfo berlin = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "W. Europe Standard Time" : "Europe/Berlin");
-        QualitySchedule weekly = new("week", new TimeOnly(2, 0), 1, berlin);
+        Runs.RunSchedule weekly = new("week", new TimeOnly(2, 0), 1, berlin);
         Assert.Equal(new DateTimeOffset(2027, 1, 4, 1, 0, 0, TimeSpan.Zero), weekly.NextAfter(new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero)));
 
         // 28 March 2027: two o'clock is left out, so it is three.
-        QualitySchedule daily = new("day", new TimeOnly(2, 0), 1, berlin);
+        Runs.RunSchedule daily = new("day", new TimeOnly(2, 0), 1, berlin);
         Assert.Equal(new DateTimeOffset(2027, 3, 28, 1, 0, 0, TimeSpan.Zero), daily.NextAfter(new DateTimeOffset(2027, 3, 27, 12, 0, 0, TimeSpan.Zero)));
     }
 

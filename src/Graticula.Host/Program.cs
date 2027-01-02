@@ -701,6 +701,15 @@ public static class Program
             services, new Quality.QualityStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
         builder.Services.AddHostedService(services => services.GetRequiredService<Quality.QualityRunner>());
 
+        builder.Services.AddSingleton(services => new GroundTiles(TimeProvider.System, services.GetRequiredService<ILogger<GroundTiles>>()));
+
+        // ADR-404: scheduled reports, made on the same pool and laid out on pages.
+        builder.Services.AddSingleton<Graticula.Reports.IPagedCanvasFactory, Graticula.Render.Skia.SkiaPagedCanvasFactory>();
+        builder.Services.AddSingleton(services => new Reports.ReportStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Reports.ReportRunner>(
+            services, new Reports.ReportStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+        builder.Services.AddHostedService(services => services.GetRequiredService<Reports.ReportRunner>());
+
         // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
         builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
             services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
@@ -3842,6 +3851,7 @@ public static class Program
         Notebooks.Remote.NotebookLinkEndpoints.Map(app);  // ADR-397: and on machines that join by address
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
         Quality.QualityEndpoints.Map(app);  // ADR-403: the runs of data quality checks
+        Reports.ReportEndpoints.Map(app);  // ADR-404: the runs of scheduled reports and their files
         Graticula.Host.Field.FieldEndpoints.Map(app);  // ADR-398: where people are
         Notifications.NotificationEndpoints.Map(app);  // ADR-400: what members are told
         Notifications.AccountMailEndpoints.Map(app);

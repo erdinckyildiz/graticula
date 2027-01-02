@@ -6,7 +6,7 @@
   "use strict";
 
   const P = window.GraticulaQualityPage;
-  const { $, Q, ITEM_ID, HERE, state, el, tl, went, reason, heard, api, clock, number, keep, dialog, closes, wrong, field, check, select, ask, meta, metas, layerUrl, names, nameOf, sentence, chip, severity, SEVERE, said1 } = P;
+  const { $, Q, ITEM_ID, HERE, state, el, tl, went, reason, heard, api, clock, number, keep, dialog, closes, wrong, field, check, select, ask, meta, metas, layerUrl, nameOf, same, load, fieldNamed, usable, ownName: own, pickLayer, whenSaid, schedule, saves, sentence, chip, severity, SEVERE, said1 } = P;
   const rules = () => Q.list(state.about.check.rules);
 
   /** Changes the check as it is kept now, not as it was when the page was opened: what somebody else wrote meanwhile stays. */
@@ -58,50 +58,8 @@
     draw(); ($("qcAdd") || $("qcRulesHead"))?.focus(); heard(tl("The rule is removed."));
   }
 
-  // --------------------------------------------------------------------------------------------- choosing a layer
-
-  /** The feature services the reader may see, once for the page: a name is then found from its middle too, which the server's search does not do. */
-  let services = null;
-  async function allServices() {
-    const all = [];
-    for (let start = 1; start > 0 && start <= 1000;) {
-      const got = await api(`/sharing/rest/search?${new URLSearchParams({ f: "json", q: 'type:"Feature Service"', num: "100", start: String(start), sortField: "modified", sortOrder: "desc" })}`);
-      all.push(...got.results); start = got.nextStart > start ? got.nextStart : -1;
-    }
-    // A layer that findings are kept in, of whichever check, is not one to be checked. Its name ends as quality-core's serviceName ends one.
-    return all.map(r => ({ title: r.title, path: /\/rest\/services\/(.+?)\/FeatureServer/i.exec(r.url || "")?.[1] })).filter(s => s.path).map(s => ({ ...s, path: decodeURIComponent(s.path) })).filter(s => !/_findings_[a-hjkmnp-z2-9]{5}$/.test(s.path) && s.path !== state.about.check.findings?.service);
-  }
-  const AT_ONCE = 20;
-
-  /** The layers this server has that the reader may see: one of them, or null. */
-  function pickLayer(title) {
-    return new Promise(done => {
-      let answer = null, wait = 0, asked = 0;
-      const q = el("input", { type: "search", autocomplete: "off", dir: "auto", placeholder: tl("Name of a layer"), oninput: () => { clearTimeout(wait); wait = setTimeout(look, 250); } });
-      const found = el("ul.wfFound"), says = el("p.wfHint", { role: "status" }, "Looking for layers…");
-      const box = dialog(title, [field("qcFind", "Search", q), says, found], [closes()], { wide: true });
-      box.addEventListener("close", () => done(answer));
-      async function look() {
-        const mine = ++asked;
-        try {
-          services = services || allServices().catch(e => { services = null; throw e; });
-          const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), fits = (await services).filter(s => words.every(w => `${s.title} ${s.path}`.toLowerCase().includes(w))), some = fits.slice(0, AT_ONCE);
-          const docs = await Promise.all(some.map(s => api(`/rest/services/${s.path.split("/").map(encodeURIComponent).join("/")}/FeatureServer?f=json`).catch(() => null)));
-          if (mine !== asked || !box.open) return;
-          const layers = some.flatMap((s, i) => (docs[i] ? [...Q.list(docs[i].layers).map(l => [l, docs[i].layers.length > 1 || l.name !== s.title]), ...Q.list(docs[i].tables).map(l => [l, true])].filter(([l]) => l.type !== "Group Layer").map(([l, both]) => ({ service: s.path, layer: l.id, name: l.name, in: both ? s.title : null, geometryType: l.geometryType })) : []));
-          const n = layers.length;
-          says.textContent = !n ? tl(words.length ? "No layer matches." : "There is no feature layer here that you may see.") : fits.length > AT_ONCE ? tl("The first {0} layers. Write more of the name to find another.", number(n)) : tl(n === 1 ? "1 layer" : "{0} layers", number(n));
-          found.replaceChildren(...layers.map(l => el("li", {}, el("button", { type: "button", onclick: () => { answer = { service: l.service, layer: l.layer }; names.set(layerUrl(answer), l.name); box.close(); } },
-            el("b", { translate: "no", dir: "auto" }, l.name), " ", el("span.wfHint", {}, { esriGeometryPoint: "Points", esriGeometryMultipoint: "Points", esriGeometryPolyline: "Lines", esriGeometryPolygon: "Areas" }[l.geometryType] || "Table"), l.in && l.in !== l.name ? [" ", el("span.wfHint", { translate: "no" }, tl("in {0}", l.in))] : null))));
-        } catch (e) { if (mine === asked) { says.textContent = reason(e); } }
-      }
-      look();
-    });
-  }
-
   // --------------------------------------------------------------------------------------------- writing a rule
 
-  const same = (a, b) => !!a && !!b && a.service === b.service && Number(a.layer) === Number(b.layer);
   /** The layers the check speaks of already, to be chosen without looking for them. */
   const known = () => rules().flatMap(r => [r.layer, r.against]).filter(Boolean).filter((l, i, all) => all.findIndex(o => same(o, l)) === i);
   const numbers = new Set(["esriFieldTypeSmallInteger", "esriFieldTypeInteger", "esriFieldTypeBigInteger", "esriFieldTypeSingle", "esriFieldTypeDouble"]);
@@ -109,7 +67,6 @@
   async function write(rule) {
     const r = rule ? Q.copy(rule) : { id: Q.idOf(), name: "", kind: "", severity: 2, layer: rules().length ? Q.copy(rules()[rules().length - 1].layer) : null };
     let named = !!rule, touched = false, its = null, theirs1 = null;
-    const load = async ref => { if (!ref) return null; const m = await meta(ref); names.set(layerUrl(ref), m.name); return m; };
     if (!r.layer) { r.layer = await pickLayer("Which layer is the rule about?"); if (!r.layer) return; }
     try { [its, theirs1] = await Promise.all([load(r.layer), load(r.against)]); } catch (e) { went("The layer could not be read: {0}", e); return; }
 
@@ -117,12 +74,9 @@
     const box = dialog(rule ? "Change the rule" : "New rule", body, [closes(), test, go], { wide: true, written: () => touched });
     body.addEventListener("input", () => { touched = true; });
 
-    const own = f => (f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name);
-    const usable = m => (m ? m.fields.filter(f => !["esriFieldTypeGeometry", "esriFieldTypeBlob", "esriFieldTypeRaster", "esriFieldTypeXML"].includes(f.type)) : []);
     // The ids a server gives are never empty and never twice, so nothing is to be asked of them; another layer's may be looked for.
     const ids = ["esriFieldTypeOID", "esriFieldTypeGlobalID"];
     const fieldFor = (m, kind, all) => usable(m).filter(f => (all || !ids.includes(f.type)) && (kind === "range" ? numbers.has(f.type) || f.type === "esriFieldTypeDate" : ["pattern", "length"].includes(kind) ? f.type === "esriFieldTypeString" : true));
-    const fieldNamed = (m, name) => usable(m).find(f => f.name.toLowerCase() === String(name || "").toLowerCase());
     const words = () => Q.sentence(r, tl, { layer: nameOf, field: f => fieldNamed(its, f)?.alias || f });
     function rename() { if (!named && !Q.problem(r) && $("qcName")) { r.name = words().slice(0, 200); $("qcName").value = r.name; } }
     const set = (k, v) => { r[k] = v; touched = true; rename(); tried(null); };
@@ -140,7 +94,8 @@
     }
     const textOf = (id, label, k, hint, attrs = {}) => { const i = el("input", { type: "text", autocomplete: "off", spellcheck: "false", dir: "auto", value: r[k] ?? "", ...attrs, oninput: () => set(k, i.value.trim()) }); return field(id, label, i, hint); };
     /** A condition, with the names it may use at hand. */
-    const conditionOf = (id, label, k, hint, m) => { const box = textOf(id, label, k, hint, { dir: "ltr" }); box.append(el("details.qcNames", {}, el("summary", {}, "The fields by name"), el("p", { translate: "no", dir: "ltr" }, usable(m).map(f => f.name).join(", ")))); return box; };
+    const conditions = new Map();
+    const conditionOf = (id, label, k, hint, m) => { const c = P.condition(id, { label, hint, none: k === "expression" ? "Choose a field" : "Every feature", ref: k === "againstWhere" ? r.against : r.layer }, m, r[k], v => set(k, v || undefined)); conditions.set(id, c); return c.box; };
     const numberOf = (id, label, k, hint) => { const i = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", dir: "ltr", value: r[k] ?? "", oninput: () => set(k, i.value.trim().replace(",", ".")) }); return field(id, label, i, hint); };
     const fieldOf = (id, label, k, m, kind) => { const some = fieldFor(m, kind, k === "againstField" || (r.kind === "related" && k === "field")); return field(id, label, select([["", "Choose a field"], ...some.map(f => [f.name, own(f), true])], fieldNamed(m, r[k])?.name || "", v => set(k, v)), some.length ? null : "The layer has no field of the kind this rule needs."); };
 
@@ -164,8 +119,8 @@
         else if (name === "other") out.push(fieldOf("qcOther", "The other field", "other", its));
         else if (name === "against") out.push(layerField("qcAgainst", "The other layer", r.against, (l, m) => { r.against = l; theirs1 = m; delete r.againstField; rename(); }));
         else if (name === "againstField") { if (r.against) out.push(fieldOf("qcAgainstField", "Field of the other layer", "againstField", theirs1)); }
-        else if (name === "againstWhere") { if (r.against) out.push(conditionOf("qcAgainstWhere", "Only these features of the other layer", "againstWhere", "A condition, for example STATUS = 'open'. Empty: all of them.", theirs1)); }
-        else if (name === "expression") out.push(conditionOf("qcExpression", "What is wrong", "expression", "A condition on the layer's fields, for example SPEED > 50 AND KIND = 'street'.", its));
+        else if (name === "againstWhere") { if (r.against) out.push(conditionOf("qcAgainstWhere", "Only these features of the other layer", "againstWhere", null, theirs1)); }
+        else if (name === "expression") out.push(conditionOf("qcExpression", "What is wrong", "expression", "What holds for a feature that is wrong.", its));
         else if (name === "distance") out.push(numberOf("qcDistance", DISTANCE[r.kind][0], "distance", DISTANCE[r.kind][1]));
       }
       return out;
@@ -182,7 +137,7 @@
         const help = el("textarea", { rows: 2, maxlength: 1000, dir: "auto", oninput: () => { r.help = help.value; } }, r.help || "");
         body.replaceChildren(layer,
           el("div.wfField", {}, el("p.wfChosen", { id: "qcKind" }, el("b", {}, k.name), el("button.wfLink", { type: "button", id: "qcOtherKind", onclick: () => { r.kind = ""; drawRule(); body.querySelector(".qcKinds button")?.focus(); } }, "Choose something else")), el("p.wfHint", {}, k.about)),
-          ...asks(), conditionOf("qcWhere", "Only these features", "where", "A condition, for example STATUS = 'open'. Empty: every feature.", its),
+          ...asks(), conditionOf("qcWhere", "Only these features", "where", null, its),
           field("qcName", "Name of the rule", name), field("qcHelp", "What to do about it", help, "For whoever corrects it. It may be left empty."),
           field("qcSevere", "Severity", select([4, 3, 2, 1].map(n => [String(n), Q.SEVERITY[n]]), String(r.severity || 2), v => { r.severity = Number(v); touched = true; })), el("div", { id: "qcTriedBox", role: "status" }));
         rename();
@@ -193,14 +148,17 @@
     const PLACE = { layer: "qcLayer", field: "qcField", fields: "qcFields", min: "qc-min", max: "qc-max", pattern: "qcForm", compare: "qcCompare", other: "qcOther", against: "qcAgainst", againstField: "qcAgainstField", expression: "qcExpression", where: "qcWhere", againstWhere: "qcAgainstWhere", distance: "qcDistance" };
     function whole() {
       const p = Q.problem(r);
+      const open = [...conditions].filter(([id]) => $(id)).map(([, c]) => c);
+      if (p && p.at === "expression" && conditions.has("qcExpression")) { conditions.get("qcExpression").missing(p.why); return null; }
       if (p) { wrong((p.at === "pattern" && $("qc-pattern")) || $(PLACE[p.at]) || $("qcLayer"), p.why); return null; }
+      if (open.some(c => c.bad())) return null;
       const out = Q.written({ ...r, name: r.name.trim() || words().slice(0, 200) });
       return out;
     }
     function tried(...parts) { const t = $("qcTriedBox"); if (t) t.replaceChildren(...(parts[0] ? [el("div.qcTried", {}, parts)] : [])); }
     async function look(out, only = "") { return api(`${HERE}/try${only}`, { json: out }); }
     /** What the server refuses is said beside the field it is about, where it says which that is. */
-    function refused(e) { const at = $(PLACE[e.at]); if (at) { box.says(""); wrong(at, reason(e)); } else box.says(reason(e), true); }
+    function refused(e) { const at = $(PLACE[e.at]); if (at && conditions.has(at.id) && at.isConnected) { box.says(""); conditions.get(at.id).refused(String(e.message)); } else if (at) { box.says(""); wrong(at, reason(e)); } else box.says(reason(e), true); }
     async function tryOut() {
       const out = whole();
       if (!out || test.getAttribute("aria-disabled") === "true") return;
@@ -235,46 +193,19 @@
 
   // --------------------------------------------------------------------------------------------- when, for whom, and where
 
-  const DAYS = () => Array.from({ length: 7 }, (_, i) => [String(i + 1), new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + i)))]);
-  function whenSaid(s) { const day = s.every === "week" ? DAYS()[s.on - 1][1] : s.on; return s.every === "day" ? tl("Every day at {0}", s.at) : s.every === "week" ? tl("Every week on {0} at {1}", day, s.at) : tl("Every month on day {0} at {1}", day, s.at); }
-
   function sets() {
     const c = state.about.check, may = state.about.edits, runsAs = state.about.runsAs;
     const panel = (id, title, ...kids) => el("section.wfPanel", { "aria-labelledby": id }, el("h3", { id }, title), kids);
     const given = c.assign ? tl("New findings are given to {0}.", person(c.assign)) : tl("New findings are given to nobody at first.");
     return el("div.qcSets", {},
       panel("qcWhenHead", "When it runs", el("p", { translate: "no" }, c.schedule ? whenSaid(c.schedule) : tl("Only when somebody runs it.")), state.about.next ? el("p.wfHint", { translate: "no" }, tl("Next run {0}.", clock(state.about.next))) : null,
-        el("p.wfHint", { translate: "no" }, runsAs ? tl("It reads the layers with the rights of {0}, who saved it last.", runsAs) : tl("It is not known with whose rights it runs. Save it again.")), may ? el("button", { type: "button", id: "qcWhen", onclick: schedule }, "Change…") : null),
+        el("p.wfHint", { translate: "no" }, runsAs ? tl("It reads the layers with the rights of {0}, who saved it last.", runsAs) : tl("It is not known with whose rights it runs. Save it again.")), may ? el("button", { type: "button", id: "qcWhen", onclick: when }, "Change…") : null),
       panel("qcWhomHead", "Who corrects them", el("p", { translate: "no" }, given), c.assign && c.dueDays ? el("p.wfHint", { translate: "no" }, tl(c.dueDays === 1 ? "They are due a day after they are found." : "They are due {0} days after they are found.", number(c.dueDays))) : null, may ? el("button", { type: "button", id: "qcWhom", onclick: people }, "Change…") : null),
       panel("qcKeptHead", "Where they are kept", c.findings ? [el("p", {}, "The findings are features of a layer, and tasks of a map that opens in Graticula Field."), el("p.wfRow", {}, c.map ? el("a", { href: `/studio/webmap.html?id=${encodeURIComponent(c.map)}` }, "Open the map") : null, c.map ? el("a", { href: `/studio/item/${encodeURIComponent(c.map)}` }, "Details of the map") : null), el("div", { id: "qcShare" })] : el("p", {}, "The first run makes a layer and a map for them.")));
   }
   const person = name => P.people().find(p => p.code === name)?.name || Q.list(state.about.check.people).find(p => p.username === name)?.label || name;
 
-  function schedule() {
-    const s = Q.copy(state.about.check.schedule || { every: "", at: "02:00", on: 1 }), zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    const at = el("input", { type: "time", value: s.at || "02:00", required: true }), on = el("div"), rest = el("div", {}, on, field("qcAt", "At", at, tl("In the time of {0}.", s.zone || zone)));
-    const which = select([["", "Only when somebody runs it"], ["day", "Every day"], ["week", "Every week"], ["month", "Every month"]], s.every, v => { s.every = v; s.on = 1; days(); });
-    function days() {
-      rest.hidden = !s.every;
-      on.replaceChildren(...(s.every === "week" ? [field("qcOn", "Day of the week", select(DAYS().map(([v, w]) => [v, w, true]), String(s.on), v => { s.on = Number(v); }))] : s.every === "month" ? [field("qcOn", "Day of the month", select(Array.from({ length: 28 }, (_, i) => [String(i + 1), number(i + 1), true]), String(s.on), v => { s.on = Number(v); }))] : []));
-    }
-    days();
-    const box = dialog("When it runs", [field("qcEvery", "It runs", which), rest], [closes(), saves(async () => {
-      if (s.every && !/^\d\d:\d\d$/.test(at.value)) { wrong(at, "Write a time."); return false; }
-      await change(c => { if (s.every) c.schedule = { every: s.every, at: at.value, on: Number(s.on) || 1, zone: s.zone || zone }; else delete c.schedule; });
-      return true;
-    }, () => box, "qcWhen")]);
-  }
-  /** A dialog's own Save: what is refused is said in it and nothing is lost. */
-  function saves(go, box, back) {
-    const b = el("button.primary", { type: "button", onclick: async () => {
-      if (b.getAttribute("aria-disabled") === "true") return;
-      b.setAttribute("aria-disabled", "true"); box().says("Saving…");
-      try { if (await go()) { box().close(); draw(); $(back)?.focus(); heard(tl("It is saved.")); return; } box().says(""); } catch (e) { box().says(reason(e), true); }
-      b.removeAttribute("aria-disabled");
-    } }, "Save");
-    return b;
-  }
+  const when = () => schedule(state.about.check.schedule, { title: "When it runs", ask: "It runs", never: "Only when somebody runs it" }, s => change(c => { if (s) c.schedule = s; else delete c.schedule; }), "qcWhen");
 
   /** Who can be given findings, and whom a new one is given to. */
   async function people() {

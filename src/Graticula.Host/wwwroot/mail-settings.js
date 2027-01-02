@@ -10,7 +10,7 @@
   /** What the form says, as the server reads it. `password` only when it was typed, or taken away. */
   function nfRequest(f) {
     const sent = { enabled: f.enabled, host: f.host.trim(), port: Number(f.port) || 0, security: f.security, user: f.user.trim(), from: f.from.trim(), fromName: f.fromName.trim(),
-      address: f.address.trim(), reset: f.reset };
+      address: f.address.trim(), reset: f.reset, outside: f.outside };
     if (!sent.user) sent.password = ""; else if (f.password) sent.password = f.password;
     return sent;
   }
@@ -30,7 +30,7 @@
 
   let held = null;
   const form = () => ({ enabled: $("nfOn").checked, host: $("nfHost").value, port: $("nfPort").value, security: $("nfSecurity").value, user: $("nfUser").value, password: $("nfPassword").value,
-    from: $("nfFrom").value, fromName: $("nfFromName").value, address: $("nfAddress").value, reset: $("nfReset").checked });
+    from: $("nfFrom").value, fromName: $("nfFromName").value, address: $("nfAddress").value, reset: $("nfReset").checked, outside: $("nfOutside").checked });
 
   function fill(s) {
     held = s;
@@ -38,7 +38,7 @@
     $("nfHost").value = s.host || ""; $("nfSecurity").value = s.security; $("nfPort").value = s.port || NF_PORTS[s.security];
     $("nfUser").value = s.user || ""; $("nfPassword").value = "";
     $("nfPassword").placeholder = s.hasPassword ? tl("Kept. Type a new one to replace it.") : "";
-    $("nfFrom").value = s.from || ""; $("nfFromName").value = s.fromName || ""; $("nfAddress").value = s.address || location.origin; $("nfReset").checked = s.reset;
+    $("nfFrom").value = s.from || ""; $("nfFromName").value = s.fromName || ""; $("nfAddress").value = s.address || location.origin; $("nfReset").checked = s.reset; $("nfOutside").checked = s.outside;
     if (!$("nfTestTo").value && whoNow?.email) $("nfTestTo").value = whoNow.email;
     draw();
   }
@@ -58,7 +58,7 @@
     sentList();
   }
 
-  const PURPOSE = { reset: "New password", invite: "Invitation", verify: "Address confirmation", notification: "Notifications" };
+  const PURPOSE = { reset: "New password", invite: "Invitation", verify: "Address confirmation", notification: "Notifications", report: "Report" };
   const STATUS = { sent: "E-mail sent", pending: "Waiting", failed: "Not sent" };
 
   async function sentList() {
@@ -72,7 +72,7 @@
       cell(at.format(new Date(m.created)), true);
       const status = cell(STATUS[m.status] || m.status);
       if (m.error) { const why = document.createElement("span"); why.className = "hint"; put(why, own(m.error)); status.append(why); }
-      cell(m.member || "", true); cell(PURPOSE[m.purpose] || m.purpose);
+      if (m.member || m.purpose !== "report") cell(m.member || "", true); else cell("Outside address"); cell(PURPOSE[m.purpose] || m.purpose);
       return tr;
     }));
   }

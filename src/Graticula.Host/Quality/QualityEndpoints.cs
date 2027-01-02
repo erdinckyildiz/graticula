@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Geometries;
+using Graticula.Host.Runs;
 using Graticula.Platform.Catalog;
 using Graticula.Platform.Identity;
 using Microsoft.AspNetCore.Builder;
@@ -77,7 +78,7 @@ internal static class QualityEndpoints
                 || LayerAccess.GroupConfersEditing(item.Sharing, current.Authorization, item.SharedWith), null);
     }
 
-    private static object Say(QualityRun run) => new
+    private static object Say(ItemRun run) => new
     {
         id = run.Id,
         state = run.State,
@@ -100,7 +101,7 @@ internal static class QualityEndpoints
 
         byte[] content = await context.RequestServices.GetRequiredService<IDocumentStore>().ContentAsync(id, cancellation).ConfigureAwait(false) ?? [];
         (string Name, DateTimeOffset? Next)? author = await store.AuthorAsync(id, QualityDesk.Hash(content), cancellation).ConfigureAwait(false);
-        IReadOnlyList<QualityRun> last = await store.RunsAsync(id, 1, cancellation).ConfigureAwait(false);
+        IReadOnlyList<ItemRun> last = await store.RunsAsync(id, 1, cancellation).ConfigureAwait(false);
 
         return Results.Json(new
         {
