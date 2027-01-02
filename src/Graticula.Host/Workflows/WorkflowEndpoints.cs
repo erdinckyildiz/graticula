@@ -310,6 +310,9 @@ internal static class WorkflowEndpoints
     }
 
     /// <summary>What waits on the caller, of every workflow they may open.</summary>
+    /// <summary>The most jobs that are answered whole in one list.</summary>
+    private const int MostWhole = 200;
+
     private static async Task<IResult> WorkAsync(HttpContext context, CancellationToken cancellation)
     {
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
@@ -326,6 +329,8 @@ internal static class WorkflowEndpoints
             Query(context, null, [.. keys, "!"]) with { Statuses = ["open"], Skip = 0, Take = 500 }, cancellation).ConfigureAwait(false);
         Dictionary<string, WorkflowCaller?> seen = new(StringComparer.Ordinal);
         List<object> jobs = [];
+        // ADR-401: a phone keeps what it may need where there is no connection, so it asks for its steps' jobs whole and at once.
+        bool full = context.Request.Query["full"] == "true";
 
         foreach (WorkflowJob job in page.Jobs)
         {
@@ -334,7 +339,16 @@ internal static class WorkflowEndpoints
                 caller = seen[job.Item] = (await CallerAsync(context, job.Item, cancellation).ConfigureAwait(false)).Caller;
             }
 
-            if (caller is not null && (caller.Manages || WorkflowEngine.WaitsOn(WorkflowDefinition.Snapshot(job.Template), job.State).Intersect(keys).Any()))
+            if (full)
+            {
+                WorkflowTemplate template = WorkflowDefinition.Snapshot(job.Template);
+
+                if (caller is not null && jobs.Count < MostWhole && job.State.At.Any(a => a.State == "active" && Mine(caller, template, job.State, a)))
+                {
+                    jobs.Add(new { item = job.Item, workflow = caller.Item.Title, job = await WholeAsync(context, job, caller, cancellation).ConfigureAwait(false) });
+                }
+            }
+            else if (caller is not null && (caller.Manages || WorkflowEngine.WaitsOn(WorkflowDefinition.Snapshot(job.Template), job.State).Intersect(keys).Any()))
             {
                 jobs.Add(Line(job, caller, caller.Item.Title));
             }

@@ -89,7 +89,7 @@ class Store(context: Context) {
     /** Whether the server has taken a part of it. */
     fun arrived(k: Kept): Boolean {
         val editing = k.json.optJSONObject("answers")?.has("editing") == true
-        return (k.json.optJSONObject("attached")?.length() ?: 0) > 0 || (k.json.optJSONObject("done")?.length() ?: 0) > (if (editing) 1 else 0)
+        return (k.json.optJSONObject("attached")?.length() ?: 0) > 0 || (k.json.optJSONObject("done")?.length() ?: 0) > k.json.optInt("given", if (editing) 1 else 0)
     }
 
     fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } }; File(root, "list.json").delete() }

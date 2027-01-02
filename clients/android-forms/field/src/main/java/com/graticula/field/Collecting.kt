@@ -14,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The map to open, and the draft it is opened to finish. */
-data class OpenMap(val item: MapItem, val draft: String? = null)
+data class OpenMap(val item: MapItem, val draft: String? = null, /** What the map is opened to show: a task's place. */ val task: Task? = null)
 
 /** One thing "Add" offers: a Graticula form that fills this layer, or one of the layer's own templates (ADR-399 §5.3). */
 data class Offer(val layer: LayerInfo, val name: String, val form: FormDoc?, val template: String?) {
@@ -32,6 +32,8 @@ object Collecting {
     /** The same layer written two ways, with the server's address and without it. */
     fun sameLayer(a: String, b: String) = path(a) == path(b)
     private fun path(url: String) = url.substringBefore('?').trimEnd('/').let { if ("/rest/services/" in it) it.substringAfter("/rest/services/") else it }.lowercase()
+    /** What tells one layer of a server from the next, however its address is written. */
+    fun layerPath(url: String) = path(url)
     private fun service(url: String) = path(url).let { p -> Regex("/(featureserver)(/\\d+)?$").replace(p, "/featureserver") }
 
     /** A layer's id is its author's text; in a file's name it is only letters, digits and dashes. */
@@ -116,9 +118,10 @@ object Collecting {
     }
 
     /** What giving a record up would undo. */
-    enum class Kind { NEW, CHANGE, MOVE, DELETION, REVISION }
+    enum class Kind { NEW, CHANGE, MOVE, DELETION, REVISION, /** A task done, taken or given back: undone, it waits as it did. */ TASK }
     fun kind(r: JSONObject, revision: Boolean): Kind = when {
         revision -> Kind.REVISION
+        r.has("task") || r.has("forTask") -> Kind.TASK
         r.optBoolean("deletes") -> Kind.DELETION
         r.has("editing") || r.optJSONObject("answers")?.has("editing") == true -> Kind.CHANGE
         !r.has("answers") && r.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true -> Kind.MOVE

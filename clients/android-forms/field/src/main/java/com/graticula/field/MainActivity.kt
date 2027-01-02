@@ -83,6 +83,11 @@ class MainActivity : ComponentActivity() {
     /** Counts sign-ins, so that what was refused is asked for again. */
     var signIns by mutableIntStateOf(0)
     var tab by mutableStateOf(Tab.MAPS)
+    /** The task on the screen, and the address of one that a notification asked for and that is still to be found. */
+    var task by mutableStateOf<Task?>(null)
+    var wanted by mutableStateOf<String?>(null)
+    /** What is to be said on the home screen once it is there. */
+    var said by mutableStateOf<String?>(null)
     /** The map on the screen, and the draft it is opened to finish. */
     var open by mutableStateOf<OpenMap?>(null)
 
@@ -94,9 +99,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             GraticulaTheme {
                 SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !signedIn }
-                val map = open
+                val map = open; val doing = task
                 if (signedIn && map != null) androidx.compose.runtime.key(map) { MapScreen(this, map) }
-                else if (signedIn) HomeScreen(this, leave = { launch { app.signOut(); tab = Tab.MAPS; signedIn = false } })
+                else if (signedIn && doing != null) androidx.compose.runtime.key(doing.key) { TaskScreen(this, doing) }
+                else if (signedIn) HomeScreen(this, leave = { launch { app.signOut(); tab = Tab.MAPS; task = null; wanted = null; signedIn = false } })
                 else WelcomeScreen(
                     app.account, app.api, "Field", t("Open your organization's maps, collect data on them and share where you are."), signingIn, signInError,
                     clearError = { signInError = null }, launch = ::launch, openBrowser = ::openBrowser,
@@ -105,12 +111,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); front++; app.news.start() }
+    override fun onResume() { super.onResume(); front++; app.news.start(); if (signedIn) launch { runCatching { app.refreshTasks() } } }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
     /** The browser returning from the organisation's sign-in page. */
     private fun handle(intent: Intent?) {
+        intent?.getStringExtra("task")?.let { link -> intent.removeExtra("task"); wanted = link; tab = Tab.TASKS; open = null; task = null }
         val uri = intent?.data ?: return
         if (uri.scheme != "graticula-field") return
         // Once: the same intent comes back when the screen is made again.

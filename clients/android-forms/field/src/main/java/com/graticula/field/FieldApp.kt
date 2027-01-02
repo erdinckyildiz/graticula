@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -48,6 +49,67 @@ class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIR
         val a = get("$portal/sharing/rest/search?" + form("q" to "type:\"Web Map\"", "num" to "100", "sortField" to "modified", "sortOrder" to "desc", "f" to "json")).getJSONArray("results")
         return (0 until a.length()).map { a.getJSONObject(it) }
             .filter { o -> o.optString("type") == "Web Map" && o.optJSONArray("typeKeywords").toStrings().none { it == "CollectorDisabled" || it == "FieldMapsDisabled" } }.map(MapItem::of)
+    }
+
+    // ------------------------------------------------------------------------------------------------ tasks (ADR-401)
+
+    /** What waits for the person: their steps of workflows, and the tasks of the maps that have them. [left] names the maps that could not be read. */
+    suspend fun tasks(me: String, left: MutableList<String> = ArrayList()): List<Task> = kotlinx.coroutines.coroutineScope {
+        val jobs = async { rows("$portal/content/workflows/work?full=true", "jobs").flatMap { if (it.has("job")) Tasks.ofJob(it) else emptyList() } }
+        val maps = rows("$portal/sharing/rest/search?" + form("q" to "type:\"Web Map\" AND typekeywords:\"Tasks\"", "num" to "100", "f" to "json"), "results").filter { o -> o.optJSONArray("typeKeywords").toStrings().any { it == "Tasks" } }.map(MapItem::of)
+        val rows = maps.map { m -> async { try { mapTasks(m, me) } catch (e: Refused) { if (e.code in listOf(401, 498, 499)) throw e; synchronized(left) { left.add(m.title) }; emptyList() } catch (e: org.json.JSONException) { synchronized(left) { left.add(m.title) }; emptyList() } } }
+        Tasks.once(jobs.await() + rows.flatMap { it.await() })
+    }
+
+    /** A list of an answer; none where this server has no such thing, or the person no right to it. */
+    private suspend fun rows(url: String, name: String): List<JSONObject> = try { get(url).optJSONArray(name).let { a -> if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) } } } catch (e: Refused) { if (e.code == 404 || e.code == 403) emptyList() else throw e }
+
+    private suspend fun mapTasks(map: MapItem, me: String): List<Task> {
+        val item = "$portal/sharing/rest/content/items/${map.id}"
+        val said = try { get("$item/resources/tasks-configuration.json") } catch (e: Refused) { if (e.code == 404 || e.code == 400) return emptyList() else throw e }
+        val op = operational(get("$item/data?f=json").optJSONArray("operationalLayers")).firstOrNull { it.optString("id") == said.optString("layerId") } ?: return emptyList()
+        val url = op.optString("url").trimEnd('/').let { if (it.endsWith("FeatureServer", true)) "$it/${op.optInt("layerId")}" else it }
+        // Another server's layer is not read with this organisation's sign-in.
+        if (url.isEmpty() || !own(absolute(url))) return emptyList()
+        val layer = Tasks.layer(map, said, op, url, get(absolute(url) + "?f=json")) ?: return emptyList()
+        val a = post(absolute(url) + "/query", form("f" to "json", "where" to layer.query(me), "outFields" to "*", "returnGeometry" to "true", "outSR" to "4326", "resultRecordCount" to "500")).optJSONArray("features") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { Tasks.ofRow(layer, a.getJSONObject(it), me) }
+    }
+
+    private fun operational(a: org.json.JSONArray?): List<JSONObject> = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }.flatMap { listOf(it) + operational(it.optJSONArray("layers")) }
+
+    private fun job(task: JSONObject) = "$portal/content/workflows/${task.getString("item")}/jobs/${task.getString("id")}"
+
+    /** Takes a step that several may do, or gives it back. */
+    suspend fun move(t: Task, move: String) = said { postJson("${job(t.raw)}/steps/${t.raw.getString("step")}/$move", JSONObject()) }
+
+    /** Words the server says of a step, in the person's language where the app knows them. */
+    private suspend fun <T> said(ask: suspend () -> T): T = try { ask() } catch (e: Refused) { throw Refused(Regex("^(.+) has taken this step\\.$").find(e.message ?: "")?.let { t("{0} has taken this step.", it.groupValues[1]) } ?: t(e.message ?: ""), e.code) }
+
+    /**
+     * A step done on the phone, sent: what was entered, then the photos, the comment, and that it is done. Each part that arrived is
+     * remembered, so that one cut off goes on from there; and a job that is no longer at the step is not written to.
+     */
+    suspend fun sendStep(record: JSONObject, save: () -> Unit) = said {
+        val task = record.getJSONObject("task"); val url = job(task); val me = account.username ?: ""
+        val attached = record.optJSONObject("attached") ?: JSONObject().also { record.put("attached", it) }
+        fun step(j: JSONObject) = j.optJSONArray("at").let { a -> if (a == null) null else (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("step") == task.getString("step") && it.optString("state") == "active" } }
+        fun over(j: JSONObject) = Tasks.done(j, task.optString("name"), me, task.optLong("since"))
+        val job = get(url); val at = step(job)
+        if (at == null || at.optLong("since") != task.optLong("since", at.optLong("since"))) { if (over(job)) return@said; throw Refused("The job is no longer at that step: somebody may have finished it.", 409) }
+        if (job.optString("status") == "held") throw Refused("The job is on hold: resume it first.", 409)
+        if (!at.optBoolean("does")) throw Refused(if (at.isNull("taken")) "This step is not yours to do." else at.getString("taken") + " has taken this step.", 403)
+        val fields = task.optJSONObject("fields")
+        if ((fields?.length() ?: 0) > 0 || task.has("location")) postJson(url, JSONObject().put("fields", fields).put("location", task.opt("location")))
+        val files = record.optJSONArray("attachments") ?: org.json.JSONArray()
+        val there = job.optJSONArray("files").let { a -> if (a == null) emptySet() else (0 until a.length()).map { a.getJSONObject(it).optString("name") }.toSet() }
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i); val name = Tasks.fileName(f)
+            if (attached.has(name) || name in there) continue
+            upload("$url/files", null, java.io.File(f.getString("path")), name, f.getString("type"), "file"); attached.put(name, true); save()
+        }
+        task.optStringOrNull("comment")?.let { if (!attached.has("comment")) { postJson("$url/comments", JSONObject().put("text", it)); attached.put("comment", true); save() } }
+        try { postJson("$url/steps/${task.getString("step")}/finish", JSONObject().put("answer", task.opt("answer"))) } catch (e: Refused) { if (e.code != 409 || !over(get(url))) throw e }
     }
 
     suspend fun thumbnail(item: MapItem): ByteArray? = item.thumbnail?.let { bytes("$portal/sharing/rest/content/items/${item.id}/info/" + it.split('/').joinToString("/") { p -> enc(p).replace("+", "%20") }) }
@@ -108,7 +170,7 @@ class FieldApp : Application(), HasNews {
         Words.app = Strings.languages.mapValues { (l, words) -> com.graticula.forms.Strings.languages[l].orEmpty() + words }
         account = Account(this)
         api = FieldApi(account)
-        news = News(this, account, api)
+        news = FieldNews(this, account, api)
         queue = StoredQueue(this)
         store = Store(this)
         // Sharing that was on when the app was ended is over: it is never started again by itself.
@@ -149,7 +211,7 @@ class FieldApp : Application(), HasNews {
     fun release() { open.clear(); if (waiting().any { !held(it) && it.message.isEmpty() }) scope.launch { deliverAll() }; collectedChanged() }
 
     /** Never sent without the person's name: a layer open to everyone would take it from nobody. */
-    private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); api.send(k.json) { store.save(k) } }
+    private suspend fun deliver(k: Store.Kept) { if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498); if (k.json.optJSONObject("task")?.optString("kind") == "job") api.sendStep(k.json) { store.save(k) } else api.send(k.json) { store.save(k) }; if (k.json.has("task")) sent = true }
     private fun ended(e: Refused) = e.code == 498 || e.code == 499 || e.code == 401 || !account.signedIn
 
     /** Sends one that was just kept. Without a connection or a sign-in it waits, and [Offline] says so. */
@@ -175,8 +237,45 @@ class FieldApp : Application(), HasNews {
             }
             true
         } catch (e: Offline) { LateService.ask(this, LateService.COLLECTED); false }
-        finally { collectedChanged() }
+        finally { if (sent) scope.launch { tasksAfterSending() }; collectedChanged() }
     }
+
+    // --------------------------------------------------------------------------------------------------- tasks (ADR-401)
+
+    /** What waited for the person when the server was last asked, and when that was. */
+    data class Waiting(val all: List<Task> = emptyList(), val at: Long = 0, /** The maps whose tasks could not be read. */ val left: List<String> = emptyList())
+    private val tasksFile by lazy { java.io.File(filesDir, "tasks.json") }
+    private val tasksNow by lazy { MutableStateFlow(readTasks()) }
+    val tasks: StateFlow<Waiting> get() = tasksNow
+    private val asking = Mutex()
+    /** Whether a task was sent since the list was read: then it is read again. */
+    @Volatile private var sent = false
+
+    private fun readTasks(): Waiting = runCatching { JSONObject(tasksFile.readText()).let { o -> if (o.optString("who") != person) Waiting() else Waiting(o.getJSONArray("all").let { a -> (0 until a.length()).map { Task(a.getJSONObject(it)) } }, o.optLong("at")) } }.getOrDefault(Waiting())
+
+    /** Asks for the tasks again. What is there stays when they cannot be read. */
+    suspend fun refreshTasks() = asking.withLock {
+        val me = account.username ?: return@withLock
+        if (!account.signedIn) throw Refused(t("Your sign-in has ended. Sign in again."), 498)
+        val left = ArrayList<String>(); val whose = person
+        sent = false
+        val all = withContext(Dispatchers.IO) { api.tasks(me, left) }
+        if (person != whose) return@withLock
+        val now = Waiting(all, System.currentTimeMillis(), left)
+        withContext(Dispatchers.IO) { tasksFile.writeText(JSONObject().put("who", whose).put("at", now.at).put("all", org.json.JSONArray(all.map { it.raw })).toString()) }
+        tasksNow.value = now
+    }
+
+    /** The tasks as they are once what waits here is sent. */
+    fun tasksNow(): List<Task> = Tasks.overlaid(tasks.value.all, waiting().map { it.json })
+
+    /** What was sent changed them. */
+    suspend fun tasksAfterSending() { if (sent) runCatching { refreshTasks() } }
+
+    /** The map that was last open, to show a place on where the task names none. */
+    var lastMap: MapItem?
+        get() = prefs.getString("lastMap", null)?.let { runCatching { MapItem.of(JSONObject(it)) }.getOrNull() }
+        set(v) { prefs.edit().putString("lastMap", v?.json()?.toString()).apply() }
 
     private val mapsFile by lazy { java.io.File(filesDir, "maps.json") }
 
@@ -273,12 +372,20 @@ class FieldApp : Application(), HasNews {
         queue.clear()
         prefs.edit().clear().apply()
         LateService.cancel(this)
-        mapsFile.delete(); store.keepList(emptyList()); java.io.File(cacheDir, "seen").deleteRecursively()
+        mapsFile.delete(); tasksFile.delete(); tasksNow.value = Waiting(); store.keepList(emptyList()); java.io.File(cacheDir, "seen").deleteRecursively()
         account.signOut()
         now.value = Sharing()
     }
 
     fun seen() { prefs.edit().remove("interrupted").apply(); now.update { it.copy(interrupted = 0) } }
+}
+
+/** A notification about a task opens it in the app; any other opens its page. */
+class FieldNews(private val context: Context, account: Account, api: FieldApi) : News(context, account, api) {
+    override fun open(from: android.app.Activity, kind: String, link: String) {
+        if (!Tasks.concerns(link)) return super.open(from, kind, link)
+        from.startActivity(android.content.Intent(context, MainActivity::class.java).putExtra("task", link).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }
 
 /** Sends, once there is a connection, what was on the phone when sharing ended, and that it ended; and, as its other job, what was collected. */

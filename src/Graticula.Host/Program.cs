@@ -1581,6 +1581,7 @@ public static class Program
             // ADR-266: an edit that kept something tells the service's webhooks.
             WebhookRaiser webhooks = app.Services.GetRequiredService<WebhookRaiser>();
             Notifications.Notifier notifier = app.Services.GetRequiredService<Notifications.Notifier>();
+            notifier.Rows = app.Services.GetRequiredService<LayerConnections>().SourceFor;
             app.Services.GetRequiredService<LayerConnections>().Edited = async (layer, outcome, began, cancellation) =>
             {
                 await webhooks.RaiseAsync(layer, outcome, began, cancellation).ConfigureAwait(false);

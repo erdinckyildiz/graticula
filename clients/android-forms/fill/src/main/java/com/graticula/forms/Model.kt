@@ -20,7 +20,10 @@ data class Group(
     val body: List<FormNode>,
     val parameters: Map<String, String> = emptyMap(),
     val repeatCount: String? = null,
-) : FormNode()
+) : FormNode() {
+    /** A repeat that has no item until one is added, which XLSForm has no word for: a photo nobody has to take. */
+    val startsEmpty: Boolean get() = parameters["none"] == "true"
+}
 
 data class Question(
     override val name: String,

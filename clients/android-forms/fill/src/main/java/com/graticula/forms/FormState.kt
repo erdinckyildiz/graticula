@@ -91,7 +91,7 @@ class FormState(val form: FormDoc, val language: String, private val username: S
                 }
                 is Group -> if (n.repeat) {
                     // A repeat_count's items are made by the count (recompute), as fill.js makes them.
-                    inst.repeats[n.name] = if (n.repeatCount != null) mutableListOf() else mutableListOf(Instance(n, inst).also { prepare(it) })
+                    inst.repeats[n.name] = if (n.repeatCount != null || n.startsEmpty) mutableListOf() else mutableListOf(Instance(n, inst).also { prepare(it) })
                 } else walk(n.body)
             }
         }
@@ -440,7 +440,7 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             fun groups(nodes: List<FormNode>): List<Group> = nodes.flatMap { n -> if (n is Group) (if (n.repeat) listOf(n) else groups(n.body)) else emptyList() }
             groups(inst.group.body).forEach { g ->
                 val arr = reps.optJSONArray(g.name)
-                inst.repeats[g.name] = if (arr == null) (if (g.repeatCount != null) mutableListOf() else mutableListOf(Instance(g, inst).also { prepare(it) }))
+                inst.repeats[g.name] = if (arr == null) (if (g.repeatCount != null || g.startsEmpty) mutableListOf() else mutableListOf(Instance(g, inst).also { prepare(it) }))
                 else (0 until arr.length()).map { i -> val c = arr.getJSONObject(i); Instance(g, inst, c.getString("id")).also { into(it, c) } }.toMutableList()
             }
         }

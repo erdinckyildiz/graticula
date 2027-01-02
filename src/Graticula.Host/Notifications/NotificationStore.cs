@@ -114,6 +114,33 @@ internal sealed class NotificationStore(NpgsqlDataSource root)
              or exists (select 1 from sharing_group_member m where m.principal_id = p.id and m.group_id = any(@groups)))
             """, item, kind, subject, data, link, 1, except, [("names", names), ("groups", groups)], cancellation);
 
+    /// <summary>
+    /// Tells the one a task is assigned to, once: the same task edited again is no news to them. Whoever had it before has nothing left to
+    /// read, and is told again should it come back to them.
+    /// </summary>
+    public async Task AssignedAsync(Guid item, string who, string subject, JsonObject data, string link, string? except, CancellationToken cancellation)
+    {
+        await using (NpgsqlCommand others = Command(
+            "delete from notification n using principal p where p.id = n.principal_id and n.kind = @kind and n.subject = @subject and lower(p.name) <> lower(@who)",
+            ("kind", NotificationKinds.Task), ("subject", subject), ("who", who)))
+        {
+            await others.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
+        }
+
+        await TellAsync(
+            """
+            (lower(p.name) = lower(@who) and p.tenant_id = i.tenant_id
+             and not exists (select 1 from notification t where t.principal_id = p.id and t.kind = @kind and t.subject = @subject))
+            """, item, NotificationKinds.Task, subject, data, link, 1, except, [("who", who)], cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Takes back tasks that wait on nobody any more: done, deleted or given back.</summary>
+    public async Task OverAsync(string kind, string[] subjects, CancellationToken cancellation)
+    {
+        await using NpgsqlCommand command = Command("delete from notification where kind = @kind and subject = any(@subjects)", ("kind", kind), ("subjects", subjects));
+        await command.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
+    }
+
     /// <summary>Tells whoever follows an item, and its owner where asked.</summary>
     public Task<int> TellFollowersAsync(
         Guid item, bool owner, string kind, string subject, JsonObject data, string link, int count, string? except, CancellationToken cancellation) =>

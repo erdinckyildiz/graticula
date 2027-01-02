@@ -35,6 +35,7 @@
   const line = (color, width, lineDash) => new ol.style.Stroke({ color, width, lineDash }), fill = color => new ol.style.Fill({ color });
   const dot = (radius, color, edge, width) => new ol.style.Circle({ radius, fill: fill(color), stroke: line(edge, width) });
   const lit = over(1000, new ol.style.Style({ stroke: line("#00b7ff", 5), fill: fill("rgba(0,183,255,.15)"), image: new ol.style.Circle({ radius: 13, stroke: line("#00b7ff", 4) }) }));
+  const asked = over(995, new ol.style.Style({ stroke: line("#b3261e", 5), fill: fill("rgba(179,38,30,.15)"), image: dot(10, "#b3261e", "#fff", 3) }));
   const waiting = over(990, new ol.style.Style({ stroke: line("#b45309", 4, [8, 6]), fill: fill("rgba(180,83,9,.15)"), image: dot(8, "#f59e0b", "#7c2d12", 2) }));
   const here = over(1100, f => (f.get("ring") ? new ol.style.Style({ fill: fill("rgba(21,101,216,.13)"), stroke: line("rgba(21,101,216,.45)", 1) }) : new ol.style.Style({ image: dot(8, f.get("stale") ? "#7a8494" : "#1565d8", "#fff", 3) })));
   const sketch = over(1050, f => {
@@ -190,6 +191,12 @@
     go({ lon, lat, zoom }) { const v = map.getView(); v.animate({ center: point(lon, lat), ...(zoom && v.getZoom() < zoom ? { zoom } : {}), duration: 300 }); return {}; },
     /** The place under the cross. */
     centre() { const [lon, lat] = ol.proj.toLonLat(map.getView().getCenter()); return { lon, lat, zoom: map.getView().getZoom() }; },
+    /** A task's place, drawn and gone to. */
+    place({ shape: g }) {
+      asked.clear(); asked.addFeature(shape(g));
+      map.getView().fit(asked.getExtent(), { padding: [60, 60, 60, 60], maxZoom: 17 });
+      return {};
+    },
     me({ lon, lat, accuracy, stale }) {
       here.clear();
       if (lon === undefined) return {};

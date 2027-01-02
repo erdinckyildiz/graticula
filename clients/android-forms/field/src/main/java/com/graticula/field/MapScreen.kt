@@ -273,6 +273,8 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
         com.graticula.forms.Vertices.parse(now).firstOrNull()?.let { quietly("go", JSONObject().put("lon", it.lon).put("lat", it.lat).put("zoom", 17)) }
     }
 
+    // The place this map was opened to show.
+    LaunchedEffect(host.state) { if (host.state == MapHost.State.Ready) { app.lastMap = open.item; open.task?.shape?.let { s -> runCatching { host.call("place", JSONObject().put("shape", s)) } } } }
     // The draft this map was opened to finish.
     LaunchedEffect(Unit) { open.draft?.let { resume(it) } }
 

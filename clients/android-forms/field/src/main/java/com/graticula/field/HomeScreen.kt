@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.*
 import com.graticula.mobile.OutlinedButton
 import androidx.compose.ui.draw.alpha
@@ -46,7 +47,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-enum class Tab(val word: String, val icon: ImageVector) { MAPS("Maps", Icons.Outlined.Map), COLLECTED("Collected", Icons.Outlined.Inbox), SHARING("Location", Icons.Outlined.LocationOn) }
+enum class Tab(val word: String, val icon: ImageVector) { MAPS("Maps", Icons.Outlined.Map), TASKS("Tasks", Icons.Outlined.TaskAlt), COLLECTED("Collected", Icons.Outlined.Inbox), SHARING("Location", Icons.Outlined.LocationOn) }
 
 fun moment(at: Long): String = latinDigits(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at)))
 
@@ -58,15 +59,20 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
     val tick by app.collected.collectAsStateWithLifecycle()
     val waiting = remember(tick, at.front) { app.waiting().size }
     val refused = remember(tick, at.front) { app.waiting().count { it.message.isNotEmpty() } }
+    val all by app.tasks.collectAsStateWithLifecycle()
+    val mine = remember(all, tick, at.front) { app.tasksNow().count { it.mine } }
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(at.said) { at.said?.let { at.said = null; snack.showSnackbar(it) } }
     var menu by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     BackHandler(enabled = at.tab != Tab.MAPS) { at.tab = Tab.MAPS }
 
     Scaffold(
         containerColor = Page,
+        snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text(when (at.tab) { Tab.MAPS -> t("Maps"); Tab.COLLECTED -> t("Collected"); Tab.SHARING -> t("Location sharing") }, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) },
+                title = { Text(when (at.tab) { Tab.MAPS -> t("Maps"); Tab.TASKS -> t("Tasks"); Tab.COLLECTED -> t("Collected"); Tab.SHARING -> t("Location sharing") }, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) },
                 actions = {
                     NewsButton(app.news, at::openBrowser)
                     Box {
@@ -86,13 +92,14 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
                     icon = {
                         BadgedBox(badge = {
                             if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting) }) { Text("$waiting") }
+                            else if (tab == Tab.TASKS && mine > 0) Badge(containerColor = Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = t("Waiting for you: {0}", mine) }) { Text(if (mine > 99) "99+" else "$mine") }
                             else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.semantics { contentDescription = t("You are sharing your location") })
                         }) { Icon(tab.icon, null) }
                     },
                     label = {
-                        // Three words share the width: with very large letters they stop growing before one of them breaks.
+                        // Four words share the width: with very large letters they stop growing before one of them breaks.
                         val large = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                        Text(t(tab.word), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = (12f * minOf(1f, 1.5f / large)).sp)
+                        Text(t(tab.word), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = (12f * minOf(1f, 1.3f / large)).sp)
                     },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = AccentSoft, unselectedIconColor = Muted, unselectedTextColor = Muted),
                 )
@@ -100,7 +107,7 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            when (at.tab) { Tab.MAPS -> MapsTab(at); Tab.COLLECTED -> CollectedTab(at, tick); Tab.SHARING -> ShareTab(at) }
+            when (at.tab) { Tab.MAPS -> MapsTab(at); Tab.TASKS -> TasksTab(at, tick); Tab.COLLECTED -> CollectedTab(at, tick); Tab.SHARING -> ShareTab(at) }
         }
     }
 
@@ -158,7 +165,7 @@ private fun MapsTab(at: MainActivity) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Pulled(busy: Boolean, again: () -> Unit, content: @Composable BoxScope.() -> Unit) =
+internal fun Pulled(busy: Boolean, again: () -> Unit, content: @Composable BoxScope.() -> Unit) =
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = busy, onRefresh = again, modifier = Modifier.fillMaxSize(), content = content)
 
 /** Thumbnails already read, for as long as the app runs; a hundred at the most, as many as the list holds. */
@@ -188,6 +195,9 @@ private fun MapCard(app: FieldApp, item: MapItem, away: Boolean, open: () -> Uni
 
 private fun mapOf(k: Store.Kept): MapItem? = k.json.optJSONObject("map")?.let { runCatching { MapItem.of(it) }.getOrNull() }
 
+private fun taskOf(k: Store.Kept): Task? = k.json.optJSONObject("forTask")?.let(::Task)
+private fun opens(k: Store.Kept) = mapOf(k) != null || taskOf(k) != null
+
 @Composable
 private fun CollectedTab(at: MainActivity, tick: Int) {
     val app = at.app
@@ -206,7 +216,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
             said = if (!reached) t("No connection. What waits is sent when there is one.") else null
         }
     }
-    fun open(k: Store.Kept, draft: String) { mapOf(k)?.let { at.open = OpenMap(it, draft) } }
+    fun open(k: Store.Kept, draft: String) { taskOf(k)?.let { at.task = it } ?: mapOf(k)?.let { at.open = OpenMap(it, draft) } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (drafts.isEmpty() && waiting.isEmpty() && sent.isEmpty()) item { Box1 { Text(t("Nothing collected yet"), fontWeight = FontWeight.SemiBold, color = Ink); Text(t("Open a map and press Add. What you collect waits here until it is sent."), color = Muted) } }
@@ -221,7 +231,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                 Record(k, k.created) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (k.message.isNotEmpty() && k.json.has("answers") && !app.store.arrived(k) && mapOf(k) != null) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Correct")) }
+                        if (k.message.isNotEmpty() && k.json.has("answers") && (taskOf(k) != null || !app.store.arrived(k)) && opens(k)) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Correct")) }
                         TextButton(onClick = { discarding = k }, enabled = !busy) { GiveUp(app, k) }
                     }
                 }
@@ -233,7 +243,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                 Record(k, k.json.optLong("saved")) {
                     if (app.store.original(k.file.nameWithoutExtension) != null) Text(t("The earlier version waits until you finish this."), color = Ink, fontSize = 14.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (mapOf(k) != null) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Go on")) }
+                        if (opens(k)) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Go on")) }
                         TextButton(onClick = { discarding = k }) { GiveUp(app, k) }
                     }
                 }
@@ -254,7 +264,7 @@ private fun kindOf(app: FieldApp, k: Store.Kept) = Collecting.kind(k.json, k.fil
 @Composable
 fun GiveUp(app: FieldApp, k: Store.Kept) {
     val kind = kindOf(app, k)
-    Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel deletion"); Collecting.Kind.MOVE -> t("Cancel move"); Collecting.Kind.CHANGE -> t("Cancel change"); Collecting.Kind.REVISION -> t("Discard changes"); Collecting.Kind.NEW -> t("Delete record") },
+    Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel deletion"); Collecting.Kind.MOVE -> t("Cancel move"); Collecting.Kind.CHANGE -> t("Cancel change"); Collecting.Kind.REVISION -> t("Discard changes"); Collecting.Kind.NEW -> t("Delete record"); Collecting.Kind.TASK -> t("Undo") },
         color = if (kind == Collecting.Kind.DELETION || kind == Collecting.Kind.MOVE) Accent else Bad)
 }
 
@@ -264,11 +274,12 @@ fun DiscardDialog(app: FieldApp, k: Store.Kept, close: () -> Unit) {
     val kind = kindOf(app, k); val title = k.json.optString("title")
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?") }) },
+        title = { Text(when (kind) { Collecting.Kind.DELETION -> t("Cancel this deletion?"); Collecting.Kind.MOVE -> t("Cancel this move?"); Collecting.Kind.CHANGE -> t("Cancel this change?"); Collecting.Kind.REVISION -> t("Discard these changes?"); Collecting.Kind.NEW -> t("Delete this record?"); Collecting.Kind.TASK -> t("Undo this?") }) },
         text = { Text(when (kind) {
             Collecting.Kind.DELETION -> t("“{0}” is not deleted and stays on the map.", title); Collecting.Kind.MOVE -> t("“{0}” stays at its old place.", title)
             Collecting.Kind.CHANGE -> t("“{0}” stays as it is on the server.", title); Collecting.Kind.REVISION -> if (app.store.original(k.file.nameWithoutExtension)?.message.isNullOrEmpty()) t("“{0}” is sent as it was before.", title) else t("“{0}” stays as it was before.", title)
             Collecting.Kind.NEW -> t("“{0}” is deleted from this phone and is not sent.", title)
+            Collecting.Kind.TASK -> t("What you entered is deleted from this phone, and “{0}” is as it was.", title)
         }) },
         confirmButton = { TextButton(onClick = { if (kind == Collecting.Kind.REVISION) app.store.discard(k) else app.store.giveUp(k); app.release(); close() }) { GiveUp(app, k) } },
         dismissButton = { TextButton(onClick = close) { Text(if (kind == Collecting.Kind.NEW) t("Cancel") else t("Go back")) } },
@@ -276,14 +287,15 @@ fun DiscardDialog(app: FieldApp, k: Store.Kept, close: () -> Unit) {
 }
 
 @Composable
-private fun Heading(words: String) = Text(words, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
+internal fun Heading(words: String) = Text(words, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
 
 @Composable
 private fun Record(k: Store.Kept, at: Long, more: @Composable ColumnScope.() -> Unit) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val what = if (k.json.optBoolean("deletes")) (if (k.json.has("sentAt")) t("Deleted") else t("To be deleted")) else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) (if (k.json.has("sentAt")) t("Changed") else t("To be changed")) else if (k.json.has("layers")) (if (k.json.has("sentAt")) t("Added") else t("To be added")) else null
+        val done = k.json.has("sentAt"); val act = k.json.optJSONObject("task")?.optString("act") ?: if (k.json.has("forTask")) "draft" else ""
+        val what = if (act.isNotEmpty()) when (act) { "finish" -> if (done) t("Finished") else t("To be finished"); "take" -> if (done) t("Taken") else t("To be taken"); "start" -> if (done) t("Started") else t("To be started"); "release" -> if (done) t("Given back") else t("To be given back"); else -> t("Task") } else if (k.json.optBoolean("deletes")) (if (k.json.has("sentAt")) t("Deleted") else t("To be deleted")) else if (k.json.has("editing") || k.json.optJSONArray("layers")?.optJSONObject(0)?.has("updates") == true) (if (k.json.has("sentAt")) t("Changed") else t("To be changed")) else if (k.json.has("layers")) (if (k.json.has("sentAt")) t("Added") else t("To be added")) else null
         Text(k.json.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
-        Text(joined(what, mapOf(k)?.title, moment(at)), color = Muted, fontSize = 14.sp)
+        Text(joined(what, mapOf(k)?.title ?: taskOf(k)?.from, moment(at)), color = Muted, fontSize = 14.sp)
         more()
     }
 }

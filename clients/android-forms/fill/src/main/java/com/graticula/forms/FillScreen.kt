@@ -141,6 +141,8 @@ class Filling(
     val fromMap: Boolean = false,
     /** Points at a place on that map again, and whether the map is in front of the form meanwhile. */
     val toMap: ((String, (String) -> Unit) -> Unit)? = null, val behind: Boolean = false,
+    /** What stands above the questions: what the form is about, where that is not the form itself. */
+    val head: (@Composable () -> Unit)? = null, val bar: (@Composable () -> Unit)? = null, /** Whether it may be sent at all: what may only be read has no button. */ val sends: Boolean = true,
 )
 
 /** What a form's own rules answered: the state of its parts, the answers they gave, and what could not be calculated. */
@@ -219,7 +221,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
                 // Back to what the row holds: there is nothing to send, and nothing that waited is sent either.
                 if (state.editing != null && !state.changed()) { dropDraft(); original?.let(app.store::discard); app.leave(); return@launch }
                 val record = marked(state.record().put("answers", marked(state.save())))
-                val kept = if (original == null) app.store.queue(record) else app.store.replace(original, record.put("created", original.created))
+                val kept = if (original == null) app.store.queue(record) else app.store.replace(original, record.put("created", original.created).also { r -> if (r.has("task")) original.json.optJSONObject("attached")?.let { r.put("attached", it) } })
                 dropDraft()
                 try {
                     app.send(kept)
@@ -246,13 +248,14 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         containerColor = Page,
         topBar = {
             TopAppBar(
-                title = { Text(form.title, fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                title = { Text(form.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                actions = { app.bar?.invoke() },
                 navigationIcon = { IconButton(onClick = { leaving() }) { Icon(Icons.Filled.Close, t("Close")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
             )
         },
         bottomBar = {
-            Surface(color = Color.White, shadowElevation = 8.dp) {
+            if (app.sends) Surface(color = Color.White, shadowElevation = 8.dp) {
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     val count = if (showProblems) state.problems().size.also { version } else 0
                     if (count > 0) {
@@ -273,7 +276,8 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
             Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (app.account.signedIn) {
+            app.head?.invoke()
+            if (app.account.signedIn && app.head == null) {
                 Text(com.graticula.mobile.joined(t("Signed in as {0}", app.account.username), app.account.role?.let { t(it) }), color = Muted, fontSize = 13.sp)
             }
             unread?.let { Text(it, color = Bad, fontSize = 14.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -348,10 +352,10 @@ private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
                             t("{0} {1} of {2}", title, i + 1, items.size), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        if (!counted && (items.size > 1 || child.answered())) {
+                        if (!counted && (items.size > 1 || g.startsEmpty || child.answered())) {
                             IconButton(onClick = {
                                 c.state.removeItem(inst, g, child)
-                                if (items.size <= 1) c.state.addItem(inst, g)
+                                if (items.size <= 1 && !g.startsEmpty) c.state.addItem(inst, g)
                                 c.changed()
                             }) { Icon(Icons.Outlined.Delete, t("Remove {0} {1}", title, i + 1), tint = Muted) }
                         }

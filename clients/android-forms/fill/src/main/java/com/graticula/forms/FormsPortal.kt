@@ -142,7 +142,7 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
     fun absolute(url: String) = if (url.startsWith("http")) url else portal + url
 
     /** `multipart/form-data`: `f`, then `keywords` (the question, before the file, as fill.js sends it), then the file. */
-    private suspend fun upload(url: String, keywords: String?, file: java.io.File, name: String, type: String): JSONObject = withContext(Dispatchers.IO) {
+    protected suspend fun upload(url: String, keywords: String?, file: java.io.File, name: String, type: String, part: String = "attachment"): JSONObject = withContext(Dispatchers.IO) {
         val token = if (own(url)) fresh() else null
         val boundary = "----graticula" + System.nanoTime()
         val c = URL(url).openConnection() as HttpURLConnection
@@ -160,7 +160,7 @@ open class FormsPortal(account: Account, clientId: String, redirect: String, pri
                 field("f", "json")
                 if (keywords != null) field("keywords", keywords)
                 if (token != null) field("token", token)
-                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
+                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$part\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
                 file.inputStream().use { it.copyTo(out) }
                 out.write("\r\n--$boundary--\r\n".toByteArray())
             }
