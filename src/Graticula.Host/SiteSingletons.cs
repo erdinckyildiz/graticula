@@ -40,11 +40,14 @@ internal sealed partial class SiteSingletons : IAsyncDisposable
     /// <summary>The sweeps that run once per site, by the name each is locked under.</summary>
     public static readonly IReadOnlyList<string> Names =
     [
-        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh, InstallationReport, Collaborations, StreamRules, Announcements, Notebooks, Workflows, FieldPositions,
+        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh, InstallationReport, Collaborations, StreamRules, Announcements, Notebooks, Workflows, FieldPositions, Quality,
     ];
 
     /// <summary>Shared locations older than their organisation keeps them (ADR-398).</summary>
     public const string FieldPositions = "field-positions";
+
+    /// <summary>Data quality checks, asked for or due (ADR-403).</summary>
+    public const string Quality = "data-quality";
 
     /// <summary>Notebooks run on a schedule, and the ended runs that are removed (ADR-385).</summary>
     public const string Notebooks = "notebooks";

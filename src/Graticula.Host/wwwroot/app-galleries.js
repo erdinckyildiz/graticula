@@ -107,6 +107,18 @@ const AG_APPS = {
     glyph: '<rect x="8" y="2.5" width="8" height="5" rx="1"/><rect x="2.5" y="16.5" width="8" height="5" rx="1"/><rect x="13.5" y="16.5" width="8" height="5" rx="1"/><path d="M12 7.5V12M6.5 16.5V12h11v4.5"/>',
     page: "/studio/workflow.html", tile: "kindWorkflow", oneDoor: true,
   },
+  // ADR-403 §5.7: data quality checks, opened at what they found.
+  quality: {
+    kind: "qualitycheck", title: "Data quality", one: "data quality check", many: "data quality checks",
+    mine: "My checks", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
+    about: "Rules your layers have to keep. What breaks one is shown on a map and given to somebody to correct.",
+    make: "New check",
+    none: "You have no data quality checks yet.", noneShared: "No data quality check is shared with you.",
+    noneOrganization: "Nobody else in the organization has a data quality check.",
+    noneFavorite: "No data quality check is among your favorites. Add one from a card's menu.",
+    glyph: '<path d="M3.5 6h10M3.5 12h6.5M3.5 18h6.5"/><path d="M13 16l3.2 3.5 5.3-8"/>',
+    page: "/studio/quality.html", tile: "kindQuality", oneDoor: true,
+  },
   // ADR-388 §5.6: knowledge graphs, opened at their chart.
   knowledge: {
     kind: "knowledge", title: "Knowledge graphs", one: "knowledge graph", many: "knowledge graphs",
@@ -139,6 +151,8 @@ const AG_SAYS = {
     none: "No notebook matches “{0}”.", one: "1 notebook", many: "{0} notebooks" },
   workflows: { search: "Search workflows", reading: "Reading your workflows…", failed: "Your workflows could not be read: {0}",
     none: "No workflow matches “{0}”.", one: "1 workflow", many: "{0} workflows" },
+  quality: { search: "Search data quality checks", reading: "Reading your data quality checks…", failed: "Your data quality checks could not be read: {0}",
+    none: "No data quality check matches “{0}”.", one: "1 check", many: "{0} checks" },
   knowledge: { search: "Search knowledge graphs", reading: "Reading your knowledge graphs…", failed: "Your knowledge graphs could not be read: {0}",
     none: "No knowledge graph matches “{0}”.", one: "1 knowledge graph", many: "{0} knowledge graphs" },
 };

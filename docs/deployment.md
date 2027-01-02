@@ -1382,3 +1382,14 @@ Members add or prove their own address in their profile. A new member can be inv
 
 Where a server holds several organizations, each has its own mail server, and one on the server's own network is refused unless
 `Graticula__MailAllowPrivate=true`. The password is sealed with the key of section 2.5: a server restored without that key asks for it again.
+
+## 13. Data quality checks
+
+[ADR-403](adr/ADR-403-layers-are-checked-against-rules.md). There is nothing to turn on. A member who may create items writes a check under **Content ›
+Data quality**, and its first run makes a hosted layer and a map for what it finds.
+
+- **A run reads whole layers**, one check at a time on a site. Give the large ones an hour at night. 250,000 parcels were compared for overlaps in
+  12 seconds on a development machine.
+- **It reads with the rights of whoever saved the check last.** When that person leaves, somebody else has to open the check and save it. Its page says so.
+- After a restore into another organization, or when a check arrives by a collaboration, it runs again once somebody has saved it.
+- The findings layer stays when a check is deleted. Delete it as any other item.

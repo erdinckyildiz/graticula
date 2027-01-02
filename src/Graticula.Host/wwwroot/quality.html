@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<script src="org-notices.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data quality · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's data quality checks — ADR-403 §5.7. `?id=` names a Data Quality Check item: what it found (`#finding=12` one of them),
+  its rules (`#rules`) and its runs (`#runs`).
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="workflow.css">
+<link rel="stylesheet" href="quality.css">
+</head>
+<body class="workflow quality">
+<a class="wfSkip" href="#wfMain">Skip to the content</a>
+<header id="wfHead">
+  <div id="wfBar">
+    <a id="wfHome" href="/studio/quality">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></g></svg>
+      <span class="vh">Data quality in Graticula Studio</span></a>
+    <h1 id="wfTitle" dir="auto"></h1>
+    <nav id="wfTabs" aria-label="Data quality check" hidden>
+      <a href="#" id="qcToFindings">Findings</a><a href="#rules" id="qcToRules">Rules</a><a href="#runs" id="qcToRuns">History</a>
+    </nav>
+    <span class="wfEnd">
+      <a id="wfSignIn" href="/studio/" hidden>Sign in</a>
+      <a id="wfAll" href="/studio/quality" hidden>Data quality</a>
+      <a id="wfItem" href="/studio/content" hidden>Item details</a>
+      <button type="button" class="primary" id="qcRun" hidden>Run the check</button>
+    </span>
+  </div>
+</header>
+<p id="wfSays" role="status" aria-live="polite">Loading&hellip;</p>
+<p id="wfHeard" class="vh" aria-live="polite"></p>
+<main id="wfMain" tabindex="-1"></main>
+<script src="number-text.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="cim-symbols.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="graticula.js" defer></script>
+<script src="page-kit.js" defer></script>
+<script src="quality-core.js" defer></script>
+<script src="quality.js" defer></script>
+<script src="quality-rules.js" defer></script>
+</body>
+</html>

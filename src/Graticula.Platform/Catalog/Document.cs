@@ -201,6 +201,17 @@ public static class Documents
     /// <returns>Whether it is.</returns>
     public static bool IsWorkflow(DocumentKind kind) => kind == Workflow;
 
+    // ADR-403: a data quality check, its rules. Its runs are in a table of their own, and what it finds in a layer.
+    private static readonly DocumentKind Quality = new("qualitycheck", "application/json", QualityType, ".json");
+
+    /// <summary>The item type of a data quality check, which is Graticula's own — ADR-403 §5.1.</summary>
+    public const string QualityType = "Data Quality Check";
+
+    /// <summary>Whether a document is a data quality check (ADR-403).</summary>
+    /// <param name="kind">The document's kind.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsQuality(DocumentKind kind) => kind == Quality;
+
     // ADR-388: a graph, the types its entities and relationships are of. They themselves are in tables of their own.
     private static readonly DocumentKind Knowledge = new("knowledge", "application/json", KnowledgeType, ".json");
 
@@ -365,7 +376,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow, Knowledge];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog, Notebook, Site, SitePage, HubSite, HubPage, Workflow, Knowledge, Quality];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

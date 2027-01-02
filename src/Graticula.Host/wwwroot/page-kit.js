@@ -80,7 +80,7 @@ window.GraticulaPageKit = function (state, page) {
     if (!r.ok || (got && got.error)) {
       const status = got?.error?.code || r.status;
       if ([401, 498, 499].includes(status) && state.me && state.me.authenticated) state.out = true;
-      throw Object.assign(new Error((got && got.error && got.error.message) || `${r.status} ${r.statusText}`.trim()), { status });
+      throw Object.assign(new Error((got && got.error && got.error.message) || `${r.status} ${r.statusText}`.trim()), { status, at: (got && got.error && got.error.at) || null });
     }
     return got;
   }
@@ -184,7 +184,7 @@ window.GraticulaPageKit = function (state, page) {
     return [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }), image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: "#fff" }) }) }),
       new ol.style.Style({ stroke: new ol.style.Stroke({ color, width: 3 }), fill: new ol.style.Fill({ color: color + "33" }), image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color }) }) })];
   }
-  function fit(map, source, most = 16) { map.updateSize(); if (!source.isEmpty()) map.getView().fit(source.getExtent(), { padding: [40, 40, 40, 40], maxZoom: most }); }
+  function fit(map, source, most = 16) { map.updateSize(); if (!source.isEmpty()) map.getView().fit(source.getExtent(), { padding: [40, 40, 40, 64], maxZoom: most }); }
 
   /** A place drawn or written: `{ box, read, show }`, a GeoJSON geometry or null. */
   function placer(id, value) {

@@ -617,6 +617,7 @@ internal sealed class GeometryWorkerPool : IGeometryEngine, IAsyncDisposable
                 Distance = work.Distance,
                 Pattern = work.Pattern,
                 UnionResults = work.UnionResults,
+                Selves = work.Selves,
             });
 
             using CancellationTokenSource timer =
@@ -783,6 +784,8 @@ internal sealed class GeometryWorkerPool : IGeometryEngine, IAsyncDisposable
 
             public List<int>? Indexes { get; set; }
 
+            public List<string>? Words { get; set; }
+
             public bool Healthy => Refusal.Length == 0 || Refusal == "TooLarge";
 
             public EngineResult ToResult(long elapsed)
@@ -808,6 +811,7 @@ internal sealed class GeometryWorkerPool : IGeometryEngine, IAsyncDisposable
                     Matrix = Matrix,
                     Pairs = Pairs,
                     Indexes = Indexes,
+                    Words = Words,
                 };
             }
         }

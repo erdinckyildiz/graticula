@@ -100,6 +100,30 @@ internal sealed partial class Notifier(NotificationStore store, ILogger<Notifier
         }).ConfigureAwait(false);
     }
 
+    private static readonly AsyncLocal<bool> Gathered = new();
+
+    /// <summary>Until this is disposed, whoever an edit here gives tasks to is not told of each: whoever edits tells them of all at once.</summary>
+    public static IDisposable Together()
+    {
+        Gathered.Value = true;
+        return new Apart();
+    }
+
+    private sealed class Apart : IDisposable
+    {
+        public void Dispose() => Gathered.Value = false;
+    }
+
+    /// <summary>Many tasks of one layer were given to somebody at once: one notice for all of them (ADR-403 §5.6).</summary>
+    public Task ManyAsync(Guid service, string who, string subject, int many, string of, string link, CancellationToken cancellation) =>
+        TryAsync(NotificationKinds.Task, async () =>
+        {
+            // The notice of the run before says nothing of these.
+            await store.OverAsync(NotificationKinds.Task, [subject], cancellation).ConfigureAwait(false);
+            await store.AssignedAsync(service, who, subject, new JsonObject { ["many"] = many, ["job"] = of }, link,
+                Graticula.Providers.PostGis.ReaderSession.Name, cancellation).ConfigureAwait(false);
+        });
+
     /// <summary>Reads a layer's rows; set at start, since what reads them is what tells of their edits.</summary>
     public Func<PublishedLayer, IFeatureSource>? Rows { get; set; }
 
@@ -153,6 +177,11 @@ internal sealed partial class Notifier(NotificationStore store, ILogger<Notifier
             if (string.IsNullOrWhiteSpace(who) || Code(row[status]) == 3)
             {
                 await store.OverAsync(NotificationKinds.Task, [Subject(id)], cancellation).ConfigureAwait(false);
+                continue;
+            }
+
+            if (Gathered.Value)
+            {
                 continue;
             }
 

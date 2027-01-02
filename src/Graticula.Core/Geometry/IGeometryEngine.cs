@@ -84,6 +84,12 @@ public enum EngineOperation
 
     /// <summary>Each line of the first set trimmed or extended against the second, one line (ADR-150).</summary>
     TrimExtend,
+
+    /// <summary>
+    /// Which of the first set are wrong in the way <see cref="EngineRequest.Pattern"/> names, where, and against which of the second set —
+    /// what a data quality check asks of shapes (ADR-403 §5.4).
+    /// </summary>
+    Review,
 }
 
 /// <summary>Why a computation did not happen.</summary>
@@ -222,6 +228,9 @@ public readonly record struct EngineRequest(
 
     /// <summary>Whether a buffer's results are merged into one — ArcGIS's <c>unionResults</c>; otherwise one a geometry.</summary>
     public bool UnionResults { get; init; }
+
+    /// <summary>For <see cref="EngineOperation.Review"/>: for each of the first set, its own place in the second, or -1 — a feature is not compared with itself.</summary>
+    public IReadOnlyList<int>? Selves { get; init; }
 }
 
 /// <summary>The result, or the reason there is none.</summary>
@@ -269,6 +278,9 @@ public readonly record struct EngineResult(
     /// pieces say which target they came from (ArcGIS's <c>cutIndexes</c>).
     /// </summary>
     public IReadOnlyList<int>? Indexes { get; init; }
+
+    /// <summary>For <see cref="EngineOperation.Review"/> of validity: what is wrong with each, as a word of its own.</summary>
+    public IReadOnlyList<string>? Words { get; init; }
 }
 
 /// <summary>

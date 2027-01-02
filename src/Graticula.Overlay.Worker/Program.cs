@@ -50,7 +50,7 @@ namespace Graticula.Overlay.Worker;
 /// no third format exists to disagree with the other two.
 /// </para>
 /// </remarks>
-internal static class Program
+internal static partial class Program
 {
     /// <summary>The largest request the worker will read, in bytes.</summary>
     /// <remarks>
@@ -181,6 +181,12 @@ internal static class Program
                 Refusal = "Invalid",
                 Message = "No geometry was given to overlay.",
             };
+        }
+
+        // Before the sets are combined: a review looks at each geometry of a large set beside its neighbours only.
+        if (request.Operation == "Review")
+        {
+            return Review(left, right, request, factory, clock);
         }
 
         NetTopologySuite.Geometries.Geometry first = Combine(left, factory);
@@ -1071,6 +1077,9 @@ internal sealed class OverlayRequest
 
     /// <summary>Whether a buffer's results are merged into one — ArcGIS's <c>unionResults</c>.</summary>
     public bool UnionResults { get; set; }
+
+    /// <summary>For a review, the place of each of Left in Right, or -1.</summary>
+    public int[]? Selves { get; set; }
 }
 
 /// <summary>One response, as the server reads it.</summary>
@@ -1104,4 +1113,7 @@ internal sealed class OverlayResponse
 
     /// <summary>For each geometry answered per input, the input it answers — ArcGIS's <c>cutIndexes</c> for a cut.</summary>
     public List<int>? Indexes { get; set; }
+
+    /// <summary>For a review of validity, what is wrong with each.</summary>
+    public List<string>? Words { get; set; }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Graticula.Geometries;
 
@@ -111,6 +112,24 @@ public static class GeometryMeasures
             MultiLineString multi => SumOf(multi.Parts, Length),
             MultiPolygon multi => SumOf(multi.Parts, Length),
             _ => 0,
+        };
+    }
+
+    /// <summary>One place on or in a shape that stands for all of it: inside an area, halfway along a line, the first of many points.</summary>
+    /// <param name="geometry">The shape.</param>
+    /// <returns>The place, or null for an empty shape.</returns>
+    public static Point? Anchor(Geometry geometry)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+
+        return geometry switch
+        {
+            { IsEmpty: true } => null,
+            Point point => point,
+            MultiPoint { Parts: [{ } first, ..] } => first,
+            LineString line => Halfway(line),
+            MultiLineString { Parts.Count: > 0 } lines => Halfway(lines.Parts.MaxBy(Length)!),
+            _ => LabelPoint(geometry),
         };
     }
 

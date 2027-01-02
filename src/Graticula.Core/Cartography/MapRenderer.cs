@@ -527,23 +527,7 @@ public sealed class MapRenderer
     /// </remarks>
     private static Graticula.Geometries.Point? Anchor(Geometry geometry)
     {
-        switch (geometry)
-        {
-            case Graticula.Geometries.Point point:
-                return point;
-
-            case MultiPoint { Parts: [{ } first, ..] }:
-                return first;
-
-            case LineString line:
-                return GeometryMeasures.Halfway(line);
-
-            case MultiLineString { Parts.Count: > 0 } lines:
-                return GeometryMeasures.Halfway(lines.Parts.MaxBy(GeometryMeasures.Length)!);
-
-            default:
-                return GeometryMeasures.LabelPoint(geometry);
-        }
+        return GeometryMeasures.Anchor(geometry);
     }
 
     private bool Markers(Geometry geometry, MapSymbol.Marker symbol)

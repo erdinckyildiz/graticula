@@ -695,6 +695,12 @@ public static class Program
                 new PostgresWorkflowStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool)), services.GetRequiredService<Notifications.Notifier>())));
         builder.Services.AddHostedService(services => services.GetRequiredService<Workflows.WorkflowRunner>());
 
+        // ADR-403: data quality checks, run on the pool of what works in the background.
+        builder.Services.AddSingleton(services => new Quality.QualityStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Quality.QualityRunner>(
+            services, new Quality.QualityStore(services.GetRequiredKeyedService<NpgsqlDataSource>(WebhookPool))));
+        builder.Services.AddHostedService(services => services.GetRequiredService<Quality.QualityRunner>());
+
         // ADR-383: a group's content, packed into a file and unpacked from one. The portal's endpoints run a small one themselves.
         builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<GroupPackages>(
             services, services.GetRequiredKeyedService<Graticula.Platform.Jobs.IJobStore>(JobPool)));
@@ -3835,6 +3841,7 @@ public static class Program
         Notebooks.NotebookEndpoints.Map(app);  // ADR-385: notebooks run here
         Notebooks.Remote.NotebookLinkEndpoints.Map(app);  // ADR-397: and on machines that join by address
         Workflows.WorkflowEndpoints.Map(app);  // ADR-387: the jobs of workflows
+        Quality.QualityEndpoints.Map(app);  // ADR-403: the runs of data quality checks
         Graticula.Host.Field.FieldEndpoints.Map(app);  // ADR-398: where people are
         Notifications.NotificationEndpoints.Map(app);  // ADR-400: what members are told
         Notifications.AccountMailEndpoints.Map(app);

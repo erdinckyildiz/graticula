@@ -7,7 +7,7 @@
   function sentence(n, say, many = String) {
     const d = n.data || {};
     switch (n.kind) {
-      case "task": return say("{0} waits for you in {1}", apart(d.step), apart(d.job));
+      case "task": return d.many ? say("{0} tasks wait for you in {1}", many(d.many), apart(d.job)) : say("{0} waits for you in {1}", apart(d.step), apart(d.job));
       case "failed": return say("{0} failed in {1}", apart(d.step), apart(d.job));
       case "alert": return n.count > 1 ? say("{0}: {1} alerts, the latest for {2}", apart(d.alert), many(n.count), apart(d.track)) : say("{0}: alert for {1}", apart(d.alert), apart(d.track));
       case "records": return n.count > 1 ? say("{0} new records", many(n.count)) : say("A new record");

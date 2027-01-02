@@ -52,7 +52,9 @@ CODEISH = re.compile(r"^[#.\[:@/]|=>|\bfunction\b\s*\w*\s*\(|\b(return|const|var
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
                      r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
                      # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
-                     r'|^([\w\-]+="[^"]*"\s*)+$')
+                     r'|^([\w\-]+="[^"]*"\s*)+$'
+                     # A condition or an order the page sends to a layer, as "esritask_status <> 3" (2027-01-02).
+                     r"|^\(?[a-z]+(_[a-z]+)* ((=|<>|LIKE)( |$)|(IS NULL|DESC)\b)")
 
 
 def is_word(text, markup=False):
@@ -835,6 +837,54 @@ SERVER_SAYS = [
     "There is no such view.",
     "There is already a view named '{0}'.",
     "'{0}' is not a member of this organization.",
+    # What a data quality check answers and why a rule could not be checked (Quality/*.cs; ADR-403).
+    "Sign in to see what a data quality check found.",
+    "There is no data quality check here that you may open.",
+    "Only whoever may change this check may run it.",
+    "Only whoever may change this check may try its rules.",
+    "Only whoever may change this check may choose whom its findings are given to.",
+    "A rule is JSON.",
+    "A data quality check is a JSON object.",
+    "A data quality check is JSON.",
+    "A check has at most {0} rules.",
+    "Two rules have the id '{0}'.",
+    "Something in the check is not of the kind it should be.",
+    "A check runs every day, on a day of the week from 1 to 7, or on a day of the month from 1 to 28.",
+    "The time a check runs at is written as 02:00.",
+    "There is no time zone '{0}'.",
+    "A rule has an id of at most 60 characters.",
+    "'{0}' is of a kind that is not known: '{1}'.",
+    "'{0}' names no layer.",
+    "'{0}' needs '{1}'.",
+    "'{0}' needs a smallest or a largest value.",
+    "The smallest and the largest value of '{0}' are numbers.",
+    "'{0}' compares with =, !=, <, <=, > or >=.",
+    "The pattern of '{0}' cannot be read: {1}",
+    "Whoever saved this check sees no layer {0} in a service '{1}'.",
+    "The rows of '{0}' are not given out.",
+    "'{0}' has no whole-number id, by which its features could be told apart.",
+    "Whoever saved this check may not edit '{0}', where its findings are kept.",
+    "The condition cannot be read: {0}",
+    "This layer has no field named '{0}'.",
+    "'{0}' has no field '{1}'.",
+    "'{0}' has more than {1} different values in '{2}'.",
+    "'{0}' is a table: its rows are nowhere.",
+    "'{0}' holds no lines, and only a line has ends.",
+    "'{0}' holds points, which have no size.",
+    "'{0}' holds no areas that anything could be inside.",
+    "'{0}' has more than {1} features to compare. Say which ones the rule is about.",
+    "The shapes could not be compared: {0}",
+    "The field '{0}' has no list of values, and the rule gives none.",
+    "'{0}' is not a date as 2027-01-31, and '{1}' holds dates.",
+    "'{0}' is not a number, and '{1}' is compared with one.",
+    "'{0}' saved this check and may no longer sign in. Somebody else has to save it.",
+    "The check has no content.",
+    "It is not known with whose rights to run this check. Open it and save it.",
+    "The check has no rules yet.",
+    "The server failed at this check. Its log says more.",
+    "The server failed at this rule. Its log says more.",
+    "'{0}' is not a layer that findings are kept in: it has no field '{1}'. Set up the findings again.",
+    "Some findings could not be written: {0}",
     # What a workflow's jobs answer and how their steps fail (Workflows/*.cs; ADR-387).
     "There is no workflow here that you may open.",
     "Changing this job is for those who work on it and for the workflow's managers.",

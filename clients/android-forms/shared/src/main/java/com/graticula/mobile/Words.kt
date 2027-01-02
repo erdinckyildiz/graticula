@@ -12,6 +12,7 @@ object Words {
 
     val shared: Map<String, Map<String, String>> = mapOf(
         "tr" to mapOf(
+            "{0} tasks wait for you in {1}" to "{1}: {0} görev sizi bekliyor",
             "{0} waits for you in {1}" to "{0} adımı sizi bekliyor: {1}",
             "{0} failed in {1}" to "{0} adımı yapılamadı: {1}",
             "{0}: {1} alerts, the latest for {2}" to "{0}: {1} uyarı, sonuncusu {2}",
@@ -47,6 +48,7 @@ object Words {
             "The sign-in page sent no code back." to "Oturum açma sayfası kod göndermedi.",
         ),
         "de" to mapOf(
+            "{0} tasks wait for you in {1}" to "{0} Aufgaben warten auf Sie in {1}",
             "{0} waits for you in {1}" to "{0} wartet auf Sie in {1}",
             "{0} failed in {1}" to "{0} ist fehlgeschlagen in {1}",
             "{0}: {1} alerts, the latest for {2}" to "{0}: {1} Warnungen, die letzte für {2}",
@@ -82,6 +84,7 @@ object Words {
             "The sign-in page sent no code back." to "Die Anmeldeseite hat keinen Code zurückgesendet.",
         ),
         "es" to mapOf(
+            "{0} tasks wait for you in {1}" to "{0} tareas le esperan en {1}",
             "{0} waits for you in {1}" to "{0} le espera en {1}",
             "{0} failed in {1}" to "{0} falló en {1}",
             "{0}: {1} alerts, the latest for {2}" to "{0}: {1} alertas, la última de {2}",
@@ -117,6 +120,7 @@ object Words {
             "The sign-in page sent no code back." to "La página de inicio de sesión no devolvió ningún código.",
         ),
         "ar" to mapOf(
+            "{0} tasks wait for you in {1}" to "مهام في انتظارك في {1}: {0}",
             "{0} waits for you in {1}" to "{0} في انتظارك في {1}",
             "{0} failed in {1}" to "فشلت خطوة {0} في {1}",
             "{0}: {1} alerts, the latest for {2}" to "{0}: {1} من التنبيهات، آخرها لـ {2}",
@@ -152,6 +156,7 @@ object Words {
             "The sign-in page sent no code back." to "لم تُرجع صفحة تسجيل الدخول أي رمز.",
         ),
         "hi" to mapOf(
+            "{0} tasks wait for you in {1}" to "{1} में {0} कार्य आपकी प्रतीक्षा कर रहे हैं",
             "{0} waits for you in {1}" to "{0} {1} में आपकी प्रतीक्षा कर रहा है",
             "{0} failed in {1}" to "{0} {1} में विफल रहा",
             "{0}: {1} alerts, the latest for {2}" to "{0}: {1} चेतावनियाँ, सबसे नई {2} के लिए",

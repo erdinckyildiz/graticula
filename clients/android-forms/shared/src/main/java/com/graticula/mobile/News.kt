@@ -38,7 +38,7 @@ data class Told(val id: String, val kind: String, val link: String, val count: I
     fun words(): String {
         fun d(name: String) = "\u2068" + data[name].orEmpty() + "\u2069"
         return when (kind) {
-            "task" -> t("{0} waits for you in {1}", d("step"), d("job"))
+            "task" -> if (data["many"] != null) t("{0} tasks wait for you in {1}", data.getValue("many"), d("job")) else t("{0} waits for you in {1}", d("step"), d("job"))
             "failed" -> t("{0} failed in {1}", d("step"), d("job"))
             "alert" -> if (count > 1) t("{0}: {1} alerts, the latest for {2}", d("alert"), count, d("track")) else t("{0}: alert for {1}", d("alert"), d("track"))
             "records" -> if (count > 1) t("{0} new records", count) else t("A new record")

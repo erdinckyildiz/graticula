@@ -65,6 +65,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
     /// </remarks>
     private static readonly Dictionary<string, string> Bounds = new(StringComparer.Ordinal)
     {
+        ["QualityRunner._names"] = "one run: the columns of one findings layer, by the eighteen or so names a finding has (ADR-403)",
+        ["QualityRunner._rows"] = "one run: the findings of one check's layer, which takes at most QualityLook.MostFaults of each rule in a run (ADR-403)",
+        ["QualityValues._seen"] = "one rule of one run: the values of a layer, refused past QualityLook.MostTold (ADR-403)",
         ["HostedTasks.Others"] = "fixed: the other spellings ArcGIS's own clients use for a parameter, one row for each task that has any (ADR-376)",
         ["HostedTasks.Names"] = "fixed: the one task whose result is named by another parameter than outputName (ADR-376)",
         ["RasterAnalysisEndpoints.Unbuilt"] = "fixed: the raster analysis tasks refused by name, each with why (ADR-376)",

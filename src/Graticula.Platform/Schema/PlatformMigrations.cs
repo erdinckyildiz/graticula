@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(180);
+    public static SchemaVersion ComponentSchemaVersion => new(181);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -208,7 +208,77 @@ public static class PlatformMigrations
         AMachineForNotebooksJoinsByAddressV178,
         PeopleShareWhereTheyAreV179,
         MembersAreToldV180,
+        DataIsCheckedV181,
     ]);
+
+    /// <summary>
+    /// Data quality checks are run — ADR-403 §5.5: with whose rights and when each is run, and what each run came to. The check itself is an
+    /// item, and its findings are rows of a layer.
+    /// </summary>
+    /// <remarks>
+    /// <b>One run of a check at a time</b>, which the partial index keeps true when two people ask at once. <b>Expand</b>: two tables that a
+    /// node older than this does not read.
+    /// </remarks>
+    private static Migration DataIsCheckedV181 => Migration.Expand(
+        new SchemaVersion(181),
+        "Data quality checks are run, and what they came to is kept (ADR-403).",
+
+        """
+        create table if not exists quality_check (
+            item_id      uuid        not null primary key references document (item_id) on delete cascade,
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            principal_id uuid        not null references principal (id) on delete cascade,
+            hash         text        not null,
+            next_at      timestamptz
+        )
+        """,
+
+        "create index if not exists quality_check_due on quality_check (next_at) where next_at is not null",
+
+        "alter table quality_check enable row level security",
+
+        "alter table quality_check force row level security",
+
+        "drop policy if exists tenant_floor on quality_check",
+
+        """
+        create policy tenant_floor on quality_check
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """,
+
+        """
+        create table if not exists quality_run (
+            id         uuid        not null primary key,
+            item_id    uuid        not null references document (item_id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            state      text        not null check (state in ('queued', 'running', 'done', 'failed')),
+            asked_by   text,
+            created_at timestamptz not null default now(),
+            started_at timestamptz,
+            ended_at   timestamptz,
+            beat_at    timestamptz,
+            attempts   integer     not null default 0,
+            why        text,
+            results    jsonb       not null default '[]'
+        )
+        """,
+
+        "create unique index if not exists quality_run_one on quality_run (item_id) where state in ('queued', 'running')",
+
+        "create index if not exists quality_run_of on quality_run (item_id, created_at desc)",
+
+        "alter table quality_run enable row level security",
+
+        "alter table quality_run force row level security",
+
+        "drop policy if exists tenant_floor on quality_run",
+
+        """
+        create policy tenant_floor on quality_run
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
 
     /// <summary>
     /// The server tells members what waits on them, in Studio and by mail — ADR-400: the mail that waits to be sent, the links that prove

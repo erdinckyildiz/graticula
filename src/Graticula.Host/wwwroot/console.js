@@ -220,6 +220,7 @@ const ICONS = {
   locator: '<path d="M8 14.2s-4.4-4.3-4.4-7.6a4.4 4.4 0 0 1 8.8 0c0 3.3-4.4 7.6-4.4 7.6z"/><circle cx="8" cy="6.5" r="1.6"/>',
   // ADR-223: a toolbox — two overlapping areas over a ground line, the sign the analysis tools have in the map's rail.
   analysis: '<circle cx="6" cy="6.8" r="3.2"/><circle cx="10.4" cy="9.6" r="3.6"/><path d="M1.6 14.2h12.8"/>',
+  quality: '<path d="M2.2 4.2h6.6M2.2 8h4.4M2.2 11.8h4.4"/><path d="M8.6 10.6l2.2 2.4 4-5.4"/>',
   workflow: '<rect x="5" y="1.8" width="6" height="3.6" rx=".8"/><rect x="1.4" y="10.6" width="6" height="3.6" rx=".8"/><rect x="8.6" y="10.6" width="6" height="3.6" rx=".8"/><path d="M8 5.4V8M4.4 10.6V8h7.2v2.6"/>',
   knowledge: '<circle cx="4" cy="4" r="2"/><circle cx="12" cy="5.4" r="2"/><circle cx="6" cy="12" r="2"/><path d="M6 4.4l4 .7M4.6 5.9l.9 4.2M10.6 6.9l-3.2 3.7"/>',
 
@@ -4004,7 +4005,7 @@ function route() {
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
   // `#/stories` and `#/instantapps` are StoryMaps' and Instant Apps' homes (ADR-384 §5.7).
-  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites", "workflows", "knowledge"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
+  if (["forms", "dashboards", "experiences", "stories", "instantapps", "notebooks", "sites", "workflows", "knowledge", "quality"].includes(rest[0]) && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -29605,6 +29606,11 @@ function drawItemKinds() {
         <span><b>Workflow</b>
           <span>Jobs that go from step to step: who does what, what is asked and written down, and what the server does by itself in between.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindQuality">
+        <span class="glyph">${icon("quality")}</span>
+        <span><b>Data quality check</b>
+          <span>Rules your layers have to keep. What breaks one is found, shown on a map and given to somebody to correct.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindKnowledge">
         <span class="glyph">${icon("knowledge")}</span>
         <span><b>Knowledge graph</b>
@@ -36241,7 +36247,7 @@ $("analyzeDialog")?.addEventListener("close", () => {
 const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Microsoft Powerpoint", "CSV", "Image",
   // ADR-263, ADR-264: an export's file, and an app kept for the client that reads it.
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
-  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Workflow", "Knowledge Graph", "Document Link",
+  "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Notebook", "Workflow", "Data Quality Check", "Knowledge Graph", "Document Link",
   // ADR-386: a site and its pages, of ArcGIS Enterprise and of ArcGIS Hub.
   "Site Application", "Site Page", "Hub Site Application", "Hub Page",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
@@ -36284,7 +36290,7 @@ const DOC_KINDS = {
   streamservice: "Stream service",
   networkservice: "Network analysis service",
   mcpcatalog: "MCP catalog",
-  notebook: "Notebook", workflow: "Workflow", knowledge: "Knowledge graph",
+  notebook: "Notebook", workflow: "Workflow", qualitycheck: "Data quality check", knowledge: "Knowledge graph",
   site: "Site", hubsite: "Site", sitepage: "Site page", hubpage: "Site page",
 };
 
@@ -36381,6 +36387,7 @@ const DOC_ART = (() => {
     notebook: panel(20, 5, 80, 70) + `<path d="M30 5 V75" class="s2"/>` + [16, 32, 48, 64].map(y => `<path d="M15 ${y} H25" class="s4"/>`).join("")
       + line(36, 13, 30, "a4") + line(36, 20, 52) + `<rect x="36" y="28" width="56" height="16" rx="2" class="a2"/>` + line(40, 34, 26, "a4")
       + [36, 46, 56, 66, 76].map((x, i) => `<rect x="${x}" y="${70 - [9, 16, 12, 20, 14][i]}" width="7" height="${[9, 16, 12, 20, 14][i]}" class="a4"/>`).join(""),
+    qualitycheck: `<path d="M26 14h40M26 28h28M26 42h28" class="s4"/><path d="M66 40l11 12 20-28" class="s4"/>`,
     workflow: `<path d="M60 20 V31 M60 31 H30 V36 M60 31 H90 V36 M30 50 V57 H60 V60 M90 50 V57 H60" class="s4"/><rect x="42" y="6" width="36" height="14" rx="3" class="a4"/>`
       + `<rect x="12" y="36" width="36" height="14" rx="3" class="a3"/><rect x="72" y="36" width="36" height="14" rx="3" class="a3"/><rect x="42" y="60" width="36" height="14" rx="7" class="a4"/>`,
     knowledge: `<path d="M34 24 L84 18 M34 24 L58 58 M84 18 L58 58 M84 18 L100 50 M58 58 L22 62" class="s4"/>` + [[34, 24, 9], [84, 18, 7], [58, 58, 10], [100, 50, 6], [22, 62, 6]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" class="${i % 2 ? "a3" : "a4"}"/>`).join(""),
@@ -36496,6 +36503,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
   $("docCrumb").innerHTML = doc.kind === "notebook" ? `<a href="#/notebooks">Notebooks</a> › <b translate="no">${h(doc.title)}</b>`
+    : doc.kind === "qualitycheck" ? `<a href="#/quality">Data quality</a> › <b translate="no">${h(doc.title)}</b>`
     : doc.kind === "workflow" ? `<a href="#/workflows">Workflows</a> › <b translate="no">${h(doc.title)}</b>`
     : doc.kind === "knowledge" ? `<a href="#/knowledge">Knowledge graphs</a> › <b translate="no">${h(doc.title)}</b>` : doc.variant
     ? `<a href="#/${/^site/.test(doc.variant) ? "sites" : doc.variant === "instantapp" ? "instantapps" : "stories"}">${/^site/.test(doc.variant) ? "Sites" : doc.variant === "instantapp" ? "Instant apps" : "Stories"}</a> › <b translate="no">${h(doc.title)}</b>`
@@ -36503,7 +36511,7 @@ async function showDocumentItem(id) {
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b translate="no">${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
-  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant) {
+  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "qualitycheck" || doc.kind === "knowledge" || doc.variant) {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
@@ -36551,6 +36559,8 @@ async function showDocumentItem(id) {
     ${doc.variant === "instantapp" ? `<a class="btn primary" id="docOpenInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}">Open app</a>` : ""}
     ${doc.variant === "instantapp" && doc.manages ? `<a class="btn" id="docEditInstant" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}#mode=edit">Configure app</a>` : ""}
     ${doc.kind === "notebook" ? `<a class="btn primary" id="docOpenNotebook" data-keep href="/studio/notebook.html?id=${encodeURIComponent(doc.id)}">Open notebook</a>` : ""}
+    ${doc.kind === "qualitycheck" ? `<a class="btn primary" id="docOpenQuality" data-keep href="/studio/quality.html?id=${encodeURIComponent(doc.id)}">Open check</a>` : ""}
+    ${doc.kind === "qualitycheck" && doc.manages ? `<a class="btn" id="docEditQuality" data-keep href="/studio/quality.html?id=${encodeURIComponent(doc.id)}#rules">Edit rules</a>` : ""}
     ${doc.kind === "workflow" ? `<a class="btn primary" id="docOpenWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}">Open workflow</a>` : ""}
     ${doc.kind === "workflow" && doc.manages ? `<a class="btn" id="docEditWorkflow" data-keep href="/studio/workflow.html?id=${encodeURIComponent(doc.id)}#design">Edit design</a>` : ""}
     ${doc.kind === "knowledge" ? `<a class="btn primary" id="docOpenKnowledge" data-keep href="/studio/knowledge.html?id=${encodeURIComponent(doc.id)}">Open knowledge graph</a>` : ""}
@@ -36561,7 +36571,7 @@ async function showDocumentItem(id) {
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "knowledge" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "notebook" || doc.kind === "workflow" || doc.kind === "qualitycheck" || doc.kind === "knowledge" || doc.variant || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     <button type="button" id="docFollow" hidden></button>
@@ -36787,6 +36797,8 @@ function drawDocSide() {
       ? "A Jupyter notebook. Python runs it on the server as whoever opens it; what its cells answered is kept in it."
       : doc.kind === "knowledge"
       ? "Entities of the types its owner made, and the relationships between them. Whoever may open the item sees all of them; whoever may edit it changes them."
+      : doc.kind === "qualitycheck"
+      ? "Rules that layers have to keep, run by hand or by the clock. Open it to see what breaks them and to have it corrected."
       : doc.kind === "workflow"
       ? "The steps a job goes through, who does each and what is written down on the way. Open it to create jobs and to do what waits on you."
       : doc.kind === "storymap"
@@ -36848,6 +36860,7 @@ function drawDocAbout(editing = false) {
       : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
       : doc.kind === "notebook" ? "No summary yet. A line on what this notebook works out makes it easier to find."
       : doc.kind === "knowledge" ? "No summary yet. A line on what this graph ties together makes it easier to find."
+      : doc.kind === "qualitycheck" ? "No summary yet. A line on which data is checked, and why, makes it easier to find."
       : doc.kind === "workflow" ? "No summary yet. A line on which jobs go through this workflow makes it easier to find."
       : doc.variant === "site" ? "No summary yet. A line on what this site offers and to whom makes it easier to find."
       : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
@@ -36866,6 +36879,7 @@ function drawDocAbout(editing = false) {
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.kind === "notebook" ? "What the notebook works out, from which layers, and when it is run."
         : doc.kind === "knowledge" ? "What its entities are, where they come from and how current they are."
+        : doc.kind === "qualitycheck" ? "Which layers it checks, and who corrects what it finds."
         : doc.kind === "workflow" ? "Which jobs go through it, who does them and who decides."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p translate="no" dir="auto">${h(doc.licenseInfo)}</p></details>` : ""}
@@ -46799,6 +46813,7 @@ const MACHINE_SWEEPS = {
   "field-positions": "old locations clean-up",
   "announcements": "project news",
   "collaborations": "collaborations",
+  "data-quality": "data quality checks",
   "installation-report": "installation report",
   "map-area-package-files": "offline map file clean-up",
   "map-area-refresh": "offline map refresh",
