@@ -117,6 +117,16 @@ fun OutlinedButton(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) = androidx.compose.material3.OutlinedButton(onClick, modifier, enabled, shape, androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Ink), border = border, contentPadding = contentPadding, content = content)
 
+/** Words somebody wrote, kept whole: in a screen that runs the other way their question mark or number sign would otherwise change sides. */
+fun whole(words: String): String = words.split('\n').joinToString("\n") { if (it.isBlank() || it.startsWith('\u2068')) it else "\u2068$it\u2069" }
+
+/** The first letter as a capital, past the marks that keep words whole. */
+fun capital(words: String): String { val i = words.indexOfFirst { it.isLetter() }; return if (i < 0) words else words.substring(0, i) + words.substring(i, i + 1).uppercase(java.util.Locale.getDefault()) + words.substring(i + 1) }
+
+/** How many, on the corner of an icon: it grows with the letters only as far as the icon leaves room. */
+@Composable
+fun Count(n: Int) { val k = minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale); Text(if (n > 99) "99+" else "$n", fontSize = (11f * k).sp, lineHeight = (14f * k).sp) }
+
 /** Short facts on one line, each kept whole: beside a name in the other writing direction a date would otherwise fall apart. */
 fun joined(vararg parts: String?): String = parts.filterNotNull().joinToString(" · ") { "\u2068$it\u2069" }
 

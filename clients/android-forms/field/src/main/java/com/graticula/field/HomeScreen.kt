@@ -91,8 +91,8 @@ fun HomeScreen(at: MainActivity, leave: () -> Unit) {
                     selected = at.tab == tab, onClick = { at.tab = tab },
                     icon = {
                         BadgedBox(badge = {
-                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting) }) { Text("$waiting") }
-                            else if (tab == Tab.TASKS && mine > 0) Badge(containerColor = Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = t("Waiting for you: {0}", mine) }) { Text(if (mine > 99) "99+" else "$mine") }
+                            if (tab == Tab.COLLECTED && waiting > 0) Badge(containerColor = if (refused > 0) Bad else Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = if (refused > 0) t("Not sent, to be corrected: {0}", refused) else t("Waiting to be sent: {0}", waiting) }) { Count(waiting) }
+                            else if (tab == Tab.TASKS && mine > 0) Badge(containerColor = Accent, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { contentDescription = t("Waiting for you: {0}", mine) }) { Count(mine) }
                             else if (tab == Tab.SHARING && s.on) Badge(containerColor = Good, modifier = Modifier.semantics { contentDescription = t("You are sharing your location") })
                         }) { Icon(tab.icon, null) }
                     },
@@ -184,7 +184,7 @@ private fun MapCard(app: FieldApp, item: MapItem, away: Boolean, open: () -> Uni
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(whole(item.title), color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 (item.snippet ?: item.owner).takeIf { it.isNotEmpty() }?.let { Text(it, color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
@@ -231,7 +231,7 @@ private fun CollectedTab(at: MainActivity, tick: Int) {
                 Record(k, k.created) {
                     if (k.message.isNotEmpty()) Note(t("Not sent: {0}", k.message))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (k.message.isNotEmpty() && k.json.has("answers") && (taskOf(k) != null || !app.store.arrived(k)) && opens(k)) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(t("Correct")) }
+                        if ((k.message.isNotEmpty() || taskOf(k) != null) && k.json.has("answers") && (taskOf(k)?.let { task -> app.tasks.value.all.any { it.key == task.key } } ?: !app.store.arrived(k)) && opens(k)) TextButton(onClick = { open(k, k.file.nameWithoutExtension) }) { Text(if (k.message.isEmpty()) t("Change") else t("Correct")) }
                         TextButton(onClick = { discarding = k }, enabled = !busy) { GiveUp(app, k) }
                     }
                 }

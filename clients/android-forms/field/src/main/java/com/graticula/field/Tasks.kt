@@ -186,7 +186,7 @@ object Tasks {
     // ------------------------------------------------------------------------------------------ doing one
 
     /** What the words of the form are; given, so that this needs no phone. */
-    class Say(val photo: String, val comment: String, val notes: String, val place: String, val others: String, val yes: String, val no: String)
+    class Say(val one: String, val photo: String, val comment: String, val notes: String, val place: String, val others: String, val yes: String, val no: String)
 
     private fun ask(name: String, label: String, type: String, required: Boolean = false, list: String? = null, look: List<String> = emptyList(), locked: Boolean = false, whole: Map<String, String> = emptyMap()) =
         Question(name, mapOf("" to label), null, type, list, emptyMap(), if (required) "yes" else null, emptyMap(), null, emptyMap(), null, null, if (locked) "yes" else null, null, look, whole)
@@ -218,17 +218,18 @@ object Tasks {
             body.add(ask("comment", say.comment, "text", look = listOf("multiline")))
             fields.filter { it.first !in needs }.map { it.second }.takeIf { it.isNotEmpty() }?.let { body.add(Group("others", mapOf("" to say.others), null, false, it)) }
         } else {
-            if (r.optBoolean("photos")) photos(body, files, say, false)
-            if (!r.isNull("notesField") && r.has("notesField")) body.add(ask("notes", say.notes, "text", look = listOf("multiline")))
+            // A task that can only be read asks nothing.
+            if (t.open && r.optBoolean("photos")) photos(body, files, say, false)
+            if (t.open && !r.isNull("notesField") && r.has("notesField")) body.add(ask("notes", say.notes, "text", look = listOf("multiline")))
         }
         val layers = listOf(Layer("", r.optString("url"), null, if (r.optString("does") == "location") "place" else null, emptyMap(), listOf("photo"), "")) + if (files.isNotEmpty()) listOf(Layer("photos", r.optString("url"), null, null, emptyMap(), listOf("another"), "")) else emptyList()
         return FormDoc("task", t.title, null, emptyList(), Group("", emptyMap(), null, false, body), lists, layers, null, "")
     }
 
     private fun photos(body: MutableList<FormNode>, files: MutableList<String>, say: Say, required: Boolean) {
-        if (required) body.add(ask("photo", say.photo, "image", true))
+        if (required) body.add(ask("photo", say.one, "image", true))
         // None to begin with: the button alone is there until somebody wants one.
-        body.add(Group("photos", mapOf("" to say.photo), null, true, listOf(ask("another", say.photo, "image")), mapOf("none" to "true"))); files.add("another")
+        body.add(Group("photos", mapOf("" to say.photo), null, true, listOf(ask("another", say.one, "image")), mapOf("none" to "true"))); files.add("another")
     }
 
     /** What the form starts with: what the job or the row already says. */

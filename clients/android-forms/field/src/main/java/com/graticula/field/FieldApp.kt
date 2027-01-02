@@ -115,6 +115,8 @@ class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIR
     suspend fun thumbnail(item: MapItem): ByteArray? = item.thumbnail?.let { bytes("$portal/sharing/rest/content/items/${item.id}/info/" + it.split('/').joinToString("/") { p -> enc(p).replace("+", "%20") }) }
 
     data class Attachment(val id: Long, val name: String, val type: String, val url: String) { val picture get() = type.startsWith("image/") }
+    /** What was added to a job so far. Its type is what its name says. */
+    fun files(t: Task): List<Attachment> = t.raw.optJSONArray("files").let { a -> if (a == null || !t.job) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(0, it.optString("name"), java.net.URLConnection.guessContentTypeFromName(it.optString("name")) ?: "application/octet-stream", "${job(t.raw)}/files/${it.getString("id")}") } }
     suspend fun attachments(layer: String, oid: Long): List<Attachment> {
         val a = get("${absolute(layer)}/$oid/attachments?f=json").optJSONArray("attachmentInfos") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(it.getLong("id"), it.optString("name"), it.optString("contentType"), "${absolute(layer)}/$oid/attachments/${it.getLong("id")}") }

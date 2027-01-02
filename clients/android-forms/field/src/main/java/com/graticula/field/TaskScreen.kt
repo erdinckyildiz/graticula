@@ -81,11 +81,12 @@ fun TasksTab(at: MainActivity, tick: Int) {
     LaunchedEffect(away) { while (away) { kotlinx.coroutines.delay(5_000); ask() } }
 
     val all = remember(known, tick, at.front) { app.tasksNow() }
-    // A notification named one: it opens as soon as it is among them, and where it is not that is said.
-    LaunchedEffect(at.wanted, known, busy) {
+    // A notification named one. The list is read first: the one on the phone may still be at the step before.
+    LaunchedEffect(at.wanted) {
         val link = at.wanted ?: return@LaunchedEffect
-        val one = Tasks.linked(link, all)
-        if (one.isNotEmpty()) { at.wanted = null; at.task = one.firstOrNull { it.mine } ?: one[0] } else if (!busy) { at.wanted = null; at.said = if (away) t("No connection. This task is not on this phone yet.") else t("This task no longer waits for you.") }
+        busy = true; ask(); busy = false
+        val one = Tasks.linked(link, app.tasksNow())
+        if (one.isNotEmpty()) { at.wanted = null; at.task = one.firstOrNull { it.mine } ?: one[0] } else { at.wanted = null; at.said = if (away) t("No connection. This task is not on this phone yet.") else t("This task no longer waits for you.") }
     }
     val drafts = remember(tick, at.front) { app.drafts().mapNotNull { it.json.optJSONObject("forTask")?.optString("key") }.toSet() }
     val today = LocalDate.now()
@@ -94,8 +95,12 @@ fun TasksTab(at: MainActivity, tick: Int) {
     val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { may = it.values.any { v -> v }; if (!may) { order = Tasks.Order.DUE; at.said = t("Location permission was not given.") } }
     fun near() { order = Tasks.Order.NEAR; if (!may) askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
 
+    val lines = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(problem) { if (problem != null && lines.firstVisibleItemIndex <= 2) lines.scrollToItem(0) }
+    // Another order begins at its top.
+    LaunchedEffect(order) { lines.scrollToItem(0) }
     Pulled(busy, { turn++ }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = lines, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             problem?.let { item(key = "problem") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Note(it, if (ended) Bad else Muted); if (ended) OutlinedButton(onClick = at::signInAgain) { Text(t("Sign in")) } } } }
             if (known.left.isNotEmpty()) item(key = "left") { Note(t("The tasks of these maps could not be read: {0}", known.left.joinToString(", "))) }
             if (all.size > 7) item(key = "find") { OutlinedTextField(find, { find = it }, label = { Text(t("Find a task")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
@@ -119,7 +124,7 @@ fun TasksTab(at: MainActivity, tick: Int) {
 private fun TaskCard(task: Task, today: LocalDate, here: Pair<Double, Double>?, draft: Boolean, open: () -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(task.title, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(whole(task.title), color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(joined(task.about, task.from), color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Due(task, today)
@@ -142,7 +147,7 @@ fun TaskScreen(at: MainActivity, opened: Task) {
     val known by app.tasks.collectAsStateWithLifecycle(); val tick by app.collected.collectAsStateWithLifecycle()
     // As it is now: taken or begun meanwhile. The form is the one it was opened with, or what was entered would go with every refresh.
     val now = remember(known, tick) { app.tasksNow().firstOrNull { it.key == opened.key } ?: opened }
-    val say = Tasks.Say(t("photo"), t("Comment"), t("Notes"), t("Where it is"), t("More about the job"), t("Yes"), t("No"))
+    val say = Tasks.Say(t("Photo"), t("photo"), t("Comment"), t("Notes"), t("Where it is"), t("More about the job"), t("Yes"), t("No"))
     val form = remember { Tasks.form(opened, say) }
     // What was begun, or refused, goes on. What waits is held while it is open, or it would be sent under the form.
     val draft = remember {
@@ -187,16 +192,14 @@ fun TaskScreen(at: MainActivity, opened: Task) {
 private fun Head(at: MainActivity, task: Task, working: Boolean, problem: String?, move: (String) -> Unit) {
     val app = at.app; val r = task.raw
     Box1 {
-        Text(task.about, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.semantics { heading() })
+        Text(whole(task.about), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.semantics { heading() })
         Text(joined(task.from, weight(task)), color = Muted, fontSize = 14.sp)
-        Due(task, LocalDate.now())
-        task.instructions?.let { SelectionContainer { Text(com.graticula.forms.plain(it), color = Ink, lineHeight = 23.sp) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Due(task, LocalDate.now()); if (task.begun && !task.job) Text(t("Started"), color = Good, fontSize = 14.sp) }
+        task.instructions?.takeIf { it != task.about && it != task.title }?.let { SelectionContainer { Text(com.graticula.forms.plain(it), color = Ink, lineHeight = 23.sp) } }
         val refused = r.optString("refused")
         if (refused.isNotEmpty()) Note(t("Not sent: {0}", refused))
-        if (!task.open) Note(t("You may not change this layer, so this task can only be read."), Ink)
-        val files = r.optJSONArray("files")
-        if (files != null && files.length() > 0) Text(t("Files: {0}", (0 until files.length()).joinToString(", ") { "\u2068" + files.getJSONObject(it).optString("name") + "\u2069" }), color = Muted, fontSize = 14.sp)
-        r.optJSONArray("said")?.let { s -> for (i in maxOf(0, s.length() - 3) until s.length()) s.getJSONObject(i).let { c -> Column { Text(joined(c.optString("by"), moment(c.optLong("at"))), color = Muted, fontSize = 13.sp); Text(c.optString("text"), color = Ink) } } }
+        if (!task.open) Note(r.optJSONObject("map")?.optString("owner").let { if (it.isNullOrEmpty()) t("You may not change the layer of this task, so you can only read it.") else t("You may not change the layer of this task, so you can only read it. Ask {0}, whose map it is, to let you edit the layer.", it) }, Ink)
+        r.optJSONArray("said")?.let { s -> for (i in maxOf(0, s.length() - 3) until s.length()) s.getJSONObject(i).let { c -> Column { Text(joined(c.optString("by"), moment(c.optLong("at"))), color = Muted, fontSize = 13.sp); Text(whole(c.optString("text")), color = Ink) } } }
         val url = r.optString("url").takeIf { task.job && it.startsWith("http") }
         val map = mapFor(app, task)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -217,6 +220,11 @@ private fun Head(at: MainActivity, task: Task, working: Boolean, problem: String
             }
         }
         problem?.let { Note(it) }
+        val files = remember(task) { app.api.files(task) }
+        var unread by remember { mutableStateOf<String?>(null) }
+        if (files.isNotEmpty()) Text(t("Files of this job"), color = Muted, fontSize = 14.sp)
+        files.forEach { a -> FileRow(app, a, { unread = it }, 160.dp) { file -> try { at.startActivity(viewing(at, file, a.type)) } catch (e: android.content.ActivityNotFoundException) { unread = t("No app on this phone opens this file.") } } }
+        unread?.let { Note(it) }
     }
 }
 

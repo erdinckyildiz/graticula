@@ -116,7 +116,7 @@ import com.graticula.mobile.*
 
 
 /** Labels may carry XLSForm's Markdown and a little HTML; the first slice shows their text. */
-fun plain(s: String) = s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), "").trim()
+fun plain(s: String) = whole(s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), "").trim())
 
 /** What one question's control needs from the screen around it. */
 class Ctx(
@@ -248,7 +248,7 @@ fun FillScreen(app: Filling, form: FormDoc, draft: String? = null, begin: (FormS
         containerColor = Page,
         topBar = {
             TopAppBar(
-                title = { Text(form.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                title = { Text(whole(form.title), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 actions = { app.bar?.invoke() },
                 navigationIcon = { IconButton(onClick = { leaving() }) { Icon(Icons.Filled.Close, t("Close")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
@@ -349,7 +349,7 @@ private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
                 Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            t("{0} {1} of {2}", title, i + 1, items.size), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                            capital(t("{0} {1} of {2}", title, i + 1, items.size)), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
                         if (!counted && (items.size > 1 || g.startsEmpty || child.answered())) {
@@ -369,7 +369,7 @@ private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
                 onClick = { c.state.addItem(inst, g); c.changed() }, shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, Outline), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add {0}", title))
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text(capital(t("Add {0}", title)))
             }
         }
     }

@@ -12,7 +12,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 class TasksTest {
-    private val say = Tasks.Say("photo", "Comment", "Notes", "Where", "More", "Yes", "No")
+    private val say = Tasks.Say("Photo", "photo", "Comment", "Notes", "Where", "More", "Yes", "No")
     private val map = MapItem("m", "Valves", "ada", null, null)
     private fun work(at: String, more: String = "") = JSONObject("""{"item":"w","workflow":"Repairs","job":{"id":"j","number":7,"title":"Manhole","priority":"high","due":"2027-01-02","fields":{"depth":"2","note":"old"},
         "template":{"fields":[{"name":"depth","label":"Depth","type":"number"},{"name":"note","label":"Note","type":"long"},{"name":"ok","label":"Safe?","type":"yesno"}]},"location":{"type":"Point","coordinates":[27.0,38.5]},

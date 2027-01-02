@@ -396,7 +396,7 @@ fun MapScreen(at: MainActivity, open: OpenMap) {
             offers.groupBy { it.layer.id }.values.forEachIndexed { i, of ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = Line)
                 val title = of[0].layer.title
-                if (of.size > 1 || of[0].name != title) Text(title, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp))
+                if (of.size > 1 || of[0].name != title) Text(whole(title), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp))
                 of.forEach { o -> Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button) { choose(o) }.padding(horizontal = 20.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) { Text(o.name, color = Ink, fontSize = 17.sp) } }
             }
         }
@@ -533,7 +533,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
             IconButton(onClick = { i++ }, enabled = i < all.size - 1) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, t("Next")) }
         }
         Column {
-            Text(f.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
+            Text(whole(f.title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.semantics { heading() })
             if (f.layerTitle != f.title) Text(f.layerTitle, color = Muted, fontSize = 14.sp)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -556,13 +556,15 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
             }
         }
         if (f.left > 0) Text(t("This pop-up also has charts, pictures or related records, which this app does not show yet."), color = Muted, fontSize = 14.sp)
-        files.forEach { a -> FileRow(app, a, { problem = it }) { file -> go(Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, context.packageName + ".files", file), a.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), t("No app on this phone opens this file.")) } }
+        files.forEach { a -> FileRow(app, a, { problem = it }) { file -> go(viewing(context, file, a.type), t("No app on this phone opens this file.")) } }
     }
 }
 
+internal fun viewing(c: Context, file: File, type: String) = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(c, c.packageName + ".files", file), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
 /** A photo shown, or a file by its name; either opens in the phone's own viewer. */
 @Composable
-private fun FileRow(app: FieldApp, a: FieldApi.Attachment, failed: (String) -> Unit, open: (File) -> Unit) {
+internal fun FileRow(app: FieldApp, a: FieldApi.Attachment, failed: (String) -> Unit, most: androidx.compose.ui.unit.Dp = 280.dp, open: (File) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     suspend fun read(): File {
@@ -574,6 +576,6 @@ private fun FileRow(app: FieldApp, a: FieldApi.Attachment, failed: (String) -> U
     val picture by produceState<ImageBitmap?>(null, a) { if (a.picture) value = runCatching { val f = read(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Pictures.decode(f, 1000)?.first?.asImageBitmap() } }.getOrNull() }
     fun press() { scope.launch { try { open(read()) } catch (e: Offline) { failed(e.message ?: "") } catch (e: Refused) { failed(e.message ?: "") } } }
     val p = picture
-    if (p != null) Image(p, a.name, Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { press() }, contentScale = ContentScale.Crop)
-    else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { press() }, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.AttachFile, null, tint = Accent); Spacer(Modifier.width(10.dp)); Text(a.name, color = Accent) }
+    if (p != null) Image(p, a.name, Modifier.fillMaxWidth().heightIn(max = most).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { press() }, contentScale = ContentScale.Crop)
+    else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { press() }, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.AttachFile, null, tint = Accent); Spacer(Modifier.width(10.dp)); Text(whole(a.name), color = Accent) }
 }

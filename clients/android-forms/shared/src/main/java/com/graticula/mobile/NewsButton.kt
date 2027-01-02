@@ -26,7 +26,7 @@ fun NewsButton(news: News, open: (Uri) -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { news.start() }
     LaunchedEffect(Unit) { if (news.asks()) { news.asked(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     IconButton(onClick = { news.page()?.let(open) }) {
-        BadgedBox(badge = { if (unread > 0) Badge(containerColor = Bad, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { }) { Text(if (unread > 99) "99+" else "$unread") } }) {
+        BadgedBox(badge = { if (unread > 0) Badge(containerColor = Bad, contentColor = Color.White, modifier = Modifier.clearAndSetSemantics { }) { Count(unread) } }) {
             Icon(Icons.Outlined.Notifications, if (unread > 0) t("Notifications, {0} unread", unread) else t("Notifications"))
         }
     }

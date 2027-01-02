@@ -198,7 +198,7 @@ fun FormCard(app: MainActivity, item: FormItem) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 16.sp)
+                Text(whole(item.title), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 16.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.access == "public") {
                         Icon(Icons.Outlined.Public, null, tint = Muted, modifier = Modifier.size(14.dp))
@@ -263,7 +263,7 @@ fun HomeScreen(app: MainActivity, item: FormItem) {
         containerColor = Page,
         topBar = {
             TopAppBar(
-                title = { Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                title = { Text(whole(item.title), fontWeight = FontWeight.SemiBold, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = { app.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
             )
@@ -272,7 +272,7 @@ fun HomeScreen(app: MainActivity, item: FormItem) {
         Column(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(18.dp)) {
-                    Text(item.title, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(whole(item.title), fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     item.snippet?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Muted) }
                     Spacer(Modifier.height(16.dp))
                     Button(
