@@ -98,7 +98,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 val (type, file) = app.areas.answer(area, r.url.toString()) ?: return null
                 return runCatching { WebResourceResponse(type, if (type.startsWith("text/") || type.endsWith("json")) "utf-8" else null, 200, "OK", mapOf("Cache-Control" to "no-store"), file.inputStream()) }.getOrNull()
             }
-            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. Maps open when you are connected."), away = true) }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(t("No connection. This map was not kept on this phone: it opens when you are connected."), away = true) }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, a: WebResourceResponse) {
                 if (r.isForMainFrame) fail(if (a.statusCode == 404) t("This server is too old for the maps of this app.") else t("The server answered {0}.", a.statusCode))
             }
@@ -142,7 +142,7 @@ class MapHost(context: Context, private val app: FieldApp, private val item: Map
                 own && l.optBoolean("create"), own && l.optBoolean("update"), own && l.optBoolean("delete"), l.optJSONArray("templates").each { Template(it.getString("key"), it.optString("name")) }, l.optString("oidField", "objectid")) }
             state = State.Ready
             ready.complete(Unit)
-        } catch (e: Offline) { fail(t("No connection. Maps open when you are connected."), away = true) }
+        } catch (e: Offline) { fail(t("No connection. This map was not kept on this phone: it opens when you are connected."), away = true) }
         catch (e: Refused) { if (e.code == 498 || e.code == 401 || e.code == 499 || !app.account.signedIn) fail(t("Your sign-in has ended. Sign in again."), true) else fail(e.message ?: "") }
     }
 

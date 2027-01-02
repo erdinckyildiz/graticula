@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
 data class Kept(val id: String, val title: String, val url: String, val where: String, val oidField: String, val photos: Boolean)
 
 /** A part of a map kept on the phone — ADR-402. [raw] is all of it but the files, as it is written down. */
-data class Area(val raw: JSONObject, /** How many of its files are here, while they are fetched. */ val got: Int = 0, val busy: Boolean = false) {
+data class Area(val raw: JSONObject, /** How many of its files are here, while they are fetched. */ val got: Int = raw.optInt("got"), val busy: Boolean = false) {
     val id: String get() = raw.getString("id")
     val who: String get() = raw.optString("who")
     val name: String get() = raw.optString("name")
@@ -66,13 +67,13 @@ class Areas(private val app: FieldApp, private val root: File) {
     fun mine(): List<Area> = all.value.filter { it.who == app.person }
     fun of(id: String?): Area? = all.value.firstOrNull { it.id == id }
     /** The area of a map to open where there is no connection: one that has the place, or the newest. */
-    fun of(map: String, place: Pair<Double, Double>? = null): Area? = mine().filter { it.whole && it.map.id == map }.let { a -> a.firstOrNull { place != null && it.covers(place.first, place.second) } ?: a.firstOrNull() }
+    fun ofMap(map: String, place: Pair<Double, Double>? = null): Area? = mine().filter { it.whole && it.map.id == map }.let { a -> a.firstOrNull { place != null && it.covers(place.first, place.second) } ?: a.firstOrNull() }
 
     /** The forms that fill the layers of an area. */
     fun forms(): Set<String> = all.value.flatMap { a -> a.raw.optJSONArray("forms")?.strings().orEmpty() }.toSet()
 
     private fun dir(id: String) = File(root, id)
-    private fun put(a: Area) { all.value = all.value.map { if (it.id == a.id) a else it } }
+    private fun put(a: Area) = all.update { l -> l.map { if (it.id == a.id) a else it } }
     private fun save(a: Area) { put(a); File(dir(a.id), "area.json.new").let { it.writeText(a.raw.toString()); it.renameTo(File(dir(a.id), "area.json")) } }
     private inline fun change(id: String, how: JSONObject.() -> Unit) { of(id)?.let { a -> save(a.copy(raw = JSONObject(a.raw.toString()).apply(how))) } }
 
@@ -97,7 +98,7 @@ class Areas(private val app: FieldApp, private val root: File) {
         File(d, "files.txt").writeText(plan.getJSONArray("files").strings().joinToString("\n")); File(d, "tiles.txt").writeText(plan.getJSONArray("tiles").strings().joinToString("\n"))
         val raw = JSONObject().put("id", id).put("who", app.person).put("name", name).put("map", map.json()).put("extent", extent).put("zoom", zoom).put("photos", photos).put("made", System.currentTimeMillis())
             .put("files", plan.getJSONArray("files").length() + plan.getJSONArray("tiles").length()).put("layers", plan.getJSONArray("layers")).put("ground", plan.opt("ground")).put("forms", JSONArray(forms)).put("instead", instead)
-        all.value = listOf(Area(raw)) + all.value
+        all.update { listOf(Area(raw)) + it }
         save(Area(raw)); go(id)
     }
 
@@ -105,8 +106,8 @@ class Areas(private val app: FieldApp, private val root: File) {
     fun go(id: String) { if (work[id]?.isActive != true) work[id] = app.scope.launch { change(id) { remove("stopped"); remove("problem") }; fetch(id) } }
     /** Goes on with all that the person did not stop; true when nothing is left that a connection would fetch. */
     suspend fun goOn(): Boolean { for (a in mine()) if (!a.whole && !a.stopped && (a.problem == null || a.raw.optBoolean("away"))) { work[a.id]?.takeIf { it.isActive }?.join() ?: fetch(a.id) }; return mine().none { !it.whole && it.raw.optBoolean("away") } }
-    fun stop(id: String) { work.remove(id)?.cancel(); change(id) { put("stopped", true) }; of(id)?.let { put(it.copy(busy = false)) } }
-    fun delete(id: String) { work.remove(id)?.cancel(); all.value = all.value.filter { it.id != id }; app.scope.launch(Dispatchers.IO) { turns.getOrPut(id) { Mutex() }.withLock { dir(id).deleteRecursively() } } }
+    fun stop(id: String) { work.remove(id)?.cancel(); change(id) { put("stopped", true); put("got", of(id)?.got ?: 0) }; of(id)?.let { put(it.copy(busy = false)) } }
+    fun delete(id: String) { work.remove(id)?.cancel(); all.update { l -> l.filter { it.id != id } }; app.scope.launch(Dispatchers.IO) { turns.getOrPut(id) { Mutex() }.withLock { dir(id).deleteRecursively() } } }
     fun clear() { for (a in mine()) delete(a.id) }
 
     /** Everything of an area that is not here yet. What a lost connection cut off goes on where it was. */
@@ -120,14 +121,14 @@ class Areas(private val app: FieldApp, private val root: File) {
                 coroutineScope { (1..6).map { async { while (true) {
                     val u = need.getOrNull(next.getAndIncrement()) ?: break
                     store(id, u, tile = u.endsWith(".pbf")); val n = got.incrementAndGet()
-                    if (n % 10 == 0 || n == urls.size) of(id)?.let { put(it.copy(got = n, busy = true)) }
+                    if (n % 10 == 0 || n == urls.size) all.update { l -> l.map { if (it.id == id) it.copy(got = maxOf(n, it.got), busy = true) else it } }
                 } } }.awaitAll() }
                 readRows(id)
             }
             val bytes = withContext(Dispatchers.IO) { dir(id).walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
             change(id) { put("bytes", bytes); put("at", System.currentTimeMillis()); remove("problem"); remove("away") }
             of(id)?.instead?.let { old -> delete(old); change(id) { remove("instead") } }
-        } catch (e: Offline) { change(id) { put("problem", t("No connection. It goes on when there is one.")); put("away", true) }; LateService.ask(app, LateService.AREAS) }
+        } catch (e: Offline) { change(id) { put("problem", t("No connection. It goes on when there is one.")); put("away", true); put("got", of(id)?.got ?: 0) }; LateService.ask(app, LateService.AREAS) }
         catch (e: Refused) { change(id) { put("problem", e.message); remove("away") } }
         catch (e: java.io.IOException) { change(id) { put("problem", t("There is not enough room on this phone.")); remove("away") } }
         finally { of(id)?.let { put(it.copy(busy = false)) } }

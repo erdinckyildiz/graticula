@@ -544,7 +544,8 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
     val context = LocalContext.current
     LaunchedEffect(f) { light(f) }
     var problem by remember(f) { mutableStateOf<String?>(null) }
-    val files by produceState(emptyList<FieldApi.Attachment>(), f) { value = if (!f.attachments || layer == null) emptyList() else runCatching { app.api.attachments(layer.url, f.oid) }.getOrElse { e -> app.keptFiles(layer.url, f.oid).takeIf { e is Offline } ?: emptyList<FieldApi.Attachment>().also { problem = t("Its photos and files could not be read.") } } }
+    var away by remember(f) { mutableStateOf(false) }
+    val files by produceState(emptyList<FieldApi.Attachment>(), f) { value = if (!f.attachments || layer == null) emptyList() else runCatching { app.api.attachments(layer.url, f.oid) }.getOrElse { e -> app.keptFiles(layer.url, f.oid).takeIf { e is Offline } ?: emptyList<FieldApi.Attachment>().also { if (e is Offline) away = true else problem = t("Its photos and files could not be read.") } } }
     fun go(intent: Intent, otherwise: String) { try { context.startActivity(intent) } catch (e: ActivityNotFoundException) { problem = otherwise } }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -577,6 +578,7 @@ private fun FeatureSheet(app: FieldApp, host: MapHost, map: String, forms: Map<S
             }
         }
         if (f.left > 0) Text(t("This pop-up also has charts, pictures or related records, which this app does not show yet."), color = Muted, fontSize = 14.sp)
+        if (away) Text(t("Its photos are seen only with a connection."), color = Muted)
         files.forEach { a -> FileRow(app, a, { problem = it }) { file -> go(viewing(context, file, a.type), t("No app on this phone opens this file.")) } }
     }
 }

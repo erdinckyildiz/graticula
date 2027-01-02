@@ -154,7 +154,7 @@ private fun MapsTab(at: MainActivity) {
     LaunchedEffect(turn, at.signIns) {
         busy = true; problem = null; ended = false; away = false
         try { list = app.api.maps().also(app::keepMaps) }
-        catch (e: Offline) { away = true; problem = (if (app.areas.mine().any { it.whole }) t("No connection. The areas on this phone open without one.") else t("No connection. Opening a map needs one; a map that is already open goes on working without it.")).takeIf { list.isNotEmpty() } ?: t("No connection. Maps open when you are connected.") }
+        catch (e: Offline) { away = true; problem = (if (app.areas.mine().any { it.whole }) t("No connection. The areas on this phone open without one.") else t("No connection. Opening a map needs one; a map that is already open goes on working without it.")).takeIf { list.isNotEmpty() } ?: t("No connection. This map was not kept on this phone: it opens when you are connected.") }
         catch (e: Refused) { ended = e.code == 498 || e.code == 401 || !app.account.signedIn; problem = if (ended) t("Your sign-in has ended. Sign in again.") else e.message }
         busy = false
     }

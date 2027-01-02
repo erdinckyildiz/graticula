@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material3.*
@@ -47,17 +48,20 @@ internal fun TakeSheet(app: FieldApp, host: MapHost, item: MapItem, extent: JSON
     var name by remember { mutableStateOf(again?.name ?: free(item.title, app.areas.mine().map { it.name })) }
     var zoom by remember { mutableIntStateOf(again?.zoom ?: CLOSE[1].first) }
     var photos by remember { mutableStateOf(again?.photos ?: false) }
-    var ground by remember { mutableStateOf<MapItem?>(null) }
+    var ground by remember { mutableStateOf<Ground?>(null) }
     var picking by remember { mutableStateOf(false) }
-    val grounds by produceState(emptyList<MapItem>()) { value = runCatching { app.api.grounds() }.getOrDefault(emptyList()) }
+    var foreign by remember { mutableStateOf(false) }
+    val grounds by produceState(emptyList<Ground>()) { value = runCatching { app.api.grounds() }.getOrDefault(emptyList()) }
+    // A map without anything under it is hard to find one's way on: the first is taken unless another is chosen.
+    var chosen by remember { mutableStateOf(false) }
+    LaunchedEffect(grounds, foreign) { if (foreign && !chosen && ground == null) ground = grounds.firstOrNull() }
     var count by remember { mutableStateOf<JSONObject?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var foreign by remember { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(zoom, ground, turn) {
         count = null; problem = null
         try {
-            val g = host.call("ground", JSONObject().put("layers", ground?.let { JSONArray().put(JSONObject().put("layerType", "VectorTileLayer").put("url", it.url).put("title", it.title).put("visibility", true)) } ?: JSONObject.NULL))
+            val g = host.call("ground", JSONObject().put("layers", ground?.layers ?: JSONObject.NULL))
             if (ground == null) foreign = !g.optBoolean("ground")
             count = host.call("count", JSONObject().put("extent", extent).put("zoom", zoom))
         } catch (e: Offline) { problem = e.message } catch (e: Refused) { problem = e.message }
@@ -80,10 +84,10 @@ internal fun TakeSheet(app: FieldApp, host: MapHost, item: MapItem, extent: JSON
             if (foreign) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(t("This map's basemap belongs to another server and cannot be taken. Choose one of your organization's for when there is no connection."), color = Ink)
                 Box {
-                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(ground?.let { whole(it.title) } ?: if (grounds.isEmpty()) t("No basemap; your organization has none") else t("No basemap"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) { Text(ground?.let { whole(it.title) } ?: if (grounds.isEmpty()) t("No basemap; your organization has none") else t("No basemap"), maxLines = 1, overflow = TextOverflow.Ellipsis); if (grounds.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.ArrowDropDown, null) } }
                     DropdownMenu(picking && grounds.isNotEmpty(), { picking = false }, containerColor = Color.White) {
-                        DropdownMenuItem({ Text(t("No basemap")) }, { ground = null; picking = false })
-                        grounds.forEach { g -> DropdownMenuItem({ Text(whole(g.title)) }, { ground = g; picking = false }) }
+                        DropdownMenuItem({ Text(t("No basemap")) }, { chosen = true; ground = null; picking = false })
+                        grounds.forEach { g -> DropdownMenuItem({ Text(whole(g.title)) }, { chosen = true; ground = g; picking = false }) }
                     }
                 }
             }
@@ -99,7 +103,7 @@ internal fun TakeSheet(app: FieldApp, host: MapHost, item: MapItem, extent: JSON
                 if (count == null && problem == null) Text(t("Working out how much this is…"), color = Muted)
                 else if (cannot != null) Note(cannot)
                 else if (count != null) {
-                    Text(t("About {0}", Areas.size(bytes)), color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(if (bytes < 1_000_000) t("Less than 1 MB") else t("About {0}", Areas.size(bytes)), color = Ink, fontWeight = FontWeight.SemiBold)
                     if (layers.isNotEmpty()) Text(joined(*layers.map { whole(it.optString("title")) + ": " + it.optInt("count") }.toTypedArray()), color = Muted, fontSize = 14.sp)
                     val left = count?.optJSONArray("left")
                     if (left != null && left.length() > 0) Text(t("Only with a connection: {0}", (0 until left.length()).joinToString(", ") { whole(left.getString(it)) }), color = Ink, fontSize = 14.sp)
@@ -149,7 +153,7 @@ internal fun AreaCard(at: MainActivity, a: Area) {
             }
             if (a.busy || !a.whole) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (a.whole) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent, trackColor = AccentSoft) else LinearProgressIndicator({ percent(a) / 100f }, Modifier.fillMaxWidth(), color = Accent, trackColor = AccentSoft)
-                if (!a.whole) { a.problem?.let { Note(it, Ink) }; if (a.busy) TextButton(onClick = { app.areas.stop(a.id) }) { Text(t("Stop")) } else TextButton(onClick = { app.areas.go(a.id) }) { Text(t("Go on")) } }
+                if (!a.whole) { a.problem?.takeIf { !a.busy }?.let { Note(it, Ink) }; if (a.busy) TextButton(onClick = { app.areas.stop(a.id) }) { Text(t("Stop")) } else TextButton(onClick = { app.areas.go(a.id) }) { Text(t("Go on")) } }
             }
             if (a.whole && a.changed) Text(t("This map was changed in Studio since. Take the area again to have the changes."), color = Ink, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         }

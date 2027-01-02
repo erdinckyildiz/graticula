@@ -131,8 +131,18 @@ class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIR
     fun attachmentsUrl(layer: String, oid: Long) = "${absolute(layer)}/$oid/attachments?f=json"
     /** The files of several features, by feature. */
     suspend fun photosOf(layer: String, oids: List<Long>): Map<Long, org.json.JSONArray> = post(absolute(layer) + "/queryAttachments", form("f" to "json", "objectIds" to oids.joinToString(","))).optJSONArray("attachmentGroups").let { a -> if (a == null) emptyMap() else (0 until a.length()).map { a.getJSONObject(it) }.associate { it.getLong("parentObjectId") to (it.optJSONArray("attachmentInfos") ?: org.json.JSONArray()) } }
-    /** The organisation's own basemaps in vector tiles. */
-    suspend fun grounds(): List<MapItem> = get("$portal/sharing/rest/search?" + form("q" to "type:\"Vector Tile Service\"", "num" to "100", "sortField" to "title", "f" to "json")).getJSONArray("results").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { own(absolute(it.optString("url"))) }.map(MapItem::of) }
+    /** The basemaps of the organisation's gallery that are made of this server's own vector tiles alone: no other can be taken. */
+    suspend fun grounds(): List<Ground> {
+        val self = get("$portal/sharing/rest/portals/self?f=json"); val rest = "$portal/sharing/rest"
+        val asked = self.optStringOrNull("vectorBasemapGalleryGroupQuery") ?: self.optStringOrNull("basemapGalleryGroupQuery") ?: return emptyList()
+        fun rows(o: JSONObject) = o.optJSONArray("results").let { a -> if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) } }
+        val group = rows(get("$rest/community/groups?" + form("q" to asked, "num" to "1", "f" to "json"))).firstOrNull()?.optString("id") ?: return emptyList()
+        return rows(get("$rest/content/groups/$group/search?" + form("q" to "type:\"Web Map\"", "num" to "100", "f" to "json"))).mapNotNull { m ->
+            val layers = runCatching { get("$rest/content/items/${m.getString("id")}/data?f=json") }.getOrNull()?.optJSONObject("baseMap")?.optJSONArray("baseMapLayers")
+            if (layers == null || layers.length() == 0 || !(0 until layers.length()).all { i -> layers.getJSONObject(i).let { l -> l.optString("layerType") == "VectorTileLayer" && own(absolute(l.optString("url").ifEmpty { l.optString("styleUrl") })) } }) null
+            else Ground(m.optString("title"), layers)
+        }
+    }
 
     /** What was added to a job so far. Its type is what its name says. */
     fun files(t: Task): List<Attachment> = t.raw.optJSONArray("files").let { a -> if (a == null || !t.job) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }.map { Attachment(0, it.optString("name"), java.net.URLConnection.guessContentTypeFromName(it.optString("name")) ?: "application/octet-stream", "${job(t.raw)}/files/${it.getString("id")}") } }
@@ -140,6 +150,9 @@ class FieldApi(account: Account) : FormsPortal(account, "graticula-field", REDIR
         return attachmentsOf(this, layer, oid, get(attachmentsUrl(layer, oid)).optJSONArray("attachmentInfos") ?: return emptyList())
     }
 }
+
+/** A basemap of the organisation that may be taken: its name, and its layers as the map's document has them. */
+class Ground(val title: String, val layers: org.json.JSONArray)
 
 data class MapItem(val id: String, val title: String, val owner: String, val snippet: String?, val thumbnail: String?, /** Whether it may be kept on a phone, as ArcGIS's *Offline* says of a map. */ val offline: Boolean = true, val url: String = "") {
     fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("owner", owner).put("snippet", snippet).put("thumbnail", thumbnail).put("offline", offline)
@@ -210,7 +223,7 @@ class FieldApp : Application(), HasNews {
     fun connected(): Boolean = getSystemService(android.net.ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
 
     /** A map to open: from the phone where there is no connection and an area of it is here. */
-    fun opening(item: MapItem, draft: String? = null, task: Task? = null) = OpenMap(item, draft, task, if (connected()) null else areas.of(item.id, task?.place)?.id)
+    fun opening(item: MapItem, draft: String? = null, task: Task? = null) = OpenMap(item, draft, task, if (connected()) null else areas.ofMap(item.id, task?.place)?.id)
 
     /** The files of a feature as an area keeps them; null where no area knows. */
     fun keptFiles(layer: String, oid: Long): List<FieldApi.Attachment>? = areas.kept(api.attachmentsUrl(layer, oid))?.let { f -> FieldApi.attachmentsOf(api, layer, oid, JSONObject(f.readText()).getJSONArray("attachmentInfos")) } ?: emptyList<FieldApi.Attachment>().takeIf { areas.photosOf(layer) }

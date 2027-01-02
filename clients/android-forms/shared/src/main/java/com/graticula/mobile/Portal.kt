@@ -185,11 +185,12 @@ open class Portal(protected val account: Account, private val clientId: String, 
             c.readTimeout = 60_000
             c.setRequestProperty("User-Agent", agent)
             if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            // Read to its end and left open, the connection serves the next of many: an area asks for thousands.
             if (c.responseCode >= 400) throw Refused(t("The server answered {0}.", c.responseCode), c.responseCode)
             c.inputStream.use { it.readBytes() }
         } catch (e: IOException) {
-            throw Offline(t("The server could not be reached."))
-        } finally { c.disconnect() }
+            c.disconnect(); throw Offline(t("The server could not be reached."))
+        }
     }
 
     private suspend fun request(method: String, url: String, body: String?, auth: Boolean, json: Boolean = false): String = withContext(Dispatchers.IO) {
